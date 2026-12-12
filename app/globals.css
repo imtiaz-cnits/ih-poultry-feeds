@@ -1,0 +1,403 @@
+@import url('https://fonts.googleapis.com/css2?family=Baloo+Da+2:wght@400;500;600;700;800&family=Valley+Sans:ital,wght@0,300..800;1,300..800&display=swap');
+@import "tailwindcss";
+
+/* Tailwind CSS v4 Class-Based Dark Mode Variant */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ============================================================================
+ * IH POULTRY FEEDS (M/S IMAM HASMI) — ROYAL GRAIN NAVY & HARVEST GOLD THEME
+ * ============================================================================ */
+:root {
+  --font-primary: 'Valley Sans', 'Baloo Da 2', sans-serif;
+  --background: #faf7f2;
+  --foreground: #1e293b;
+  --card: #ffffff;
+  --card-border: #d6d0c4;
+  --color-primary: #1e3a5f;
+  --color-primary-dark: #132642;
+  --color-primary-light: #2b5282;
+  --color-secondary: #d97706;
+  --color-accent: #0d9488;
+  --color-bg: #faf7f2;
+  --color-text: #1e293b;
+  color-scheme: light;
+}
+
+.dark,
+html.dark,
+html[light-mode="dark"],
+html[data-theme="dark"] {
+  --background: #090e1a;
+  --foreground: #f8fafc;
+  --card: #111827;
+  --card-border: #263449;
+  --color-primary: #1e3a5f;
+  --color-primary-dark: #132642;
+  --color-primary-light: #3b6ca8;
+  --color-secondary: #f59e0b;
+  --color-accent: #14b8a6;
+  --color-bg: #090e1a;
+  --color-text: #f8fafc;
+  color-scheme: dark;
+}
+
+* {
+  font-family: var(--font-primary);
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-primary);
+  min-height: 100vh;
+  margin: 0;
+  padding: 0;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+/* Warm Oat / Grain Surface Background in Light Mode */
+main,
+.bg-slate-50 {
+  background-color: #faf7f2;
+}
+
+.dark main,
+.dark .bg-slate-50 {
+  background-color: #090e1a;
+}
+
+/* Strict Unified UI Borders */
+.unified-ui-border {
+  border: 1.5px solid #d6d0c4 !important;
+}
+
+.dark .unified-ui-border,
+[light-mode="dark"] .unified-ui-border,
+[data-theme="dark"] .unified-ui-border {
+  border-color: #263449 !important;
+}
+
+/* Table Header Standard: Royal Grain Navy Gradient with Subtle Gold Bottom Accent */
+table thead tr,
+.table-header-brand,
+.table-header-emerald {
+  background: linear-gradient(135deg, #132642 0%, #1e3a5f 55%, #274c77 100%) !important;
+  color: #ffffff !important;
+  white-space: nowrap !important;
+}
+
+table thead th {
+  color: #ffffff !important;
+}
+
+/* Modal sticky header: Royal Grain Navy Gradient */
+.modal-header-brand,
+.modal-header-emerald {
+  background: linear-gradient(135deg, #132642 0%, #1e3a5f 55%, #274c77 100%) !important;
+  color: #ffffff !important;
+}
+
+/* Brand Palette Gradient & Button Utilities */
+.bg-brand-gradient,
+.bg-cool-red-gradient {
+  background: linear-gradient(145deg, #132642 0%, #1e3a5f 45%, #274c77 80%, #2b598a 100%) !important;
+}
+
+.bg-brand-btn,
+.bg-cool-red-btn {
+  background: linear-gradient(135deg, #1e3a5f 0%, #274c77 60%, #2b598a 100%) !important;
+}
+
+.bg-brand-btn:hover,
+.bg-cool-red-btn:hover {
+  background: linear-gradient(135deg, #132642 0%, #1e3a5f 60%, #274c77 100%) !important;
+}
+
+/* Secondary Harvest Feed Amber Utilities */
+.bg-secondary-gradient {
+  background: linear-gradient(135deg, #b45309 0%, #d97706 60%, #f59e0b 100%) !important;
+}
+
+.bg-secondary-btn {
+  background-color: #d97706 !important;
+}
+
+.bg-secondary-btn:hover {
+  background-color: #b45309 !important;
+}
+
+/* Accent Teal Tag Utilities */
+.bg-accent-tag {
+  background-color: #0d9488 !important;
+  color: #ffffff !important;
+}
+
+/* Harmonize legacy primary button hex tokens across inherited pages to Royal Grain Navy */
+[class*="bg-[#166534]"],
+[class*="from-[#14532d]"],
+[class*="from-[#166534]"],
+[class*="bg-[#15803d]"] {
+  background: linear-gradient(135deg, #132642 0%, #1e3a5f 55%, #274c77 100%) !important;
+  color: #ffffff !important;
+}
+
+[class*="bg-[#166534]"]:hover,
+[class*="from-[#14532d]"]:hover,
+[class*="from-[#166534]"]:hover,
+[class*="bg-[#15803d]"]:hover {
+  background: linear-gradient(135deg, #0d1b30 0%, #132642 55%, #1e3a5f 100%) !important;
+}
+
+[class*="text-[#166534]"] {
+  color: #1e3a5f !important;
+}
+
+.dark [class*="text-[#166534]"] {
+  color: #93c5fd !important;
+}
+
+/* Brand Tints & Focus Rings */
+[class*="focus:border-emerald-600"]:focus {
+  border-color: #1e3a5f !important;
+}
+
+[class*="focus-within:border-emerald-600"]:focus-within {
+  border-color: #1e3a5f !important;
+}
+
+/* Sleek Modern Dropdown & Panel Scrollbar */
+.custom-scrollbar::-webkit-scrollbar,
+.custom-select-scrollbar::-webkit-scrollbar {
+  width: 5px !important;
+  height: 5px !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar-track,
+.custom-select-scrollbar::-webkit-scrollbar-track {
+  background: transparent !important;
+  margin: 3px 0 !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb,
+.custom-select-scrollbar::-webkit-scrollbar-thumb {
+  background: #c7bfb0 !important;
+  border-radius: 9999px !important;
+  transition: background 0.2s ease !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar-thumb:hover,
+.custom-select-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #94a3b8 !important;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb,
+.dark .custom-select-scrollbar::-webkit-scrollbar-thumb {
+  background: #334155 !important;
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover,
+.dark .custom-select-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #475569 !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar-button,
+.custom-select-scrollbar::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.custom-scrollbar::-webkit-scrollbar-corner,
+.custom-select-scrollbar::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+@supports (-moz-appearance: none) {
+  .custom-scrollbar,
+  .custom-select-scrollbar {
+    scrollbar-width: thin !important;
+    scrollbar-color: #c7bfb0 transparent !important;
+  }
+  .dark .custom-scrollbar,
+  .dark .custom-select-scrollbar {
+    scrollbar-color: #334155 transparent !important;
+  }
+}
+
+/* Global Print Page Margin */
+@page {
+  margin: 10px;
+}
+
+/* Universal Form Input, Dropdown & Search Hover / Focus: Royal Grain Navy Theme (#1E3A5F) */
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):hover,
+select:hover,
+textarea:hover {
+  border-color: #1e3a5f !important;
+}
+
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):focus,
+input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):focus-visible,
+select:focus,
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+  border-color: #1e3a5f !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(30, 58, 95, 0.22) !important;
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):hover,
+.dark select:hover,
+.dark textarea:hover {
+  border-color: #f59e0b !important;
+}
+
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):focus,
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="button"]):not([type="submit"]):not([type="reset"]):focus-visible,
+.dark select:focus,
+.dark select:focus-visible,
+.dark textarea:focus,
+.dark textarea:focus-visible {
+  border-color: #f59e0b !important;
+  outline: none !important;
+  box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.28) !important;
+}
+
+/* ============================================================ */
+/* UNIVERSAL PRINT VIEW STANDARDS (Strict 10px Gap & Repeat Header) */
+/* ============================================================ */
+@page {
+  margin: 10px !important;
+  size: auto;
+}
+
+@media print {
+  @page {
+    margin: 10px !important;
+    size: auto;
+  }
+
+  html, body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  header,
+  aside,
+  nav,
+  footer,
+  .no-print,
+  button,
+  .sidebar,
+  .topbar,
+  .toast-container,
+  [data-sidebar-backdrop] {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    page-break-inside: auto !important;
+  }
+
+  thead {
+    display: table-header-group !important;
+  }
+
+  tfoot {
+    display: table-footer-group !important;
+  }
+
+  tr {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  th, td {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+}
+
+/* Sidebar Custom Scrollbar - Blends seamlessly with Royal Grain Navy sidebar */
+.sidebar-scrollbar::-webkit-scrollbar {
+  width: 5px !important;
+  height: 5px !important;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-track {
+  background: transparent !important;
+  margin: 4px 0 !important;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb {
+  background: #335c85 !important;
+  border-radius: 9999px !important;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: #d97706 !important;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-button {
+  display: none !important;
+  width: 0 !important;
+  height: 0 !important;
+}
+
+.sidebar-scrollbar::-webkit-scrollbar-corner {
+  background: transparent !important;
+}
+
+@supports (-moz-appearance: none) {
+  .sidebar-scrollbar {
+    scrollbar-width: thin !important;
+    scrollbar-color: #335c85 transparent !important;
+  }
+}
+
+@media print {
+  thead {
+    display: table-header-group !important;
+  }
+  tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+  .print-sheet-container {
+    min-height: 275mm !important;
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+  }
+  .print-signatures-bottom {
+    margin-top: auto !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+}
+
+/* Full-screen Modal & Backdrop Overlays */
+.fixed.inset-0 {
+  margin: 0 !important;
+  top: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  left: 0 !important;
+  min-height: 100dvh;
+}

@@ -1,0 +1,1145 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model brands {
+  id         BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  name       String     @db.VarChar(255)
+  logo       String?    @db.VarChar(255)
+  status     String     @db.VarChar(255)
+  user_id    BigInt     @db.UnsignedBigInt
+  created_at DateTime   @default(now()) @db.Timestamp(0)
+  updated_at DateTime   @default(now()) @db.Timestamp(0)
+  users      users      @relation(fields: [user_id], references: [id], map: "brands_user_id_foreign")
+  products   products[]
+
+  @@index([user_id], map: "brands_user_id_foreign")
+}
+
+model cache {
+  key        String @id @db.VarChar(255)
+  value      String @db.MediumText
+  expiration Int
+}
+
+model cache_locks {
+  key        String @id @db.VarChar(255)
+  owner      String @db.VarChar(255)
+  expiration Int
+}
+
+model categories {
+  id             BigInt           @id @default(autoincrement()) @db.UnsignedBigInt
+  category_name  String           @db.VarChar(255)
+  img_url        String?          @db.VarChar(255)
+  status         String           @db.VarChar(255)
+  user_id        BigInt           @db.UnsignedBigInt
+  created_at     DateTime         @default(now()) @db.Timestamp(0)
+  updated_at     DateTime         @default(now()) @db.Timestamp(0)
+  users          users            @relation(fields: [user_id], references: [id], map: "categories_user_id_foreign")
+  products       products[]
+  sub_categories sub_categories[]
+
+  @@index([user_id], map: "categories_user_id_foreign")
+}
+
+model customer_payment_details {
+  id                  BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  paid_amount         String?   @db.VarChar(255)
+  discount_amount     String?   @db.VarChar(255)
+  due_amount          String?   @db.VarChar(255)
+  previous_due_amount String?   @db.VarChar(255)
+  due_collection_date DateTime? @db.Date
+  payment_method      String?   @db.VarChar(255)
+  transaction_id      String?   @db.VarChar(255)
+  payment_status      String?   @db.VarChar(255)
+  customer_id         BigInt    @db.UnsignedBigInt
+  user_id             BigInt    @db.UnsignedBigInt
+  created_at          DateTime  @default(now()) @db.Timestamp(0)
+  updated_at          DateTime  @default(now()) @db.Timestamp(0)
+  customers           customers @relation(fields: [customer_id], references: [id], map: "customer_payment_details_customer_id_foreign")
+  users               users     @relation(fields: [user_id], references: [id], map: "customer_payment_details_user_id_foreign")
+
+  @@index([customer_id], map: "customer_payment_details_customer_id_foreign")
+  @@index([user_id], map: "customer_payment_details_user_id_foreign")
+}
+
+model customers {
+  id                       BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  customer_id              String                     @db.VarChar(255)
+  customer_name            String                     @db.VarChar(255)
+  address_details          String?                    @db.VarChar(255)
+  date                     String?                    @db.VarChar(255)
+  mobile                   String                     @db.VarChar(255)
+  email                    String?                    @db.VarChar(255)
+  img_url                  String?                    @db.VarChar(255)
+  nid                      String?                    @db.VarChar(255)
+  previous_due_amount      String?                    @db.VarChar(255)
+  district_id              BigInt?                    @db.UnsignedBigInt
+  upazila_id               BigInt?                    @db.UnsignedBigInt
+  thana_id                 BigInt?                    @db.UnsignedBigInt
+  user_id                  BigInt                     @db.UnsignedBigInt
+  created_at               DateTime                   @default(now()) @db.Timestamp(0)
+  updated_at               DateTime                   @default(now()) @db.Timestamp(0)
+  location_id              BigInt?                    @db.UnsignedBigInt
+  challans                 challans[]
+  customer_payment_details customer_payment_details[]
+  districts                districts?                 @relation(fields: [district_id], references: [id], onDelete: Restrict, map: "customers_district_id_foreign")
+  locations                locations?                 @relation(fields: [location_id], references: [id], onDelete: Restrict, map: "customers_location_id_foreign")
+  thanas                   thanas?                    @relation(fields: [thana_id], references: [id], onDelete: Restrict, map: "customers_thana_id_foreign")
+  upazilas                 upazilas?                  @relation(fields: [upazila_id], references: [id], onDelete: Restrict, map: "customers_upazila_id_foreign")
+  users                    users                      @relation(fields: [user_id], references: [id], map: "customers_user_id_foreign")
+  orders                   orders[]
+  product_returns          product_returns[]
+  party_ledger_entries     party_ledger_entries[]
+  vehicle_trips            vehicle_trips[]
+
+  @@index([district_id], map: "customers_district_id_foreign")
+  @@index([location_id], map: "customers_location_id_foreign")
+  @@index([thana_id], map: "customers_thana_id_foreign")
+  @@index([upazila_id], map: "customers_upazila_id_foreign")
+  @@index([user_id], map: "customers_user_id_foreign")
+}
+
+model districts {
+  id            BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  district_name String      @db.VarChar(255)
+  status        String      @db.VarChar(255)
+  user_id       BigInt      @db.UnsignedBigInt
+  created_at    DateTime    @default(now()) @db.Timestamp(0)
+  updated_at    DateTime    @default(now()) @db.Timestamp(0)
+  customers     customers[]
+  users         users       @relation(fields: [user_id], references: [id], map: "districts_user_id_foreign")
+  thanas        thanas[]
+  upazilas      upazilas[]
+
+  @@index([user_id], map: "districts_user_id_foreign")
+}
+
+model expense_types {
+  id         BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  type_name  String     @db.VarChar(255)
+  status     String     @db.VarChar(255)
+  user_id    BigInt     @db.UnsignedBigInt
+  created_at DateTime   @default(now()) @db.Timestamp(0)
+  updated_at DateTime   @default(now()) @db.Timestamp(0)
+  users      users      @relation(fields: [user_id], references: [id], map: "expense_types_user_id_foreign")
+  expenses   expenses[]
+
+  @@index([user_id], map: "expense_types_user_id_foreign")
+}
+
+model expenses {
+  id                             BigInt        @id @default(autoincrement()) @db.UnsignedBigInt
+  expense_type_id                BigInt        @db.UnsignedBigInt
+  staff_id                       BigInt?       @db.UnsignedBigInt
+  expense_amount                 Decimal       @db.Decimal(10, 2)
+  expense_details                String?       @db.LongText
+  date                           String        @db.VarChar(255)
+  user_id                        BigInt        @db.UnsignedBigInt
+  created_at                     DateTime      @default(now()) @db.Timestamp(0)
+  updated_at                     DateTime      @default(now()) @db.Timestamp(0)
+  expense_types                  expense_types @relation(fields: [expense_type_id], references: [id], map: "expenses_expense_type_id_foreign")
+  users_expenses_staff_idTousers users?        @relation("expenses_staff_idTousers", fields: [staff_id], references: [id], onUpdate: NoAction, map: "expenses_staff_id_foreign")
+  users_expenses_user_idTousers  users         @relation("expenses_user_idTousers", fields: [user_id], references: [id], map: "expenses_user_id_foreign")
+
+  @@index([expense_type_id], map: "expenses_expense_type_id_foreign")
+  @@index([staff_id], map: "expenses_staff_id_foreign")
+  @@index([user_id], map: "expenses_user_id_foreign")
+}
+
+model failed_jobs {
+  id         BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  uuid       String   @unique(map: "failed_jobs_uuid_unique") @db.VarChar(255)
+  connection String   @db.Text
+  queue      String   @db.Text
+  payload    String   @db.LongText
+  exception  String   @db.LongText
+  failed_at  DateTime @default(now()) @db.Timestamp(0)
+}
+
+model job_batches {
+  id             String  @id @db.VarChar(255)
+  name           String  @db.VarChar(255)
+  total_jobs     Int
+  pending_jobs   Int
+  failed_jobs    Int
+  failed_job_ids String  @db.LongText
+  options        String? @db.MediumText
+  cancelled_at   Int?
+  created_at     Int
+  finished_at    Int?
+}
+
+model jobs {
+  id           BigInt @id @default(autoincrement()) @db.UnsignedBigInt
+  queue        String @db.VarChar(255)
+  payload      String @db.LongText
+  attempts     Int    @db.UnsignedTinyInt
+  reserved_at  Int?   @db.UnsignedInt
+  available_at Int    @db.UnsignedInt
+  created_at   Int    @db.UnsignedInt
+
+  @@index([queue], map: "jobs_queue_index")
+}
+
+model locations {
+  id         BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  name       String      @db.VarChar(255)
+  status     String      @db.VarChar(255)
+  user_id    BigInt      @db.UnsignedBigInt
+  created_at DateTime    @default(now()) @db.Timestamp(0)
+  updated_at DateTime    @default(now()) @db.Timestamp(0)
+  customers  customers[]
+  users      users       @relation(fields: [user_id], references: [id], map: "locations_user_id_foreign")
+
+  @@index([user_id], map: "locations_user_id_foreign")
+}
+
+model migrations {
+  id        Int    @id @default(autoincrement()) @db.UnsignedInt
+  migration String @db.VarChar(255)
+  batch     Int
+}
+
+model opening_balances {
+  id         BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  amount     Decimal   @default(0.00) @db.Decimal(15, 2)
+  date       DateTime  @db.Date
+  note       String?   @db.Text
+  user_id    BigInt    @db.UnsignedBigInt
+  created_at DateTime? @db.Timestamp(0)
+  updated_at DateTime? @db.Timestamp(0)
+  users      users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "opening_balances_user_id_foreign")
+
+  @@unique([date, user_id], map: "opening_balances_date_user_id_unique")
+  @@index([user_id], map: "opening_balances_user_id_foreign")
+}
+
+model order_details {
+  id                    BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  order_id              BigInt          @db.UnsignedBigInt
+  product_id            BigInt          @db.UnsignedBigInt
+  quantity              String          @db.VarChar(255)
+  price                 String          @db.VarChar(255)
+  selling_price         String          @db.VarChar(255)
+  user_id               BigInt?         @db.UnsignedBigInt
+  created_at            DateTime        @default(now()) @db.Timestamp(0)
+  updated_at            DateTime        @default(now()) @db.Timestamp(0)
+  stock_lifecycle_state String          @default("DEDUCTED_AT_INVOICE") @db.VarChar(50)
+  challan_items         challan_items[]
+  orders                orders          @relation(fields: [order_id], references: [id], map: "order_details_order_id_foreign")
+  products              products        @relation(fields: [product_id], references: [id], map: "order_details_product_id_foreign")
+  users                 users?          @relation(fields: [user_id], references: [id], onDelete: Restrict, map: "order_details_user_id_foreign")
+
+  @@index([order_id], map: "order_details_order_id_foreign")
+  @@index([product_id], map: "order_details_product_id_foreign")
+  @@index([user_id], map: "order_details_user_id_foreign")
+}
+
+model order_payment_details {
+  id                  BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  order_id            BigInt   @db.UnsignedBigInt
+  paid_amount         Decimal? @db.Decimal(10, 2)
+  discount_amount     Decimal? @db.Decimal(10, 2)
+  transaction_id      String?  @db.VarChar(50)
+  payment_method      String?  @db.VarChar(50)
+  due_collection_date String?  @db.VarChar(255)
+  payment_status      String?  @db.VarChar(50)
+  user_id             BigInt   @db.UnsignedBigInt
+  created_at          DateTime @default(now()) @db.Timestamp(0)
+  updated_at          DateTime @default(now()) @db.Timestamp(0)
+  orders              orders   @relation(fields: [order_id], references: [id], map: "order_payment_details_order_id_foreign")
+  users               users    @relation(fields: [user_id], references: [id], map: "order_payment_details_user_id_foreign")
+
+  @@index([order_id], map: "order_payment_details_order_id_foreign")
+  @@index([user_id], map: "order_payment_details_user_id_foreign")
+}
+
+model orders {
+  id                       BigInt                  @id @default(autoincrement()) @db.UnsignedBigInt
+  order_no                 String?                 @db.VarChar(255)
+  sub_total                Decimal?                @db.Decimal(10, 2)
+  return_adjustment_amount Decimal                 @default(0.00) @db.Decimal(10, 2)
+  paid_amount              Decimal?                @db.Decimal(10, 2)
+  delivery_charge          Decimal?                @default(0.00) @db.Decimal(10, 2)
+  delivery_charge_payer    String                  @default("CUSTOMER") @db.VarChar(20)
+  office_delivery_charge   Decimal                 @default(0.00) @db.Decimal(10, 2)
+  discount_amount          Decimal?                @db.Decimal(10, 2)
+  due_amount               Decimal?                @db.Decimal(10, 2)
+  previous_due_amount      Decimal?                @db.Decimal(10, 2)
+  order_note               String?                 @db.LongText
+  customer_id              BigInt?                 @db.UnsignedBigInt
+  invoice_date             DateTime?               @db.Date
+  user_id                  BigInt                  @db.UnsignedBigInt
+  created_at               DateTime                @default(now()) @db.Timestamp(0)
+  updated_at               DateTime                @default(now()) @db.Timestamp(0)
+  challan_status           String                  @default("NOT_REQUIRED") @db.VarChar(50)
+  challans                 challans?
+  order_details            order_details[]
+  order_payment_details    order_payment_details[]
+  customers                customers?              @relation(fields: [customer_id], references: [id], onDelete: Restrict, map: "orders_customer_id_foreign")
+  users                    users                   @relation(fields: [user_id], references: [id], map: "orders_user_id_foreign")
+  product_returns          product_returns[]
+  vehicle_trips            vehicle_trips[]
+
+  @@index([customer_id], map: "orders_customer_id_foreign")
+  @@index([user_id], map: "orders_user_id_foreign")
+}
+
+model password_reset_tokens {
+  email      String    @id @db.VarChar(255)
+  token      String    @db.VarChar(255)
+  created_at DateTime? @db.Timestamp(0)
+}
+
+model personal_access_tokens {
+  id             BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  tokenable_type String    @db.VarChar(255)
+  tokenable_id   BigInt    @db.UnsignedBigInt
+  name           String    @db.VarChar(255)
+  token          String    @unique(map: "personal_access_tokens_token_unique") @db.VarChar(64)
+  abilities      String?   @db.Text
+  last_used_at   DateTime? @db.Timestamp(0)
+  expires_at     DateTime? @db.Timestamp(0)
+  created_at     DateTime? @db.Timestamp(0)
+  updated_at     DateTime? @db.Timestamp(0)
+
+  @@index([tokenable_type, tokenable_id], map: "personal_access_tokens_tokenable_type_tokenable_id_index")
+}
+
+model product_returns {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  amount          String    @db.VarChar(255)
+  discount_amount String    @db.VarChar(255)
+  due_amount      String    @db.VarChar(255)
+  quantity        Int       @default(1)
+  date            String    @db.VarChar(255)
+  order_id        BigInt    @db.UnsignedBigInt
+  product_id      BigInt?   @db.UnsignedBigInt
+  customer_id     BigInt    @db.UnsignedBigInt
+  user_id         BigInt    @db.UnsignedBigInt
+  created_at      DateTime  @default(now()) @db.Timestamp(0)
+  updated_at      DateTime  @default(now()) @db.Timestamp(0)
+  customers       customers @relation(fields: [customer_id], references: [id], map: "product_returns_customer_id_foreign")
+  orders          orders    @relation(fields: [order_id], references: [id], map: "product_returns_order_id_foreign")
+  users           users     @relation(fields: [user_id], references: [id], map: "product_returns_user_id_foreign")
+
+  @@index([customer_id], map: "product_returns_customer_id_foreign")
+  @@index([order_id], map: "product_returns_order_id_foreign")
+  @@index([user_id], map: "product_returns_user_id_foreign")
+}
+
+model products {
+  id                     BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  img_url                String?                  @db.VarChar(255)
+  product_name           String                   @db.VarChar(255)
+  quantity               String?                  @db.VarChar(255)
+  cost_price             String                   @db.VarChar(255)
+  sell_price             String                   @db.VarChar(255)
+  status                 String                   @db.VarChar(255)
+  product_code           Json
+  brand_id               BigInt                   @db.UnsignedBigInt
+  category_id            BigInt                   @db.UnsignedBigInt
+  door_side              String?                  @db.VarChar(50)
+  sub_category_id        BigInt?                  @db.UnsignedBigInt
+  unit_id                BigInt?                  @db.UnsignedBigInt
+  user_id                BigInt                   @db.UnsignedBigInt
+  created_at             DateTime                 @default(now()) @db.Timestamp(0)
+  updated_at             DateTime                 @default(now()) @db.Timestamp(0)
+  tile_size              String?                  @db.VarChar(50)
+  sqft_per_box           String?                  @db.VarChar(50)
+  pcs_per_box            String?                  @db.VarChar(50)
+  grade                  String?                  @db.VarChar(50)
+  surface_finish         String?                  @db.VarChar(50)
+  challan_items          challan_items[]
+  order_details          order_details[]
+  brands                 brands                   @relation(fields: [brand_id], references: [id], map: "products_brand_id_foreign")
+  categories             categories               @relation(fields: [category_id], references: [id], map: "products_category_id_foreign")
+  sub_categories         sub_categories?          @relation(fields: [sub_category_id], references: [id], onDelete: Restrict, map: "products_sub_category_id_foreign")
+  units                  units?                   @relation(fields: [unit_id], references: [id], onDelete: Restrict, map: "products_unit_id_foreign")
+  users                  users                    @relation(fields: [user_id], references: [id], map: "products_user_id_foreign")
+  purchase_order_details purchase_order_details[]
+  purchase_returns       purchase_returns[]
+  stock_movements        stock_movements[]
+  feed_products          feed_products?
+  internal_feed_issues   internal_feed_issues[]
+  egg_collection_grades  egg_collection_grades[]
+  source_regradings      egg_regradings[]         @relation("source_regrading")
+  destination_regradings egg_regradings[]         @relation("destination_regrading")
+
+  @@index([brand_id], map: "products_brand_id_foreign")
+  @@index([category_id], map: "products_category_id_foreign")
+  @@index([sub_category_id], map: "products_sub_category_id_foreign")
+  @@index([unit_id], map: "products_unit_id_foreign")
+  @@index([user_id], map: "products_user_id_foreign")
+}
+
+model purchase_order_details {
+  id                       BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  product_id               BigInt                     @db.UnsignedBigInt
+  purchase_id              BigInt                     @db.UnsignedBigInt
+  quantity                 String                     @db.VarChar(255)
+  cost_price               String                     @db.VarChar(255)
+  subtotal                 String                     @db.VarChar(255)
+  user_id                  BigInt                     @db.UnsignedBigInt
+  created_at               DateTime                   @default(now()) @db.Timestamp(0)
+  updated_at               DateTime                   @default(now()) @db.Timestamp(0)
+  products                 products                   @relation(fields: [product_id], references: [id], map: "purchase_order_details_product_id_foreign")
+  purchases                purchases                  @relation(fields: [purchase_id], references: [id], map: "purchase_order_details_purchase_id_foreign")
+  users                    users                      @relation(fields: [user_id], references: [id], map: "purchase_order_details_user_id_foreign")
+  purchase_payment_details purchase_payment_details[]
+
+  @@index([product_id], map: "purchase_order_details_product_id_foreign")
+  @@index([purchase_id], map: "purchase_order_details_purchase_id_foreign")
+  @@index([user_id], map: "purchase_order_details_user_id_foreign")
+}
+
+model purchase_payment_details {
+  id                           BigInt                  @id @default(autoincrement()) @db.UnsignedBigInt
+  purchases_id                 BigInt                  @db.UnsignedBigInt
+  paid_amount                  Decimal?                @db.Decimal(10, 2)
+  discount_amount              Decimal?                @db.Decimal(10, 2)
+  payment_method               String?                 @db.VarChar(255)
+  payment_status               String?                 @db.VarChar(255)
+  transaction_id               String?                 @db.VarChar(255)
+  purchase_due_collection_date DateTime?               @db.Date
+  purchase_order_details_id    BigInt?                 @db.UnsignedBigInt
+  user_id                      BigInt                  @db.UnsignedBigInt
+  created_at                   DateTime                @default(now()) @db.Timestamp(0)
+  updated_at                   DateTime                @default(now()) @db.Timestamp(0)
+  purchase_order_details       purchase_order_details? @relation(fields: [purchase_order_details_id], references: [id], map: "purchase_payment_details_purchase_order_details_id_foreign")
+  purchases                    purchases               @relation(fields: [purchases_id], references: [id], map: "purchase_payment_details_purchases_id_foreign")
+  users                        users                   @relation(fields: [user_id], references: [id], map: "purchase_payment_details_user_id_foreign")
+
+  @@index([purchase_order_details_id], map: "purchase_payment_details_purchase_order_details_id_foreign")
+  @@index([purchases_id], map: "purchase_payment_details_purchases_id_foreign")
+  @@index([user_id], map: "purchase_payment_details_user_id_foreign")
+}
+
+model purchase_returns {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  purchase_id     BigInt    @db.UnsignedBigInt
+  supplier_id     BigInt    @db.UnsignedBigInt
+  product_id      BigInt    @db.UnsignedBigInt
+  user_id         BigInt    @db.UnsignedBigInt
+  amount          Decimal   @default(0.00) @db.Decimal(15, 2)
+  discount_amount Decimal   @default(0.00) @db.Decimal(15, 2)
+  due_amount      Decimal   @default(0.00) @db.Decimal(15, 2)
+  quantity        Int       @default(0)
+  date            DateTime  @db.Date
+  created_at      DateTime? @db.Timestamp(0)
+  updated_at      DateTime? @db.Timestamp(0)
+  products        products  @relation(fields: [product_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_returns_product_id_foreign")
+  purchases       purchases @relation(fields: [purchase_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_returns_purchase_id_foreign")
+  suppliers       suppliers @relation(fields: [supplier_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_returns_supplier_id_foreign")
+  users           users     @relation(fields: [user_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "purchase_returns_user_id_foreign")
+
+  @@index([product_id], map: "purchase_returns_product_id_foreign")
+  @@index([purchase_id], map: "purchase_returns_purchase_id_foreign")
+  @@index([supplier_id], map: "purchase_returns_supplier_id_foreign")
+  @@index([user_id], map: "purchase_returns_user_id_foreign")
+}
+
+model purchases {
+  id                       BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  purchase_id              String                     @db.VarChar(255)
+  referance_no             String?                    @db.VarChar(255)
+  paid_amount              String?                    @db.VarChar(255)
+  due_amount               String?                    @db.VarChar(255)
+  purchase_payable_amount  String?                    @db.VarChar(255)
+  date                     DateTime?                  @db.Date
+  grand_subtotal           String?                    @db.VarChar(255)
+  delivery_charge          Decimal?                   @default(0.00) @db.Decimal(10, 2)
+  return_adjustment_amount Decimal                    @default(0.00) @db.Decimal(10, 2)
+  attach_document          String?                    @db.VarChar(255)
+  supplier_id              BigInt                     @db.UnsignedBigInt
+  user_id                  BigInt                     @db.UnsignedBigInt
+  created_at               DateTime                   @default(now()) @db.Timestamp(0)
+  updated_at               DateTime                   @default(now()) @db.Timestamp(0)
+  purchase_order_details   purchase_order_details[]
+  purchase_payment_details purchase_payment_details[]
+  purchase_returns         purchase_returns[]
+  suppliers                suppliers                  @relation(fields: [supplier_id], references: [id], map: "purchases_supplier_id_foreign")
+  users                    users                      @relation(fields: [user_id], references: [id], map: "purchases_user_id_foreign")
+
+  @@index([supplier_id], map: "purchases_supplier_id_foreign")
+  @@index([user_id], map: "purchases_user_id_foreign")
+}
+
+model sessions {
+  id            String  @id @db.VarChar(255)
+  user_id       BigInt? @db.UnsignedBigInt
+  ip_address    String? @db.VarChar(45)
+  user_agent    String? @db.Text
+  payload       String  @db.LongText
+  last_activity Int
+
+  @@index([last_activity], map: "sessions_last_activity_index")
+  @@index([user_id], map: "sessions_user_id_index")
+}
+
+model sub_categories {
+  id                BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  sub_category_name String     @db.VarChar(255)
+  status            String     @db.VarChar(255)
+  category_id       BigInt     @db.UnsignedBigInt
+  user_id           BigInt     @db.UnsignedBigInt
+  created_at        DateTime   @default(now()) @db.Timestamp(0)
+  updated_at        DateTime   @default(now()) @db.Timestamp(0)
+  products          products[]
+  categories        categories @relation(fields: [category_id], references: [id], map: "sub_categories_category_id_foreign")
+  users             users      @relation(fields: [user_id], references: [id], map: "sub_categories_user_id_foreign")
+
+  @@index([category_id], map: "sub_categories_category_id_foreign")
+  @@index([user_id], map: "sub_categories_user_id_foreign")
+}
+
+model supplier_due_collections {
+  id                      BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  paid_amount             String?   @db.VarChar(255)
+  due_amount              String?   @db.VarChar(255)
+  discount_amount         String?   @db.VarChar(255)
+  purchase_payable_amount String?   @db.VarChar(255)
+  payment_method          String?   @db.VarChar(255)
+  transaction_id          String?   @db.VarChar(255)
+  payment_status          String?   @db.VarChar(255)
+  due_collection_date     DateTime? @db.Date
+  supplier_id             BigInt    @db.UnsignedBigInt
+  user_id                 BigInt    @db.UnsignedBigInt
+  created_at              DateTime  @default(now()) @db.Timestamp(0)
+  updated_at              DateTime  @default(now()) @db.Timestamp(0)
+  suppliers               suppliers @relation(fields: [supplier_id], references: [id], map: "supplier_due_collections_supplier_id_foreign")
+  users                   users     @relation(fields: [user_id], references: [id], map: "supplier_due_collections_user_id_foreign")
+
+  @@index([supplier_id], map: "supplier_due_collections_supplier_id_foreign")
+  @@index([user_id], map: "supplier_due_collections_user_id_foreign")
+}
+
+model suppliers {
+  id                       BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  supplier_id              String                     @db.VarChar(255)
+  name                     String                     @db.VarChar(255)
+  company                  String                     @db.VarChar(255)
+  mobile                   String                     @db.VarChar(255)
+  address                  String                     @db.VarChar(255)
+  email                    String?                    @db.VarChar(255)
+  img_url                  String?                    @db.VarChar(255)
+  purchase_payable_amount  String?                    @db.VarChar(255)
+  status                   String                     @db.VarChar(255)
+  user_id                  BigInt                     @db.UnsignedBigInt
+  created_at               DateTime                   @default(now()) @db.Timestamp(0)
+  updated_at               DateTime                   @default(now()) @db.Timestamp(0)
+  purchase_returns         purchase_returns[]
+  purchases                purchases[]
+  supplier_due_collections supplier_due_collections[]
+  party_ledger_entries     party_ledger_entries[]
+  vehicle_trips            vehicle_trips[]
+  users                    users                      @relation(fields: [user_id], references: [id], map: "suppliers_user_id_foreign")
+
+  @@index([user_id], map: "suppliers_user_id_foreign")
+}
+
+model thanas {
+  id          BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  Thana_name  String      @db.VarChar(255)
+  status      String      @db.VarChar(255)
+  district_id BigInt      @db.UnsignedBigInt
+  upazila_id  BigInt      @db.UnsignedBigInt
+  user_id     BigInt      @db.UnsignedBigInt
+  created_at  DateTime    @default(now()) @db.Timestamp(0)
+  updated_at  DateTime    @default(now()) @db.Timestamp(0)
+  customers   customers[]
+  districts   districts   @relation(fields: [district_id], references: [id], map: "thanas_district_id_foreign")
+  upazilas    upazilas    @relation(fields: [upazila_id], references: [id], map: "thanas_upazila_id_foreign")
+  users       users       @relation(fields: [user_id], references: [id], map: "thanas_user_id_foreign")
+
+  @@index([district_id], map: "thanas_district_id_foreign")
+  @@index([upazila_id], map: "thanas_upazila_id_foreign")
+  @@index([user_id], map: "thanas_user_id_foreign")
+}
+
+model units {
+  id         BigInt     @id @default(autoincrement()) @db.UnsignedBigInt
+  unit_name  String     @db.VarChar(255)
+  status     String     @db.VarChar(255)
+  user_id    BigInt     @db.UnsignedBigInt
+  created_at DateTime   @default(now()) @db.Timestamp(0)
+  updated_at DateTime   @default(now()) @db.Timestamp(0)
+  products               products[]
+  unit_conversions_from  unit_conversions[] @relation("unit_conversions_from")
+  unit_conversions_to    unit_conversions[] @relation("unit_conversions_to")
+  users      users      @relation(fields: [user_id], references: [id], map: "units_user_id_foreign")
+
+  @@index([user_id], map: "units_user_id_foreign")
+}
+
+model upazilas {
+  id           BigInt      @id @default(autoincrement()) @db.UnsignedBigInt
+  upazila_name String      @db.VarChar(255)
+  status       String      @db.VarChar(255)
+  district_id  BigInt      @db.UnsignedBigInt
+  user_id      BigInt      @db.UnsignedBigInt
+  created_at   DateTime    @default(now()) @db.Timestamp(0)
+  updated_at   DateTime    @default(now()) @db.Timestamp(0)
+  customers    customers[]
+  thanas       thanas[]
+  districts    districts   @relation(fields: [district_id], references: [id], map: "upazilas_district_id_foreign")
+  users        users       @relation(fields: [user_id], references: [id], map: "upazilas_user_id_foreign")
+
+  @@index([district_id], map: "upazilas_district_id_foreign")
+  @@index([user_id], map: "upazilas_user_id_foreign")
+}
+
+model users {
+  id                                BigInt                     @id @default(autoincrement()) @db.UnsignedBigInt
+  img_url                           String?                    @db.VarChar(255)
+  name                              String                     @db.VarChar(50)
+  email                             String?                    @unique(map: "users_email_unique") @db.VarChar(50)
+  mobile                            String                     @db.VarChar(50)
+  password                          String                     @db.VarChar(1000)
+  otp                               String                     @db.VarChar(10)
+  otp_expires_at                    DateTime?                  @db.Timestamp(0)
+  status                            users_status               @default(pending)
+  role                              String                     @default("users") @db.VarChar(255)
+  permissions                       String?                    @db.Text
+  created_at                        DateTime                   @default(now()) @db.Timestamp(0)
+  updated_at                        DateTime                   @default(now()) @db.Timestamp(0)
+  brands                            brands[]
+  categories                        categories[]
+  challans                          challans[]
+  customer_payment_details          customer_payment_details[]
+  customers                         customers[]
+  districts                         districts[]
+  expense_types                     expense_types[]
+  expenses_expenses_staff_idTousers expenses[]                 @relation("expenses_staff_idTousers")
+  expenses_expenses_user_idTousers  expenses[]                 @relation("expenses_user_idTousers")
+  locations                         locations[]
+  opening_balances                  opening_balances[]
+  order_details                     order_details[]
+  order_payment_details             order_payment_details[]
+  orders                            orders[]
+  product_returns                   product_returns[]
+  products                          products[]
+  purchase_order_details            purchase_order_details[]
+  purchase_payment_details          purchase_payment_details[]
+  purchase_returns                  purchase_returns[]
+  purchases                         purchases[]
+  sub_categories                    sub_categories[]
+  supplier_due_collections          supplier_due_collections[]
+  suppliers                         suppliers[]
+  thanas                            thanas[]
+  units                             units[]
+  upazilas                          upazilas[]
+  business_units                    business_units[]
+  stock_movements                   stock_movements[]
+  financial_accounts                financial_accounts[]
+  financial_transactions            financial_transactions[]
+  party_ledger_entries              party_ledger_entries[]
+  unit_conversions                  unit_conversions[]
+  audit_logs                        audit_logs[]
+  feed_products                     feed_products[]
+  internal_feed_issues              internal_feed_issues[]
+  poultry_flocks                    poultry_flocks[]
+  egg_collections                   egg_collections[]
+  egg_regradings                    egg_regradings[]
+  vehicles                          vehicles[]
+  vehicle_staff                     vehicle_staff[]
+  vehicle_trips                     vehicle_trips[]
+  vehicle_expenses                  vehicle_expenses[]
+}
+
+model challan_items {
+  id              BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  challan_id      BigInt         @db.UnsignedBigInt
+  order_detail_id BigInt?        @db.UnsignedBigInt
+  product_id      BigInt         @db.UnsignedBigInt
+  product_name    String         @db.VarChar(255)
+  product_code    String?        @db.VarChar(255)
+  quantity        Decimal        @db.Decimal(12, 2)
+  unit            String?        @db.VarChar(50)
+  created_at      DateTime       @default(now()) @db.Timestamp(0)
+  updated_at      DateTime       @default(now()) @db.Timestamp(0)
+  challans        challans       @relation(fields: [challan_id], references: [id], onDelete: Cascade, map: "challan_items_challan_id_foreign")
+  order_details   order_details? @relation(fields: [order_detail_id], references: [id], map: "challan_items_order_detail_id_foreign")
+  products        products       @relation(fields: [product_id], references: [id], map: "challan_items_product_id_foreign")
+
+  @@index([challan_id], map: "challan_items_challan_id_foreign")
+  @@index([order_detail_id], map: "challan_items_order_detail_id_foreign")
+  @@index([product_id], map: "challan_items_product_id_foreign")
+}
+
+model challans {
+  id               BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  challan_no       String          @unique(map: "challans_challan_no_unique") @db.VarChar(255)
+  order_id         BigInt          @unique(map: "challans_order_id_unique") @db.UnsignedBigInt
+  customer_id      BigInt          @db.UnsignedBigInt
+  challan_date     DateTime        @default(dbgenerated("(curdate())")) @db.Date
+  delivery_address String?         @db.VarChar(255)
+  driver_name      String?         @db.VarChar(255)
+  driver_phone     String?         @db.VarChar(255)
+  vehicle_no       String?         @db.VarChar(255)
+  status           String          @default("DELIVERED") @db.VarChar(50)
+  note             String?         @db.Text
+  user_id          BigInt          @db.UnsignedBigInt
+  created_at       DateTime        @default(now()) @db.Timestamp(0)
+  updated_at       DateTime        @default(now()) @db.Timestamp(0)
+  challan_items    challan_items[]
+  customers        customers       @relation(fields: [customer_id], references: [id], map: "challans_customer_id_foreign")
+  orders           orders          @relation(fields: [order_id], references: [id], map: "challans_order_id_foreign")
+  users            users           @relation(fields: [user_id], references: [id], map: "challans_user_id_foreign")
+
+  @@index([customer_id], map: "challans_customer_id_foreign")
+  @@index([user_id], map: "challans_user_id_foreign")
+}
+
+enum users_status {
+  pending
+  approved
+}
+
+model cancelled_tiles {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  order_id        BigInt    @db.UnsignedBigInt
+  order_no        String    @db.VarChar(255)
+  customer_id     BigInt?   @db.UnsignedBigInt
+  customer_name   String?   @db.VarChar(255)
+  customer_mobile String?   @db.VarChar(255)
+  items_data      Json
+  total_amount    Decimal   @default(0.00) @db.Decimal(10, 2)
+  total_items     Decimal   @default(0.00) @db.Decimal(10, 2)
+  reason          String?   @db.Text
+  cancelled_by    BigInt?   @db.UnsignedBigInt
+  cancelled_at    DateTime  @default(now()) @db.Timestamp(0)
+  created_at      DateTime  @default(now()) @db.Timestamp(0)
+  updated_at      DateTime  @default(now()) @db.Timestamp(0)
+
+  @@index([order_id])
+  @@index([created_at])
+}
+
+// ========================================================
+// PHASE 2: SHARED FOUNDATION MODELS
+// ========================================================
+
+model business_units {
+  id                     BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  code                   String                   @unique @db.VarChar(50)
+  name                   String                   @db.VarChar(255)
+  status                 String                   @default("active") @db.VarChar(50)
+  user_id                BigInt                   @db.UnsignedBigInt
+  created_at             DateTime                 @default(now()) @db.Timestamp(0)
+  updated_at             DateTime                 @default(now()) @db.Timestamp(0)
+  users                  users                    @relation(fields: [user_id], references: [id])
+  stock_movements        stock_movements[]
+  financial_transactions financial_transactions[]
+  party_ledger_entries   party_ledger_entries[]
+  unit_conversions       unit_conversions[]
+  internal_feed_issues   internal_feed_issues[]
+
+  @@index([user_id])
+}
+
+model stock_movements {
+  id               BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  product_id       BigInt          @db.UnsignedBigInt
+  business_unit_id BigInt?         @db.UnsignedBigInt
+  movement_type    String          @db.VarChar(50)
+  quantity         Decimal         @db.Decimal(15, 3)
+  unit_price       Decimal         @default(0.00) @db.Decimal(15, 2)
+  total_value      Decimal         @default(0.00) @db.Decimal(15, 2)
+  reference_type   String          @db.VarChar(50)
+  reference_id     BigInt?         @db.UnsignedBigInt
+  reference_no     String?         @db.VarChar(100)
+  stock_after      Decimal         @db.Decimal(15, 3)
+  date             DateTime        @default(dbgenerated("(curdate())")) @db.Date
+  note             String?         @db.Text
+  user_id          BigInt          @db.UnsignedBigInt
+  created_at       DateTime        @default(now()) @db.Timestamp(0)
+  products         products        @relation(fields: [product_id], references: [id])
+  business_units   business_units? @relation(fields: [business_unit_id], references: [id])
+  users            users           @relation(fields: [user_id], references: [id])
+
+  @@index([product_id])
+  @@index([business_unit_id])
+  @@index([movement_type])
+  @@index([reference_type, reference_id])
+  @@index([user_id])
+}
+
+model financial_accounts {
+  id                     BigInt                   @id @default(autoincrement()) @db.UnsignedBigInt
+  account_name           String                   @db.VarChar(255)
+  account_type           String                   @db.VarChar(50)
+  account_number         String?                  @db.VarChar(100)
+  bank_name              String?                  @db.VarChar(255)
+  branch_name            String?                  @db.VarChar(255)
+  balance                Decimal                  @default(0.00) @db.Decimal(15, 2)
+  status                 String                   @default("active") @db.VarChar(50)
+  user_id                BigInt                   @db.UnsignedBigInt
+  created_at             DateTime                 @default(now()) @db.Timestamp(0)
+  updated_at             DateTime                 @default(now()) @db.Timestamp(0)
+  users                  users                    @relation(fields: [user_id], references: [id])
+  financial_transactions financial_transactions[]
+
+  @@index([user_id])
+  @@index([account_type])
+}
+
+model financial_transactions {
+  id                 BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  account_id         BigInt             @db.UnsignedBigInt
+  business_unit_id   BigInt?            @db.UnsignedBigInt
+  transaction_type   String             @db.VarChar(50)
+  amount             Decimal            @db.Decimal(15, 2)
+  reference_type     String             @db.VarChar(50)
+  reference_id       BigInt?            @db.UnsignedBigInt
+  reference_no       String?            @db.VarChar(100)
+  balance_after      Decimal            @db.Decimal(15, 2)
+  date               DateTime           @default(dbgenerated("(curdate())")) @db.Date
+  note               String?            @db.Text
+  user_id            BigInt             @db.UnsignedBigInt
+  created_at         DateTime           @default(now()) @db.Timestamp(0)
+  financial_accounts financial_accounts @relation(fields: [account_id], references: [id])
+  business_units     business_units?    @relation(fields: [business_unit_id], references: [id])
+  users              users              @relation(fields: [user_id], references: [id])
+
+  @@index([account_id])
+  @@index([business_unit_id])
+  @@index([reference_type, reference_id])
+  @@index([user_id])
+}
+
+model party_ledger_entries {
+  id               BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  party_type       String          @db.VarChar(50)
+  customer_id      BigInt?         @db.UnsignedBigInt
+  supplier_id      BigInt?         @db.UnsignedBigInt
+  business_unit_id BigInt?         @db.UnsignedBigInt
+  transaction_type String          @db.VarChar(50)
+  reference_type   String          @db.VarChar(50)
+  reference_id     BigInt?         @db.UnsignedBigInt
+  reference_no     String?         @db.VarChar(100)
+  debit            Decimal         @default(0.00) @db.Decimal(15, 2)
+  credit           Decimal         @default(0.00) @db.Decimal(15, 2)
+  balance          Decimal         @default(0.00) @db.Decimal(15, 2)
+  date             DateTime        @default(dbgenerated("(curdate())")) @db.Date
+  note             String?         @db.Text
+  user_id          BigInt          @db.UnsignedBigInt
+  created_at       DateTime        @default(now()) @db.Timestamp(0)
+  customers        customers?      @relation(fields: [customer_id], references: [id])
+  suppliers        suppliers?      @relation(fields: [supplier_id], references: [id])
+  business_units   business_units? @relation(fields: [business_unit_id], references: [id])
+  users            users           @relation(fields: [user_id], references: [id])
+
+  @@index([party_type, customer_id])
+  @@index([party_type, supplier_id])
+  @@index([business_unit_id])
+  @@index([user_id])
+}
+
+model unit_conversions {
+  id               BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  from_unit_id     BigInt          @db.UnsignedBigInt
+  to_unit_id       BigInt          @db.UnsignedBigInt
+  conversion_rate  Decimal         @db.Decimal(15, 4)
+  operator         String          @default("MULTIPLY") @db.VarChar(20)
+  business_unit_id BigInt?         @db.UnsignedBigInt
+  note             String?         @db.VarChar(255)
+  user_id          BigInt          @db.UnsignedBigInt
+  created_at       DateTime        @default(now()) @db.Timestamp(0)
+  from_units       units           @relation("unit_conversions_from", fields: [from_unit_id], references: [id])
+  to_units         units           @relation("unit_conversions_to", fields: [to_unit_id], references: [id])
+  business_units   business_units? @relation(fields: [business_unit_id], references: [id])
+  users            users           @relation(fields: [user_id], references: [id])
+
+  @@index([from_unit_id])
+  @@index([to_unit_id])
+  @@index([business_unit_id])
+  @@index([user_id])
+}
+
+model audit_logs {
+  id          BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  user_id     BigInt?  @db.UnsignedBigInt
+  action      String   @db.VarChar(50)
+  entity_type String   @db.VarChar(100)
+  entity_id   String?  @db.VarChar(100)
+  old_values  String?  @db.LongText
+  new_values  String?  @db.LongText
+  ip_address  String?  @db.VarChar(45)
+  user_agent  String?  @db.Text
+  created_at  DateTime @default(now()) @db.Timestamp(0)
+  users       users?   @relation(fields: [user_id], references: [id])
+
+  @@index([entity_type, entity_id])
+  @@index([user_id])
+  @@index([action])
+}
+
+// ========================================================
+// PHASE 3: POULTRY & FISH FEED TRADING MODELS
+// ========================================================
+
+model feed_products {
+  id              BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  product_id      BigInt    @unique @db.UnsignedBigInt
+  feed_type       String    @db.VarChar(100)
+  target_type     String    @db.VarChar(50)
+  bag_weight_kg   Decimal   @default(50.00) @db.Decimal(8, 2)
+  manufacturer    String?   @db.VarChar(255)
+  protein_percent Decimal?  @db.Decimal(5, 2)
+  batch_no        String?   @db.VarChar(100)
+  expiry_date     DateTime? @db.Date
+  user_id         BigInt    @db.UnsignedBigInt
+  created_at      DateTime  @default(now()) @db.Timestamp(0)
+  updated_at      DateTime  @default(now()) @db.Timestamp(0)
+  products        products  @relation(fields: [product_id], references: [id], onDelete: Cascade)
+  users           users     @relation(fields: [user_id], references: [id])
+
+  @@index([user_id])
+  @@index([target_type])
+}
+
+model internal_feed_issues {
+  id                      BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  issue_no                String          @unique @db.VarChar(100)
+  product_id              BigInt          @db.UnsignedBigInt
+  source_business_unit_id BigInt          @db.UnsignedBigInt
+  destination_type        String          @db.VarChar(50)
+  destination_id          BigInt?         @db.UnsignedBigInt
+  destination_name        String?         @db.VarChar(255)
+  bags                    Decimal         @default(0.00) @db.Decimal(10, 2)
+  bag_weight_kg           Decimal         @default(50.00) @db.Decimal(8, 2)
+  total_kg                Decimal         @db.Decimal(15, 3)
+  unit_cost_per_kg        Decimal         @db.Decimal(15, 2)
+  total_cost              Decimal         @db.Decimal(15, 2)
+  date                    DateTime        @default(dbgenerated("(curdate())")) @db.Date
+  note                    String?         @db.Text
+  user_id                 BigInt          @db.UnsignedBigInt
+  created_at              DateTime        @default(now()) @db.Timestamp(0)
+  products                products        @relation(fields: [product_id], references: [id])
+  source_business_units   business_units  @relation(fields: [source_business_unit_id], references: [id])
+  users                   users           @relation(fields: [user_id], references: [id])
+
+  @@index([product_id])
+  @@index([source_business_unit_id])
+  @@index([destination_type, destination_id])
+  @@index([user_id])
+}
+
+// ========================================================
+// PHASE 4: EGG PRODUCTION & FLOCK MANAGEMENT MODELS
+// ========================================================
+
+model poultry_flocks {
+  id                   BigInt            @id @default(autoincrement()) @db.UnsignedBigInt
+  flock_code           String            @unique @db.VarChar(100)
+  shed_name            String            @db.VarChar(150)
+  breed                String            @db.VarChar(100)
+  flock_purpose        String            @default("OWN_LAYER") @db.VarChar(30) // "OWN_LAYER" (3000+ own hens), "CHICK_TRADING" (day-old chick buy/sell)
+  initial_chicks_count Int               @default(0)
+  current_birds_count  Int               @default(0)
+  cost_price_per_bird  Decimal           @default(0.00) @db.Decimal(10, 2)
+  sell_price_per_bird  Decimal           @default(0.00) @db.Decimal(10, 2)
+  housing_date         DateTime          @default(dbgenerated("(curdate())")) @db.Date
+  status               String            @default("ACTIVE") @db.VarChar(50) // "ACTIVE", "MOLTING", "CULLED"
+  feed_consumed_kg     Decimal           @default(0.000) @db.Decimal(15, 3)
+  total_expenses       Decimal           @default(0.00) @db.Decimal(15, 2)
+  note                 String?           @db.Text
+  user_id              BigInt            @db.UnsignedBigInt
+  created_at           DateTime          @default(now()) @db.Timestamp(0)
+  updated_at           DateTime          @default(now()) @db.Timestamp(0)
+  users                users             @relation(fields: [user_id], references: [id])
+  egg_collections      egg_collections[]
+
+  @@index([user_id])
+  @@index([status])
+  @@index([flock_purpose])
+}
+
+model egg_collections {
+  id                    BigInt                  @id @default(autoincrement()) @db.UnsignedBigInt
+  collection_no         String                  @unique @db.VarChar(100)
+  flock_id              BigInt                  @db.UnsignedBigInt
+  collection_date       DateTime                @default(dbgenerated("(curdate())")) @db.Date
+  total_collected       Int                     @default(0) // total eggs collected
+  rejected_breakage     Int                     @default(0) // broken or cracked eggs
+  accepted_quantity     Int                     @default(0) // total_collected - rejected_breakage
+  allocated_expenses    Decimal                 @default(0.00) @db.Decimal(15, 2) // feed/medicine cost allocated
+  cost_per_accepted_egg Decimal                 @default(0.0000) @db.Decimal(10, 4) // allocated_expenses / accepted_quantity
+  status                String                  @default("COMPLETED") @db.VarChar(50) // "COMPLETED", "REVERSED"
+  note                  String?                 @db.Text
+  user_id               BigInt                  @db.UnsignedBigInt
+  created_at            DateTime                @default(now()) @db.Timestamp(0)
+  updated_at            DateTime                @default(now()) @db.Timestamp(0)
+  poultry_flocks        poultry_flocks          @relation(fields: [flock_id], references: [id])
+  users                 users                   @relation(fields: [user_id], references: [id])
+  egg_collection_grades egg_collection_grades[]
+
+  @@index([flock_id])
+  @@index([collection_date])
+  @@index([user_id])
+}
+
+model egg_collection_grades {
+  id               BigInt          @id @default(autoincrement()) @db.UnsignedBigInt
+  collection_id    BigInt          @db.UnsignedBigInt
+  product_id       BigInt          @db.UnsignedBigInt // product representing the egg grade
+  grade_name       String          @db.VarChar(50) // "Grade A", "Grade B", "Grade C"
+  quantity_pieces  Int             @default(0) // number of eggs in this grade
+  tray_capacity    Int             @default(30) // standard 30 or custom 24
+  trays_equivalent Decimal         @default(0.00) @db.Decimal(10, 2) // quantity_pieces / tray_capacity
+  unit_cost        Decimal         @default(0.0000) @db.Decimal(10, 4)
+  total_cost       Decimal         @default(0.00) @db.Decimal(15, 2)
+  created_at       DateTime        @default(now()) @db.Timestamp(0)
+  egg_collections  egg_collections @relation(fields: [collection_id], references: [id], onDelete: Cascade)
+  products         products        @relation(fields: [product_id], references: [id])
+
+  @@index([collection_id])
+  @@index([product_id])
+  @@index([grade_name])
+}
+
+model egg_regradings {
+  id                     BigInt   @id @default(autoincrement()) @db.UnsignedBigInt
+  regrade_no             String   @unique @db.VarChar(100)
+  source_product_id      BigInt   @db.UnsignedBigInt
+  destination_product_id BigInt   @db.UnsignedBigInt
+  quantity_pieces        Int      @default(0)
+  date                   DateTime @default(dbgenerated("(curdate())")) @db.Date
+  note                   String?  @db.Text
+  user_id                BigInt   @db.UnsignedBigInt
+  created_at             DateTime @default(now()) @db.Timestamp(0)
+  source_product         products @relation("source_regrading", fields: [source_product_id], references: [id])
+  destination_product    products @relation("destination_regrading", fields: [destination_product_id], references: [id])
+  users                  users    @relation(fields: [user_id], references: [id])
+
+  @@index([source_product_id])
+  @@index([destination_product_id])
+  @@index([user_id])
+}
+
+// ========================================================
+// PHASE 5: OWN VEHICLE, TRANSPORT, DRIVER & LOADER MODELS
+// ========================================================
+
+model vehicles {
+  id                BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  vehicle_no        String             @unique @db.VarChar(100)
+  vehicle_name      String             @db.VarChar(150)
+  vehicle_type      String             @default("PICKUP") @db.VarChar(50) // "TRUCK", "PICKUP", "VAN", "COVERED_VAN", "TEMPO"
+  capacity_info     String?            @db.VarChar(150)
+  default_driver_id BigInt?            @db.UnsignedBigInt
+  status            String             @default("ACTIVE") @db.VarChar(30) // "ACTIVE", "MAINTENANCE", "INACTIVE"
+  note              String?            @db.Text
+  user_id           BigInt             @db.UnsignedBigInt
+  created_at        DateTime           @default(now()) @db.Timestamp(0)
+  updated_at        DateTime           @default(now()) @db.Timestamp(0)
+  users             users              @relation(fields: [user_id], references: [id])
+  default_driver    vehicle_staff?     @relation("vehicle_default_driver", fields: [default_driver_id], references: [id], onDelete: SetNull)
+  vehicle_trips     vehicle_trips[]
+  vehicle_expenses  vehicle_expenses[]
+
+  @@index([user_id])
+  @@index([default_driver_id])
+  @@index([status])
+}
+
+model vehicle_staff {
+  id               BigInt             @id @default(autoincrement()) @db.UnsignedBigInt
+  name             String             @db.VarChar(150)
+  mobile           String             @db.VarChar(50)
+  staff_role       String             @default("DRIVER") @db.VarChar(30) // "DRIVER", "LOADER", "HELPER"
+  license_no       String?            @db.VarChar(100)
+  address          String?            @db.VarChar(255)
+  monthly_salary   Decimal            @default(0.00) @db.Decimal(12, 2)
+  per_trip_rate    Decimal            @default(0.00) @db.Decimal(12, 2)
+  status           String             @default("ACTIVE") @db.VarChar(30)
+  note             String?            @db.Text
+  user_id          BigInt             @db.UnsignedBigInt
+  created_at       DateTime           @default(now()) @db.Timestamp(0)
+  updated_at       DateTime           @default(now()) @db.Timestamp(0)
+  users            users              @relation(fields: [user_id], references: [id])
+  default_vehicles vehicles[]         @relation("vehicle_default_driver")
+  driver_trips     vehicle_trips[]
+  vehicle_expenses vehicle_expenses[]
+
+  @@index([user_id])
+  @@index([staff_role])
+  @@index([status])
+}
+
+model vehicle_trips {
+  id               BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  trip_no          String         @unique @db.VarChar(100)
+  trip_date        DateTime       @default(dbgenerated("(curdate())")) @db.Date
+  vehicle_id       BigInt         @db.UnsignedBigInt
+  driver_id        BigInt?        @db.UnsignedBigInt
+  driver_name      String?        @db.VarChar(150)
+  loader_names     String?        @db.VarChar(255)
+  cargo_type       String         @default("FEED") @db.VarChar(50) // "FEED", "EGG", "CHICKS", "POULTRY", "MEDICINE", "MIXED", "OTHER"
+  cargo_summary    String?        @db.VarChar(255)
+  destination      String         @db.VarChar(255)
+  party_type       String         @default("CUSTOMER") @db.VarChar(30) // "CUSTOMER", "SUPPLIER", "INTERNAL", "EXTERNAL"
+  customer_id      BigInt?        @db.UnsignedBigInt
+  supplier_id      BigInt?        @db.UnsignedBigInt
+  party_name       String?        @db.VarChar(255)
+  order_id         BigInt?        @db.UnsignedBigInt
+  delivery_charge  Decimal        @default(0.00) @db.Decimal(12, 2)
+  charge_paid_by   String         @default("CUSTOMER") @db.VarChar(20) // "CUSTOMER", "OFFICE", "SUPPLIER"
+  loading_cost     Decimal        @default(0.00) @db.Decimal(12, 2)
+  driver_allowance Decimal        @default(0.00) @db.Decimal(12, 2)
+  fuel_cost        Decimal        @default(0.00) @db.Decimal(12, 2)
+  toll_other_cost  Decimal        @default(0.00) @db.Decimal(12, 2)
+  collected_amount Decimal        @default(0.00) @db.Decimal(12, 2)
+  due_amount       Decimal        @default(0.00) @db.Decimal(12, 2)
+  status           String         @default("DELIVERED") @db.VarChar(30) // "SCHEDULED", "IN_TRANSIT", "DELIVERED", "CANCELLED"
+  note             String?        @db.Text
+  user_id          BigInt         @db.UnsignedBigInt
+  created_at       DateTime       @default(now()) @db.Timestamp(0)
+  updated_at       DateTime       @default(now()) @db.Timestamp(0)
+  vehicles         vehicles       @relation(fields: [vehicle_id], references: [id])
+  driver           vehicle_staff? @relation(fields: [driver_id], references: [id], onDelete: SetNull)
+  customers        customers?     @relation(fields: [customer_id], references: [id], onDelete: SetNull)
+  suppliers        suppliers?     @relation(fields: [supplier_id], references: [id], onDelete: SetNull)
+  orders           orders?        @relation(fields: [order_id], references: [id], onDelete: SetNull)
+  users            users          @relation(fields: [user_id], references: [id])
+
+  @@index([vehicle_id])
+  @@index([driver_id])
+  @@index([customer_id])
+  @@index([supplier_id])
+  @@index([order_id])
+  @@index([trip_date])
+  @@index([charge_paid_by])
+  @@index([user_id])
+}
+
+model vehicle_expenses {
+  id               BigInt         @id @default(autoincrement()) @db.UnsignedBigInt
+  expense_no       String         @unique @db.VarChar(100)
+  vehicle_id       BigInt         @db.UnsignedBigInt
+  staff_id         BigInt?        @db.UnsignedBigInt
+  expense_category String         @db.VarChar(50) // "FUEL", "REPAIR", "DRIVER_SALARY", "LOADER_WAGE", "TOLL_PARKING", "TAX_FITNESS", "OTHER"
+  amount           Decimal        @db.Decimal(12, 2)
+  payment_method   String         @default("Cash") @db.VarChar(50)
+  date             DateTime       @default(dbgenerated("(curdate())")) @db.Date
+  note             String?        @db.Text
+  user_id          BigInt         @db.UnsignedBigInt
+  created_at       DateTime       @default(now()) @db.Timestamp(0)
+  vehicles         vehicles       @relation(fields: [vehicle_id], references: [id])
+  vehicle_staff    vehicle_staff? @relation(fields: [staff_id], references: [id], onDelete: SetNull)
+  users            users          @relation(fields: [user_id], references: [id])
+
+  @@index([vehicle_id])
+  @@index([staff_id])
+  @@index([date])
+  @@index([expense_category])
+  @@index([user_id])
+}

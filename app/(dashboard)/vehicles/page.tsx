@@ -1,0 +1,1828 @@
+"use client";
+
+import { useEffect, useState, useMemo } from "react";
+import Link from "next/link";
+import {
+  Truck,
+  Plus,
+  Search,
+  Wallet,
+  TrendingUp,
+  Users,
+  Wrench,
+  MapPin,
+  X,
+  Loader2,
+  Trash2,
+  Banknote,
+  Receipt,
+  CheckCircle2,
+  Building2,
+  UserCheck,
+  Package,
+  Printer,
+} from "lucide-react";
+import { formatBdCurrency, formatBdDate } from "@/lib/utils";
+import {
+  CustomDatePicker,
+  CustomSelect,
+  useToast,
+  Pagination,
+  PageSkeleton,
+  DeleteConfirmModal,
+} from "@/components/ui";
+import { BRAND } from "@/lib/brand";
+
+interface VehicleItem {
+  id: number;
+  vehicle_no: string;
+  vehicle_name: string;
+  vehicle_type: string;
+  capacity_info: string;
+  default_driver_id: number | null;
+  default_driver_name: string | null;
+  status: string;
+  note: string;
+}
+
+interface StaffItem {
+  id: number;
+  name: string;
+  mobile: string;
+  staff_role: "DRIVER" | "LOADER" | "HELPER" | string;
+  license_no: string;
+  address: string;
+  monthly_salary: number;
+  per_trip_rate: number;
+  status: string;
+  note: string;
+  trip_count: number;
+}
+
+interface TripItem {
+  id: number;
+  trip_no: string;
+  trip_date: string;
+  vehicle_id: number;
+  vehicle_no: string;
+  vehicle_name: string;
+  driver_id: number | null;
+  driver_name: string;
+  driver_mobile: string;
+  loader_names: string;
+  cargo_type: string;
+  cargo_summary: string;
+  destination: string;
+  party_type: string;
+  customer_id: number | null;
+  supplier_id: number | null;
+  party_name: string;
+  order_id: number | null;
+  order_no: string | null;
+  delivery_charge: number;
+  charge_paid_by: "CUSTOMER" | "OFFICE" | "SUPPLIER" | string;
+  loading_cost: number;
+  driver_allowance: number;
+  fuel_cost: number;
+  toll_other_cost: number;
+  trip_direct_cost: number;
+  trip_profit: number;
+  collected_amount: number;
+  due_amount: number;
+  status: string;
+  note: string;
+}
+
+interface VehicleExpenseItem {
+  id: number;
+  expense_no: string;
+  vehicle_id: number;
+  vehicle_no: string;
+  vehicle_name: string;
+  staff_id: number | null;
+  staff_name: string | null;
+  expense_category: string;
+  amount: number;
+  payment_method: string;
+  date: string;
+  note: string;
+}
+
+interface VehiclePnlRow {
+  vehicle_id: number;
+  vehicle_no: string;
+  vehicle_name: string;
+  vehicle_type: string;
+  capacity_info: string;
+  status: string;
+  default_driver_name: string;
+  trip_count: number;
+  total_revenue: number;
+  customer_paid_revenue: number;
+  office_paid_revenue: number;
+  trip_direct_costs: number;
+  general_expenses: number;
+  total_expenses: number;
+  net_profit: number;
+}
+
+interface PartySummaryRow {
+  party_key: string;
+  party_type: string;
+  party_id: number | null;
+  party_name: string;
+  mobile: string;
+  trip_count: number;
+  total_charge: number;
+  customer_charge: number;
+  office_charge: number;
+  collected_amount: number;
+  due_amount: number;
+}
+
+const CARGO_LABELS: Record<string, string> = {
+  FEED: "ফিড (Feed)",
+  EGG: "ডিম (Eggs)",
+  CHICKS: "১ দিনের বাচ্চা",
+  POULTRY: "মুরগি (Poultry)",
+  MEDICINE: "ঔষধ (Medicine)",
+  MIXED: "মিশ্র পণ্য (Mixed)",
+  OTHER: "অন্যান্য",
+};
+
+const EXPENSE_CAT_LABELS: Record<string, string> = {
+  FUEL: "ডিজেল / তেল (Fuel)",
+  REPAIR: "মেরামত ও সার্ভিসিং",
+  DRIVER_SALARY: "ড্রাইভার বেতন",
+  LOADER_WAGE: "লোডার / লেবার মজুরি",
+  TOLL_PARKING: "টোল ও পার্কিং",
+  TAX_FITNESS: "ট্যাক্স / ফিটনেস / পেপার",
+  OTHER: "অন্যান্য খরচ",
+};
+
+const VEHICLE_TYPE_LABELS: Record<string, string> = {
+  PICKUP: "পিকআপ (Pickup)",
+  TRUCK: "ট্রাক (Truck)",
+  VAN: "ভ্যান (Van)",
+  COVERED_VAN: "কাভার্ড ভ্যান",
+  TEMPO: "নছিমন / টেম্পু",
+};
+
+export default function VehiclesPage() {
+  const { toast } = useToast();
+  const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<"trips" | "pnl" | "expenses" | "staff" | "parties">("trips");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedVehicleFilter, setSelectedVehicleFilter] = useState<string>("all");
+  const [startDate, setStartDate] = useState<string>("");
+  const [endDate, setEndDate] = useState<string>("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(20);
+
+  const [summary, setSummary] = useState<any>({
+    total_vehicles: 0,
+    active_vehicles: 0,
+    total_trips: 0,
+    delivered_trips: 0,
+    total_trip_revenue: 0,
+    customer_paid_revenue: 0,
+    office_paid_revenue: 0,
+    supplier_paid_revenue: 0,
+    total_trip_direct_costs: 0,
+    total_general_expenses: 0,
+    total_vehicle_expenses: 0,
+    vehicle_net_profit: 0,
+    total_collected: 0,
+    total_due: 0,
+  });
+  const [vehicles, setVehicles] = useState<VehicleItem[]>([]);
+  const [staff, setStaff] = useState<StaffItem[]>([]);
+  const [trips, setTrips] = useState<TripItem[]>([]);
+  const [expenses, setExpenses] = useState<VehicleExpenseItem[]>([]);
+  const [perVehiclePnl, setPerVehiclePnl] = useState<VehiclePnlRow[]>([]);
+  const [partySummary, setPartySummary] = useState<PartySummaryRow[]>([]);
+  const [customers, setCustomers] = useState<Array<{ id: number; name: string; mobile: string; address: string }>>([]);
+  const [suppliers, setSuppliers] = useState<Array<{ id: number; name: string; company: string; mobile: string }>>([]);
+
+  // Modals
+  const [isTripModalOpen, setIsTripModalOpen] = useState(false);
+  const [isExpenseModalOpen, setIsExpenseModalOpen] = useState(false);
+  const [isVehicleModalOpen, setIsVehicleModalOpen] = useState(false);
+  const [isStaffModalOpen, setIsStaffModalOpen] = useState(false);
+  const [collectDueTrip, setCollectDueTrip] = useState<TripItem | null>(null);
+  const [collectDueAmount, setCollectDueAmount] = useState("");
+  const [collectDueMethod, setCollectDueMethod] = useState("Cash");
+  const [deleteTarget, setDeleteTarget] = useState<{ type: "trip" | "expense" | "vehicle" | "staff"; id: number; label: string } | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+
+  // Forms
+  const [tripForm, setTripForm] = useState({
+    trip_date: new Date().toISOString().split("T")[0],
+    vehicle_id: "",
+    driver_id: "",
+    driver_name: "",
+    loader_names: "",
+    cargo_type: "FEED",
+    cargo_summary: "",
+    destination: "",
+    party_type: "CUSTOMER" as "CUSTOMER" | "SUPPLIER" | "INTERNAL" | "EXTERNAL",
+    customer_id: "",
+    supplier_id: "",
+    party_name: "",
+    delivery_charge: "",
+    charge_paid_by: "CUSTOMER" as "CUSTOMER" | "OFFICE" | "SUPPLIER",
+    loading_cost: "0",
+    driver_allowance: "0",
+    fuel_cost: "0",
+    toll_other_cost: "0",
+    collected_amount: "0",
+    payment_method: "Cash",
+    note: "",
+  });
+
+  const [expenseForm, setExpenseForm] = useState({
+    vehicle_id: "",
+    staff_id: "",
+    expense_category: "FUEL",
+    amount: "",
+    payment_method: "Cash",
+    date: new Date().toISOString().split("T")[0],
+    note: "",
+  });
+
+  const [vehicleForm, setVehicleForm] = useState({
+    vehicle_no: "",
+    vehicle_name: "",
+    vehicle_type: "PICKUP",
+    capacity_info: "",
+    default_driver_id: "",
+    note: "",
+  });
+
+  const [staffForm, setStaffForm] = useState({
+    name: "",
+    mobile: "",
+    staff_role: "DRIVER" as "DRIVER" | "LOADER" | "HELPER",
+    license_no: "",
+    address: "",
+    monthly_salary: "0",
+    per_trip_rate: "0",
+    note: "",
+  });
+
+  const loadData = async () => {
+    try {
+      setLoading(true);
+      const qs = new URLSearchParams();
+      if (selectedVehicleFilter && selectedVehicleFilter !== "all") qs.set("vehicle_id", selectedVehicleFilter);
+      if (startDate) qs.set("start_date", startDate);
+      if (endDate) qs.set("end_date", endDate);
+      const res = await fetch(`/api/vehicles?${qs.toString()}`, { cache: "no-store" });
+      const json = await res.json();
+      if (json.status === "success" && json.data) {
+        setSummary(json.data.summary);
+        setVehicles(json.data.vehicles || []);
+        setStaff(json.data.staff || []);
+        setTrips(json.data.trips || []);
+        setExpenses(json.data.expenses || []);
+        setPerVehiclePnl(json.data.per_vehicle_pnl || []);
+        setPartySummary(json.data.party_summary || []);
+        setCustomers(json.data.customers || []);
+        setSuppliers(json.data.suppliers || []);
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "গাড়ির ডাটা লোড ব্যর্থ হয়েছে", "ত্রুটি");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadData();
+  }, [selectedVehicleFilter, startDate, endDate]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [activeTab, searchTerm]);
+
+  const drivers = useMemo(() => staff.filter((s) => s.staff_role === "DRIVER"), [staff]);
+  const loaders = useMemo(() => staff.filter((s) => s.staff_role === "LOADER" || s.staff_role === "HELPER"), [staff]);
+
+  const filteredTrips = useMemo(() => {
+    if (!searchTerm.trim()) return trips;
+    const q = searchTerm.toLowerCase();
+    return trips.filter(
+      (t) =>
+        t.trip_no.toLowerCase().includes(q) ||
+        t.vehicle_no.toLowerCase().includes(q) ||
+        t.driver_name.toLowerCase().includes(q) ||
+        t.loader_names.toLowerCase().includes(q) ||
+        t.destination.toLowerCase().includes(q) ||
+        t.party_name.toLowerCase().includes(q) ||
+        (t.order_no && t.order_no.toLowerCase().includes(q))
+    );
+  }, [trips, searchTerm]);
+
+  const filteredExpenses = useMemo(() => {
+    if (!searchTerm.trim()) return expenses;
+    const q = searchTerm.toLowerCase();
+    return expenses.filter(
+      (e) =>
+        e.expense_no.toLowerCase().includes(q) ||
+        e.vehicle_no.toLowerCase().includes(q) ||
+        e.expense_category.toLowerCase().includes(q) ||
+        (e.staff_name && e.staff_name.toLowerCase().includes(q)) ||
+        e.note.toLowerCase().includes(q)
+    );
+  }, [expenses, searchTerm]);
+
+  const handleOpenTripModal = () => {
+    const firstV = vehicles[0];
+    setTripForm({
+      trip_date: new Date().toISOString().split("T")[0],
+      vehicle_id: firstV ? String(firstV.id) : "",
+      driver_id: firstV?.default_driver_id ? String(firstV.default_driver_id) : "",
+      driver_name: firstV?.default_driver_name || "",
+      loader_names: loaders.slice(0, 1).map((l) => l.name).join(", "),
+      cargo_type: "FEED",
+      cargo_summary: "",
+      destination: "",
+      party_type: "CUSTOMER",
+      customer_id: "",
+      supplier_id: "",
+      party_name: "",
+      delivery_charge: "",
+      charge_paid_by: "CUSTOMER",
+      loading_cost: "0",
+      driver_allowance: "0",
+      fuel_cost: "0",
+      toll_other_cost: "0",
+      collected_amount: "0",
+      payment_method: "Cash",
+      note: "",
+    });
+    setIsTripModalOpen(true);
+  };
+
+  const handleTripVehicleChange = (val: any) => {
+    const vId = String(val);
+    const v = vehicles.find((x) => String(x.id) === vId);
+    setTripForm((prev) => ({
+      ...prev,
+      vehicle_id: vId,
+      driver_id: v?.default_driver_id ? String(v.default_driver_id) : prev.driver_id,
+      driver_name: v?.default_driver_name || prev.driver_name,
+    }));
+  };
+
+  const toggleLoaderChip = (loaderName: string) => {
+    const parts = tripForm.loader_names
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (parts.includes(loaderName)) {
+      setTripForm((p) => ({ ...p, loader_names: parts.filter((x) => x !== loaderName).join(", ") }));
+    } else {
+      setTripForm((p) => ({ ...p, loader_names: [...parts, loaderName].join(", ") }));
+    }
+  };
+
+  const handleSaveTrip = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!tripForm.vehicle_id || !tripForm.destination.trim()) {
+      toast.error("গাড়ি এবং গন্তব্য (কোথায় যাবে) আবশ্যক", "সতর্কতা");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      const res = await fetch("/api/vehicles/trips", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...tripForm,
+          vehicle_id: Number(tripForm.vehicle_id),
+          driver_id: tripForm.driver_id ? Number(tripForm.driver_id) : null,
+          customer_id: tripForm.party_type === "CUSTOMER" && tripForm.customer_id ? Number(tripForm.customer_id) : null,
+          supplier_id: tripForm.party_type === "SUPPLIER" && tripForm.supplier_id ? Number(tripForm.supplier_id) : null,
+          delivery_charge: Number(tripForm.delivery_charge || 0),
+          loading_cost: Number(tripForm.loading_cost || 0),
+          driver_allowance: Number(tripForm.driver_allowance || 0),
+          fuel_cost: Number(tripForm.fuel_cost || 0),
+          toll_other_cost: Number(tripForm.toll_other_cost || 0),
+          collected_amount: Number(tripForm.collected_amount || 0),
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.status === "success") {
+        toast.success(json.message || "ট্রিপ সফলভাবে সংরক্ষিত হয়েছে!", "সফল");
+        setIsTripModalOpen(false);
+        await loadData();
+      } else {
+        toast.error(json.message || "সংরক্ষণ ব্যর্থ হয়েছে", "ত্রুটি");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveExpense = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!expenseForm.vehicle_id || Number(expenseForm.amount || 0) <= 0) {
+      toast.error("গাড়ি এবং সঠিক খরচের টাকা দিন", "সতর্কতা");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      const res = await fetch("/api/vehicles/expenses", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...expenseForm,
+          vehicle_id: Number(expenseForm.vehicle_id),
+          staff_id: expenseForm.staff_id ? Number(expenseForm.staff_id) : null,
+          amount: Number(expenseForm.amount),
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.status === "success") {
+        toast.success(json.message || "গাড়ির খরচ যুক্ত হয়েছে!", "সফল");
+        setIsExpenseModalOpen(false);
+        await loadData();
+      } else {
+        toast.error(json.message || "সংরক্ষণ ব্যর্থ", "ত্রুটি");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveVehicle = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!vehicleForm.vehicle_no.trim() || !vehicleForm.vehicle_name.trim()) {
+      toast.error("গাড়ির নম্বর এবং নাম দিন", "সতর্কতা");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      const res = await fetch("/api/vehicles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...vehicleForm,
+          default_driver_id: vehicleForm.default_driver_id ? Number(vehicleForm.default_driver_id) : null,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.status === "success") {
+        toast.success(json.message || "গাড়ি যুক্ত হয়েছে!", "সফল");
+        setIsVehicleModalOpen(false);
+        setVehicleForm({ vehicle_no: "", vehicle_name: "", vehicle_type: "PICKUP", capacity_info: "", default_driver_id: "", note: "" });
+        await loadData();
+      } else {
+        toast.error(json.message || "সংরক্ষণ ব্যর্থ", "ত্রুটি");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleSaveStaff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!staffForm.name.trim() || !staffForm.mobile.trim()) {
+      toast.error("নাম এবং মোবাইল নম্বর দিন", "সতর্কতা");
+      return;
+    }
+    try {
+      setSubmitting(true);
+      const res = await fetch("/api/vehicles/staff", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...staffForm,
+          monthly_salary: Number(staffForm.monthly_salary || 0),
+          per_trip_rate: Number(staffForm.per_trip_rate || 0),
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.status === "success") {
+        toast.success(json.message || "ড্রাইভার / লোডার যুক্ত হয়েছে!", "সফল");
+        setIsStaffModalOpen(false);
+        setStaffForm({ name: "", mobile: "", staff_role: "DRIVER", license_no: "", address: "", monthly_salary: "0", per_trip_rate: "0", note: "" });
+        await loadData();
+      } else {
+        toast.error(json.message || "সংরক্ষণ ব্যর্থ", "ত্রুটি");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCollectDue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!collectDueTrip || Number(collectDueAmount || 0) <= 0) return;
+    try {
+      setSubmitting(true);
+      const res = await fetch("/api/vehicles/trips", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: collectDueTrip.id,
+          action: "COLLECT_DUE",
+          collect_amount: Number(collectDueAmount),
+          payment_method: collectDueMethod,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.status === "success") {
+        toast.success(json.message, "সফল");
+        setCollectDueTrip(null);
+        await loadData();
+      } else {
+        toast.error(json.message || "আদায় ব্যর্থ", "ত্রুটি");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleConfirmDelete = async () => {
+    if (!deleteTarget) return;
+    try {
+      setSubmitting(true);
+      const endpointMap = {
+        trip: `/api/vehicles/trips?id=${deleteTarget.id}`,
+        expense: `/api/vehicles/expenses?id=${deleteTarget.id}`,
+        vehicle: `/api/vehicles?id=${deleteTarget.id}`,
+        staff: `/api/vehicles/staff?id=${deleteTarget.id}`,
+      };
+      const res = await fetch(endpointMap[deleteTarget.type], { method: "DELETE" });
+      const json = await res.json();
+      if (res.ok && json.status === "success") {
+        toast.success(json.message || "সফলভাবে মুছে ফেলা হয়েছে!", "সফল");
+        setDeleteTarget(null);
+        await loadData();
+      } else {
+        toast.error(json.message || "মুছে ফেলা যায়নি", "ত্রুটি");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  if (loading && vehicles.length === 0 && trips.length === 0) {
+    return <PageSkeleton />;
+  }
+
+  return (
+    <div className="space-y-4">
+      {/* 1. Header Banner */}
+      <div className="no-print flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-white dark:bg-[#111827] p-4 rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-[#1e3a5f]/10 text-[#1e3a5f] dark:bg-amber-500/15 dark:text-amber-400 border border-[#1e3a5f]/20 dark:border-amber-500/30 flex items-center justify-center shrink-0">
+            <Truck className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-base sm:text-lg font-black text-slate-800 dark:text-white m-0 leading-tight">
+              নিজস্ব গাড়ি, ডেলিভারি ও পরিবহন হিসাব
+            </h1>
+            <p className="text-xs text-slate-500 dark:text-slate-400 m-0">
+              গাড়িভিত্তিক ট্রিপ, ড্রাইভার, লোডার (কে মাল উঠিয়েছে), গন্তব্য, ভাড়া (কাস্টমার বনাম অফিস), খরচ ও আলাদা নিট লাভ
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={handleOpenTripModal}
+            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:opacity-95 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Plus className="w-4 h-4 text-amber-300" />
+            <span>নতুন ট্রিপ / ডেলিভারি</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setExpenseForm((p) => ({ ...p, vehicle_id: vehicles[0] ? String(vehicles[0].id) : "", amount: "", note: "" }));
+              setIsExpenseModalOpen(true);
+            }}
+            className="h-[38px] px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Wrench className="w-3.5 h-3.5" />
+            <span>গাড়ির খরচ</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsVehicleModalOpen(true)}
+            className="h-[38px] px-3 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold flex items-center gap-1.5 shadow-xs cursor-pointer"
+          >
+            <Truck className="w-3.5 h-3.5" />
+            <span>নতুন গাড়ি</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setIsStaffModalOpen(true)}
+            className="h-[38px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-[#faf7f2] dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:border-[#1e3a5f] text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <UserCheck className="w-3.5 h-3.5 text-[#1e3a5f] dark:text-amber-400" />
+            <span>ড্রাইভার / লোডার</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="h-[38px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+          >
+            <Printer className="w-3.5 h-3.5" />
+            <span>প্রিন্ট</span>
+          </button>
+        </div>
+      </div>
+
+      {/* 2. Separate Vehicle Financial KPIs */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+        <div className="bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold">
+            <span>মোট গাড়ির আয় (ভাড়া)</span>
+            <Wallet className="w-4 h-4 text-[#1e3a5f] dark:text-sky-400" />
+          </div>
+          <div className="text-lg font-black text-[#1e3a5f] dark:text-sky-300 mt-1">
+            {formatBdCurrency(summary.total_trip_revenue)}
+          </div>
+          <div className="text-[10px] text-slate-400 mt-0.5">
+            কাস্টমার: {formatBdCurrency(summary.customer_paid_revenue)}
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold">
+            <span>মোট গাড়ির খরচ</span>
+            <Wrench className="w-4 h-4 text-rose-600" />
+          </div>
+          <div className="text-lg font-black text-rose-600 dark:text-rose-400 mt-1">
+            {formatBdCurrency(summary.total_vehicle_expenses)}
+          </div>
+          <div className="text-[10px] text-slate-400 mt-0.5">
+            ট্রিপ: {formatBdCurrency(summary.total_trip_direct_costs)} • সাধারণ: {formatBdCurrency(summary.total_general_expenses)}
+          </div>
+        </div>
+
+        <div className="bg-gradient-to-br from-[#132642] to-[#1e3a5f] p-3.5 rounded-2xl border border-amber-400/40 shadow-sm text-white">
+          <div className="flex items-center justify-between text-amber-300 text-[11px] font-bold">
+            <span>গাড়ির নিট লাভ (আলাদা)</span>
+            <TrendingUp className="w-4 h-4 text-amber-300" />
+          </div>
+          <div className={`text-lg font-black mt-1 ${summary.vehicle_net_profit >= 0 ? "text-amber-300" : "text-rose-300"}`}>
+            {formatBdCurrency(summary.vehicle_net_profit)}
+          </div>
+          <div className="text-[10px] text-slate-200/80 mt-0.5">
+            গাড়ির মোট আয় − মোট গাড়ির খরচ
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold">
+            <span>অফিস বহন চার্জ</span>
+            <Building2 className="w-4 h-4 text-amber-600" />
+          </div>
+          <div className="text-lg font-black text-amber-600 dark:text-amber-400 mt-1">
+            {formatBdCurrency(summary.office_paid_revenue)}
+          </div>
+          <div className="text-[10px] text-slate-400 mt-0.5">
+            অফিস হতে কর্তন (ফ্রি ডেলিভারি)
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold">
+            <span>মোট ট্রিপ / গাড়ি</span>
+            <Truck className="w-4 h-4 text-teal-600" />
+          </div>
+          <div className="text-lg font-black text-teal-700 dark:text-teal-400 mt-1">
+            {summary.total_trips} ট্রিপ
+          </div>
+          <div className="text-[10px] text-slate-400 mt-0.5">
+            সক্রিয় গাড়ি: {summary.active_vehicles} / {summary.total_vehicles} টি
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs">
+          <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold">
+            <span>পরিবহন বকেয়া</span>
+            <Banknote className="w-4 h-4 text-orange-600" />
+          </div>
+          <div className="text-lg font-black text-orange-600 dark:text-orange-400 mt-1">
+            {formatBdCurrency(summary.total_due)}
+          </div>
+          <div className="text-[10px] text-slate-400 mt-0.5">
+            আদায়: {formatBdCurrency(summary.total_collected)}
+          </div>
+        </div>
+      </div>
+
+      {/* 3. Filter Bar & Tabs */}
+      <div className="no-print bg-white dark:bg-[#111827] p-3 rounded-2xl border border-[#d6d0c4] dark:border-[#263449] flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          {[
+            { id: "trips", label: `ট্রিপ ও ডেলিভারি (${trips.length})` },
+            { id: "pnl", label: `গাড়িভিত্তিক লাভ-ক্ষতি (${perVehiclePnl.length})` },
+            { id: "expenses", label: `গাড়ির খরচ (${expenses.length})` },
+            { id: "staff", label: `ড্রাইভার ও লোডার (${staff.length})` },
+            { id: "parties", label: `পরিবহন পার্টি হিসাব (${partySummary.length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id as any)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all cursor-pointer ${
+                activeTab === tab.id
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
+                  : "bg-[#faf7f2] dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-slate-700"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <div className="relative w-48 sm:w-56">
+            <input
+              type="text"
+              placeholder="গাড়ি, ড্রাইভার, লোডার, গন্তব্য..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="w-full h-[36px] pl-8 pr-3 rounded-xl bg-[#faf7f2] dark:bg-slate-800 border border-[#d6d0c4] dark:border-[#263449] text-xs"
+            />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+          </div>
+
+          <div className="w-40">
+            <CustomSelect
+              value={selectedVehicleFilter}
+              onChange={(v) => setSelectedVehicleFilter(String(v))}
+              options={[
+                { value: "all", label: "সব গাড়ি" },
+                ...vehicles.map((v) => ({ value: String(v.id), label: v.vehicle_no, subLabel: v.vehicle_name })),
+              ]}
+              triggerClassName="h-[36px] text-xs"
+            />
+          </div>
+
+          <div className="w-32">
+            <CustomDatePicker value={startDate} onChange={setStartDate} placeholder="শুরু তারিখ" allowClear />
+          </div>
+          <div className="w-32">
+            <CustomDatePicker value={endDate} onChange={setEndDate} placeholder="শেষ তারিখ" allowClear />
+          </div>
+        </div>
+      </div>
+
+      {/* Print Header */}
+      <div className="hidden print:block text-center pb-3 border-b-2 border-black mb-3">
+        <h2 className="text-lg font-black">{BRAND.NAME_BN} ({BRAND.NAME_EN})</h2>
+        <p className="text-xs">{BRAND.ADDRESS_BN} | {BRAND.PHONES_COMBINED}</p>
+        <p className="text-xs font-bold mt-1">নিজস্ব গাড়ি, ডেলিভারি ট্রিপ ও পরিবহন লাভ-ক্ষতি প্রতিবেদন</p>
+      </div>
+
+      {/* 4. TAB 1: TRIPS & DELIVERIES */}
+      {activeTab === "trips" && (
+        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="table-header-brand">
+                  <th className="p-2.5 text-center w-10">#</th>
+                  <th className="p-2.5">ট্রিপ ও তারিখ</th>
+                  <th className="p-2.5">গাড়ি ও ড্রাইভার</th>
+                  <th className="p-2.5">লোডার (কে মাল উঠিয়েছে)</th>
+                  <th className="p-2.5">মালামাল ও গন্তব্য</th>
+                  <th className="p-2.5">কাস্টমার / পার্টি</th>
+                  <th className="p-2.5 text-right">ভাড়া ও বহনকারী</th>
+                  <th className="p-2.5 text-right">ট্রিপ খরচ</th>
+                  <th className="p-2.5 text-right">ট্রিপ লাভ</th>
+                  <th className="p-2.5 text-center no-print">অ্যাকশন</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredTrips.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="p-8 text-center text-slate-400 font-bold">
+                      কোনো ট্রিপ রেকর্ড পাওয়া যায়নি। &quot;নতুন ট্রিপ / ডেলিভারি&quot; বাটনে ক্লিক করুন বা বিক্রয় পোর্টাল থেকে গাড়ি নির্ধারণ করুন।
+                    </td>
+                  </tr>
+                ) : (
+                  filteredTrips
+                    .slice((page - 1) * pageSize, (page - 1) * pageSize + pageSize)
+                    .map((t, idx) => (
+                      <tr key={t.id} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/50 transition-colors">
+                        <td className="p-2.5 text-center text-slate-400 font-bold">
+                          {(page - 1) * pageSize + idx + 1}
+                        </td>
+                        <td className="p-2.5 whitespace-nowrap">
+                          <div className="font-mono font-bold text-[#1e3a5f] dark:text-sky-300">{t.trip_no}</div>
+                          <div className="text-[11px] text-slate-500">{formatBdDate(t.trip_date)}</div>
+                          {t.order_id && t.order_no && (
+                            <Link
+                              href={`/invoices/${t.order_id}`}
+                              className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-700 dark:text-amber-400 hover:underline mt-0.5"
+                            >
+                              <Receipt className="w-3 h-3" />
+                              মেমো: {t.order_no}
+                            </Link>
+                          )}
+                        </td>
+                        <td className="p-2.5">
+                          <div className="font-bold text-slate-800 dark:text-white">{t.vehicle_no}</div>
+                          <div className="text-[11px] text-slate-500">ড্রাইভার: {t.driver_name}</div>
+                        </td>
+                        <td className="p-2.5">
+                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 font-semibold text-[11px]">
+                            <Users className="w-3 h-3" />
+                            {t.loader_names || "উল্লেখ নেই"}
+                          </span>
+                          {t.loading_cost > 0 && (
+                            <div className="text-[10px] text-slate-500 mt-0.5">
+                              লোডিং খরচ: {formatBdCurrency(t.loading_cost)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-2.5">
+                          <div className="flex items-center gap-1 font-bold text-slate-800 dark:text-slate-100">
+                            <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                            <span>{t.destination}</span>
+                          </div>
+                          <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
+                            <Package className="w-3 h-3 text-teal-600" />
+                            <span>{CARGO_LABELS[t.cargo_type] || t.cargo_type}</span>
+                            {t.cargo_summary && <span>• {t.cargo_summary}</span>}
+                          </div>
+                        </td>
+                        <td className="p-2.5">
+                          <div className="font-bold text-slate-800 dark:text-white">{t.party_name}</div>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-500 font-semibold">
+                            {t.party_type === "CUSTOMER"
+                              ? "কাস্টমার"
+                              : t.party_type === "SUPPLIER"
+                              ? "সরবরাহকারী"
+                              : t.party_type === "INTERNAL"
+                              ? "নিজস্ব"
+                              : "বহিরাগত"}
+                          </span>
+                        </td>
+                        <td className="p-2.5 text-right whitespace-nowrap">
+                          <div className="font-mono font-black text-slate-900 dark:text-white">
+                            {formatBdCurrency(t.delivery_charge)}
+                          </div>
+                          <div className="mt-0.5">
+                            {t.charge_paid_by === "OFFICE" ? (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-bold border border-amber-300 dark:border-amber-800">
+                                অফিস হতে কর্তন
+                              </span>
+                            ) : t.charge_paid_by === "SUPPLIER" ? (
+                              <span className="px-2 py-0.5 rounded-full bg-purple-100 text-purple-800 text-[10px] font-bold">
+                                সরবরাহকারী বহন
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold border border-emerald-200 dark:border-emerald-800">
+                                কাস্টমার প্রদেয়
+                              </span>
+                            )}
+                          </div>
+                          {t.due_amount > 0 && (
+                            <div className="text-[10px] font-bold text-rose-600 mt-0.5">
+                              বাকি: {formatBdCurrency(t.due_amount)}
+                            </div>
+                          )}
+                        </td>
+                        <td className="p-2.5 text-right whitespace-nowrap">
+                          <div className="font-mono font-bold text-rose-600">
+                            {formatBdCurrency(t.trip_direct_cost)}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            ড্রাই:{t.driver_allowance} • তেল:{t.fuel_cost} • টোল:{t.toll_other_cost}
+                          </div>
+                        </td>
+                        <td className="p-2.5 text-right whitespace-nowrap">
+                          <span
+                            className={`font-mono font-black ${
+                              t.trip_profit >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"
+                            }`}
+                          >
+                            {formatBdCurrency(t.trip_profit)}
+                          </span>
+                        </td>
+                        <td className="p-2.5 text-center whitespace-nowrap no-print">
+                          <div className="flex items-center justify-center gap-1">
+                            {t.due_amount > 0 && t.charge_paid_by !== "OFFICE" && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setCollectDueTrip(t);
+                                  setCollectDueAmount(String(t.due_amount));
+                                  setCollectDueMethod("Cash");
+                                }}
+                                className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-bold cursor-pointer"
+                                title="ভাড়া আদায় করুন"
+                              >
+                                আদায়
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget({ type: "trip", id: t.id, label: t.trip_no })}
+                              className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                              title="মুছে ফেলুন"
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                )}
+              </tbody>
+            </table>
+          </div>
+          {filteredTrips.length > pageSize && (
+            <div className="p-3 border-t border-slate-100 dark:border-slate-800 no-print">
+              <Pagination
+                currentPage={page}
+                totalItems={filteredTrips.length}
+                pageSize={pageSize}
+                onPageChange={setPage}
+                onPageSizeChange={setPageSize}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* 5. TAB 2: PER-VEHICLE P&L */}
+      {activeTab === "pnl" && (
+        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="table-header-brand">
+                  <th className="p-2.5">গাড়ির নম্বর ও নাম</th>
+                  <th className="p-2.5">নিয়মিত ড্রাইভার</th>
+                  <th className="p-2.5 text-center">মোট ট্রিপ</th>
+                  <th className="p-2.5 text-right">কাস্টমার ভাড়া</th>
+                  <th className="p-2.5 text-right">অফিস বহন ভাড়া</th>
+                  <th className="p-2.5 text-right">মোট আয়</th>
+                  <th className="p-2.5 text-right">ট্রিপ খরচ</th>
+                  <th className="p-2.5 text-right">মেরামত/তেল/বেতন</th>
+                  <th className="p-2.5 text-right">মোট খরচ</th>
+                  <th className="p-2.5 text-right">নিট লাভ / ক্ষতি</th>
+                  <th className="p-2.5 text-center no-print">অ্যাকশন</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {perVehiclePnl.map((v) => (
+                  <tr key={v.vehicle_id} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/50">
+                    <td className="p-2.5">
+                      <div className="font-black text-[#1e3a5f] dark:text-amber-300">{v.vehicle_no}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {v.vehicle_name} ({VEHICLE_TYPE_LABELS[v.vehicle_type] || v.vehicle_type})
+                      </div>
+                      {v.capacity_info && <div className="text-[10px] text-slate-400">ধারণক্ষমতা: {v.capacity_info}</div>}
+                    </td>
+                    <td className="p-2.5 font-semibold">{v.default_driver_name}</td>
+                    <td className="p-2.5 text-center font-bold">{v.trip_count}</td>
+                    <td className="p-2.5 text-right font-mono">{formatBdCurrency(v.customer_paid_revenue)}</td>
+                    <td className="p-2.5 text-right font-mono text-amber-700 dark:text-amber-400">{formatBdCurrency(v.office_paid_revenue)}</td>
+                    <td className="p-2.5 text-right font-mono font-bold text-[#1e3a5f] dark:text-sky-300">{formatBdCurrency(v.total_revenue)}</td>
+                    <td className="p-2.5 text-right font-mono text-rose-600">{formatBdCurrency(v.trip_direct_costs)}</td>
+                    <td className="p-2.5 text-right font-mono text-rose-600">{formatBdCurrency(v.general_expenses)}</td>
+                    <td className="p-2.5 text-right font-mono font-bold text-rose-700">{formatBdCurrency(v.total_expenses)}</td>
+                    <td className="p-2.5 text-right font-mono font-black">
+                      <span className={v.net_profit >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}>
+                        {formatBdCurrency(v.net_profit)}
+                      </span>
+                    </td>
+                    <td className="p-2.5 text-center no-print">
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget({ type: "vehicle", id: v.vehicle_id, label: v.vehicle_no })}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        title="গাড়ি মুছুন"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 6. TAB 3: VEHICLE EXPENSES */}
+      {activeTab === "expenses" && (
+        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="table-header-brand">
+                  <th className="p-2.5">ভাউচার নং ও তারিখ</th>
+                  <th className="p-2.5">গাড়ি</th>
+                  <th className="p-2.5">খরচের খাত</th>
+                  <th className="p-2.5">ড্রাইভার / লোডার</th>
+                  <th className="p-2.5">বিবরণ</th>
+                  <th className="p-2.5 text-center">মাধ্যম</th>
+                  <th className="p-2.5 text-right">টাকা</th>
+                  <th className="p-2.5 text-center no-print">অ্যাকশন</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredExpenses.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-8 text-center text-slate-400 font-bold">
+                      কোনো গাড়ির খরচ রেকর্ড করা হয়নি।
+                    </td>
+                  </tr>
+                ) : (
+                  filteredExpenses.map((ex) => (
+                    <tr key={ex.id} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/50">
+                      <td className="p-2.5 whitespace-nowrap">
+                        <div className="font-mono font-bold text-[#1e3a5f] dark:text-sky-300">{ex.expense_no}</div>
+                        <div className="text-[11px] text-slate-500">{formatBdDate(ex.date)}</div>
+                      </td>
+                      <td className="p-2.5 font-bold">{ex.vehicle_no}</td>
+                      <td className="p-2.5">
+                        <span className="px-2 py-0.5 rounded-lg bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300 font-bold text-[11px]">
+                          {EXPENSE_CAT_LABELS[ex.expense_category] || ex.expense_category}
+                        </span>
+                      </td>
+                      <td className="p-2.5">{ex.staff_name || "—"}</td>
+                      <td className="p-2.5 text-slate-600 dark:text-slate-300">{ex.note || "—"}</td>
+                      <td className="p-2.5 text-center font-semibold">{ex.payment_method}</td>
+                      <td className="p-2.5 text-right font-mono font-black text-rose-600">
+                        {formatBdCurrency(ex.amount)}
+                      </td>
+                      <td className="p-2.5 text-center no-print">
+                        <button
+                          type="button"
+                          onClick={() => setDeleteTarget({ type: "expense", id: ex.id, label: ex.expense_no })}
+                          className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 7. TAB 4: DRIVERS & LOADERS */}
+      {activeTab === "staff" && (
+        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="table-header-brand">
+                  <th className="p-2.5">নাম ও মোবাইল</th>
+                  <th className="p-2.5 text-center">পদবী / ভূমিকা</th>
+                  <th className="p-2.5">লাইসেন্স / ঠিকানা</th>
+                  <th className="p-2.5 text-right">মাসিক বেতন</th>
+                  <th className="p-2.5 text-right">প্রতি ট্রিপ ভাতা</th>
+                  <th className="p-2.5 text-center">মোট ট্রিপ</th>
+                  <th className="p-2.5 text-center no-print">অ্যাকশন</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {staff.map((s) => (
+                  <tr key={s.id} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/50">
+                    <td className="p-2.5">
+                      <div className="font-bold text-slate-800 dark:text-white">{s.name}</div>
+                      <div className="text-[11px] font-mono text-slate-500">{s.mobile}</div>
+                    </td>
+                    <td className="p-2.5 text-center">
+                      <span
+                        className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold ${
+                          s.staff_role === "DRIVER"
+                            ? "bg-sky-100 text-sky-800"
+                            : s.staff_role === "LOADER"
+                            ? "bg-amber-100 text-amber-800"
+                            : "bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {s.staff_role === "DRIVER" ? "ড্রাইভার" : s.staff_role === "LOADER" ? "লোডার / লেবার" : "হেল্পার"}
+                      </span>
+                    </td>
+                    <td className="p-2.5 text-slate-600 dark:text-slate-300">
+                      {s.license_no && <div>লাইসেন্স: {s.license_no}</div>}
+                      {s.address && <div className="text-[11px] text-slate-400">{s.address}</div>}
+                    </td>
+                    <td className="p-2.5 text-right font-mono font-bold">{formatBdCurrency(s.monthly_salary)}</td>
+                    <td className="p-2.5 text-right font-mono font-bold">{formatBdCurrency(s.per_trip_rate)}</td>
+                    <td className="p-2.5 text-center font-black text-[#1e3a5f] dark:text-amber-300">{s.trip_count}</td>
+                    <td className="p-2.5 text-center no-print">
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget({ type: "staff", id: s.id, label: s.name })}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 cursor-pointer"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* 8. TAB 5: SEPARATE TRANSPORT PARTY ACCOUNTS (CUSTOMER / SUPPLIER) */}
+      {activeTab === "parties" && (
+        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs overflow-hidden">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="table-header-brand">
+                  <th className="p-2.5">পার্টির নাম ও মোবাইল</th>
+                  <th className="p-2.5 text-center">ধরন</th>
+                  <th className="p-2.5 text-center">মোট ট্রিপ</th>
+                  <th className="p-2.5 text-right">কাস্টমার প্রদেয় ভাড়া</th>
+                  <th className="p-2.5 text-right">অফিস বহন ভাড়া</th>
+                  <th className="p-2.5 text-right">মোট ভাড়া</th>
+                  <th className="p-2.5 text-right">আদায়</th>
+                  <th className="p-2.5 text-right">বকেয়া</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {partySummary.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="p-8 text-center text-slate-400 font-bold">
+                      কোনো পরিবহন পার্টির হিসাব এখনো তৈরি হয়নি।
+                    </td>
+                  </tr>
+                ) : (
+                  partySummary.map((p) => (
+                    <tr key={p.party_key} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/50">
+                      <td className="p-2.5">
+                        <div className="font-bold text-slate-800 dark:text-white">{p.party_name}</div>
+                        {p.mobile && <div className="text-[11px] font-mono text-slate-400">{p.mobile}</div>}
+                      </td>
+                      <td className="p-2.5 text-center">
+                        <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold">
+                          {p.party_type === "CUSTOMER"
+                            ? "কাস্টমার"
+                            : p.party_type === "SUPPLIER"
+                            ? "সরবরাহকারী"
+                            : "অন্যান্য"}
+                        </span>
+                      </td>
+                      <td className="p-2.5 text-center font-bold">{p.trip_count}</td>
+                      <td className="p-2.5 text-right font-mono">{formatBdCurrency(p.customer_charge)}</td>
+                      <td className="p-2.5 text-right font-mono text-amber-700">{formatBdCurrency(p.office_charge)}</td>
+                      <td className="p-2.5 text-right font-mono font-bold">{formatBdCurrency(p.total_charge)}</td>
+                      <td className="p-2.5 text-right font-mono text-emerald-700 font-bold">{formatBdCurrency(p.collected_amount)}</td>
+                      <td className="p-2.5 text-right font-mono text-rose-600 font-black">{formatBdCurrency(p.due_amount)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: NEW TRIP / DELIVERY ==================== */}
+      {isTripModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl w-full max-w-2xl shadow-2xl border border-[#d6d0c4] dark:border-[#263449] overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="modal-header-brand px-5 py-3.5 flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Truck className="w-5 h-5 text-amber-300" />
+                <h3 className="text-sm font-black m-0">নতুন ট্রিপ ও ডেলিভারি এন্ট্রি</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsTripModalOpen(false)}
+                className="w-7 h-7 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveTrip} className="p-5 overflow-y-auto space-y-3.5 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">তারিখ *</label>
+                  <CustomDatePicker value={tripForm.trip_date} onChange={(v) => setTripForm((p) => ({ ...p, trip_date: v }))} />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">কোন গাড়ি *</label>
+                  <CustomSelect
+                    value={tripForm.vehicle_id}
+                    onChange={handleTripVehicleChange}
+                    options={vehicles.map((v) => ({ value: String(v.id), label: v.vehicle_no, subLabel: v.vehicle_name }))}
+                    placeholder="গাড়ি নির্বাচন করুন"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">কোন ড্রাইভার</label>
+                  <CustomSelect
+                    value={tripForm.driver_id}
+                    onChange={(v) => {
+                      const d = drivers.find((x) => String(x.id) === String(v));
+                      setTripForm((p) => ({ ...p, driver_id: String(v), driver_name: d?.name || "" }));
+                    }}
+                    options={drivers.map((d) => ({ value: String(d.id), label: d.name, subLabel: d.mobile }))}
+                    placeholder="ড্রাইভার নির্বাচন করুন"
+                  />
+                </div>
+              </div>
+
+              {/* Loader Selection (কে মাল গাড়িতে লোড করছে) */}
+              <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-800/50 space-y-2">
+                <label className="block font-bold text-amber-900 dark:text-amber-300">
+                  কে মাল গাড়িতে উঠিয়েছে / লোড করেছে (লোডারদের নাম)
+                </label>
+                {loaders.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {loaders.map((l) => {
+                      const active = tripForm.loader_names.includes(l.name);
+                      return (
+                        <button
+                          key={l.id}
+                          type="button"
+                          onClick={() => toggleLoaderChip(l.name)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer ${
+                            active
+                              ? "bg-[#1e3a5f] text-white"
+                              : "bg-white dark:bg-slate-800 border border-amber-300 text-slate-700 dark:text-slate-200"
+                          }`}
+                        >
+                          {active ? "✓ " : "+ "}
+                          {l.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                )}
+                <input
+                  type="text"
+                  value={tripForm.loader_names}
+                  onChange={(e) => setTripForm((p) => ({ ...p, loader_names: e.target.value }))}
+                  placeholder="যেমন: ইমরান, রাশেদ (কমা দিয়ে একাধিক নাম লিখুন)"
+                  className="w-full h-[38px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-[#d6d0c4] dark:border-[#263449]"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">কোথায় যাবে (গন্তব্য) *</label>
+                  <input
+                    type="text"
+                    required
+                    value={tripForm.destination}
+                    onChange={(e) => setTripForm((p) => ({ ...p, destination: e.target.value }))}
+                    placeholder="যেমন: যশোর / সরদারপাড়া / পাবনা"
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">মালামালের ধরন</label>
+                  <CustomSelect
+                    value={tripForm.cargo_type}
+                    onChange={(v) => setTripForm((p) => ({ ...p, cargo_type: String(v) }))}
+                    options={Object.entries(CARGO_LABELS).map(([value, label]) => ({ value, label }))}
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">মালামালের বিবরণ</label>
+                  <input
+                    type="text"
+                    value={tripForm.cargo_summary}
+                    onChange={(e) => setTripForm((p) => ({ ...p, cargo_summary: e.target.value }))}
+                    placeholder="যেমন: ৫০ বস্তা লেয়ার ফিড"
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900"
+                  />
+                </div>
+              </div>
+
+              {/* Separate Transport Party (Customer / Supplier / Internal / External) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">পার্টির ধরন (আলাদা পরিবহন হিসাব)</label>
+                  <CustomSelect
+                    value={tripForm.party_type}
+                    onChange={(v) => setTripForm((p) => ({ ...p, party_type: v as any }))}
+                    options={[
+                      { value: "CUSTOMER", label: "কাস্টমার (Customer)" },
+                      { value: "SUPPLIER", label: "সরবরাহকারী (Supplier)" },
+                      { value: "INTERNAL", label: "নিজস্ব খামার / অফিস" },
+                      { value: "EXTERNAL", label: "বহিরাগত ভাড়াটিয়া" },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">পার্টি নির্বাচন / নাম</label>
+                  {tripForm.party_type === "CUSTOMER" ? (
+                    <CustomSelect
+                      value={tripForm.customer_id}
+                      onChange={(v) => {
+                        const c = customers.find((x) => String(x.id) === String(v));
+                        setTripForm((p) => ({
+                          ...p,
+                          customer_id: String(v),
+                          party_name: c?.name || "",
+                          destination: p.destination || c?.address || "",
+                        }));
+                      }}
+                      options={customers.map((c) => ({ value: String(c.id), label: c.name, subLabel: c.mobile }))}
+                      placeholder="কাস্টমার নির্বাচন করুন"
+                    />
+                  ) : tripForm.party_type === "SUPPLIER" ? (
+                    <CustomSelect
+                      value={tripForm.supplier_id}
+                      onChange={(v) => {
+                        const s = suppliers.find((x) => String(x.id) === String(v));
+                        setTripForm((p) => ({ ...p, supplier_id: String(v), party_name: s?.name || "" }));
+                      }}
+                      options={suppliers.map((s) => ({ value: String(s.id), label: s.name, subLabel: s.company }))}
+                      placeholder="সরবরাহকারী নির্বাচন করুন"
+                    />
+                  ) : (
+                    <input
+                      type="text"
+                      value={tripForm.party_name}
+                      onChange={(e) => setTripForm((p) => ({ ...p, party_name: e.target.value }))}
+                      placeholder="পার্টির নাম লিখুন"
+                      className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900"
+                    />
+                  )}
+                </div>
+              </div>
+
+              {/* Delivery Charge & Who Pays (Customer vs Office) */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-[#d6d0c4] dark:border-[#263449]">
+                <div>
+                  <label className="block font-bold mb-1">মোট গাড়ি ভাড়া / চার্জ (৳) *</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={tripForm.delivery_charge}
+                    onChange={(e) => setTripForm((p) => ({ ...p, delivery_charge: e.target.value }))}
+                    placeholder="যেমন: 1500"
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900 font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">ভাড়া কে দিবে? *</label>
+                  <CustomSelect
+                    value={tripForm.charge_paid_by}
+                    onChange={(v) => setTripForm((p) => ({ ...p, charge_paid_by: v as any }))}
+                    options={[
+                      { value: "CUSTOMER", label: "কাস্টমার দিবে" },
+                      { value: "OFFICE", label: "অফিস হতে কর্তন (অফিস দিবে)" },
+                      { value: "SUPPLIER", label: "সরবরাহকারী দিবে" },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">নগদ ভাড়া আদায় (৳)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    disabled={tripForm.charge_paid_by === "OFFICE"}
+                    value={tripForm.charge_paid_by === "OFFICE" ? tripForm.delivery_charge : tripForm.collected_amount}
+                    onChange={(e) => setTripForm((p) => ({ ...p, collected_amount: e.target.value }))}
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900 font-mono disabled:opacity-60"
+                  />
+                </div>
+              </div>
+
+              {/* Trip Direct Costs */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div>
+                  <label className="block font-bold mb-1">লোডিং খরচ (৳)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={tripForm.loading_cost}
+                    onChange={(e) => setTripForm((p) => ({ ...p, loading_cost: e.target.value }))}
+                    className="w-full h-[38px] px-2.5 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">ড্রাইভার ভাতা (৳)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={tripForm.driver_allowance}
+                    onChange={(e) => setTripForm((p) => ({ ...p, driver_allowance: e.target.value }))}
+                    className="w-full h-[38px] px-2.5 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">তেল / ডিজেল (৳)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={tripForm.fuel_cost}
+                    onChange={(e) => setTripForm((p) => ({ ...p, fuel_cost: e.target.value }))}
+                    className="w-full h-[38px] px-2.5 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900 font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">টোল / অন্যান্য (৳)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={tripForm.toll_other_cost}
+                    onChange={(e) => setTripForm((p) => ({ ...p, toll_other_cost: e.target.value }))}
+                    className="w-full h-[38px] px-2.5 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900 font-mono"
+                  />
+                </div>
+              </div>
+
+              {/* Live Trip Profit Preview */}
+              <div className="p-2.5 rounded-xl bg-[#1e3a5f]/5 dark:bg-slate-800 border border-[#1e3a5f]/20 flex items-center justify-between text-xs font-bold">
+                <span>আনুমানিক ট্রিপ নিট লাভ:</span>
+                <span className="font-mono text-sm text-emerald-700 dark:text-emerald-400">
+                  {formatBdCurrency(
+                    Number(tripForm.delivery_charge || 0) -
+                      (Number(tripForm.loading_cost || 0) +
+                        Number(tripForm.driver_allowance || 0) +
+                        Number(tripForm.fuel_cost || 0) +
+                        Number(tripForm.toll_other_cost || 0))
+                  )}
+                </span>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setIsTripModalOpen(false)}
+                  className="h-[38px] px-4 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold cursor-pointer"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className="h-[38px] px-5 rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                >
+                  {submitting ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4 text-amber-300" />}
+                  <span>ট্রিপ সংরক্ষণ করুন</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: VEHICLE EXPENSE ==================== */}
+      {isExpenseModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl w-full max-w-md shadow-2xl border border-[#d6d0c4] dark:border-[#263449] overflow-hidden">
+            <div className="modal-header-brand px-5 py-3.5 flex items-center justify-between">
+              <h3 className="text-sm font-black m-0">নতুন গাড়ির খরচ যুক্ত করুন</h3>
+              <button type="button" onClick={() => setIsExpenseModalOpen(false)} className="w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveExpense} className="p-5 space-y-3 text-xs">
+              <div>
+                <label className="block font-bold mb-1">গাড়ি নির্বাচন *</label>
+                <CustomSelect
+                  value={expenseForm.vehicle_id}
+                  onChange={(v) => setExpenseForm((p) => ({ ...p, vehicle_id: String(v) }))}
+                  options={vehicles.map((v) => ({ value: String(v.id), label: v.vehicle_no, subLabel: v.vehicle_name }))}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">খরচের খাত *</label>
+                  <CustomSelect
+                    value={expenseForm.expense_category}
+                    onChange={(v) => setExpenseForm((p) => ({ ...p, expense_category: String(v) }))}
+                    options={Object.entries(EXPENSE_CAT_LABELS).map(([value, label]) => ({ value, label }))}
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">তারিখ</label>
+                  <CustomDatePicker value={expenseForm.date} onChange={(v) => setExpenseForm((p) => ({ ...p, date: v }))} />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">টাকার পরিমাণ (৳) *</label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    step="any"
+                    value={expenseForm.amount}
+                    onChange={(e) => setExpenseForm((p) => ({ ...p, amount: e.target.value }))}
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] font-mono font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">পরিশোধ মাধ্যম</label>
+                  <CustomSelect
+                    value={expenseForm.payment_method}
+                    onChange={(v) => setExpenseForm((p) => ({ ...p, payment_method: String(v) }))}
+                    options={[
+                      { value: "Cash", label: "নগদ (Cash)" },
+                      { value: "bKash", label: "বিকাশ" },
+                      { value: "Nagad", label: "নগদ MFS" },
+                      { value: "Bank", label: "ব্যাংক" },
+                    ]}
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">ড্রাইভার / লোডার (ঐচ্ছিক)</label>
+                <CustomSelect
+                  value={expenseForm.staff_id}
+                  onChange={(v) => setExpenseForm((p) => ({ ...p, staff_id: String(v) }))}
+                  options={[
+                    { value: "", label: "কোনটিই নয়" },
+                    ...staff.map((s) => ({ value: String(s.id), label: s.name, subLabel: s.staff_role })),
+                  ]}
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">বিবরণ / নোট</label>
+                <input
+                  type="text"
+                  value={expenseForm.note}
+                  onChange={(e) => setExpenseForm((p) => ({ ...p, note: e.target.value }))}
+                  placeholder="যেমন: ২০ লিটার ডিজেল / চাকা মেরামত"
+                  className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449]"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setIsExpenseModalOpen(false)} className="h-[38px] px-4 rounded-xl bg-red-600 text-white font-bold cursor-pointer">
+                  বাতিল
+                </button>
+                <button type="submit" disabled={submitting} className="h-[38px] px-5 rounded-xl bg-[#1e3a5f] text-white font-bold cursor-pointer">
+                  সংরক্ষণ করুন
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: NEW VEHICLE ==================== */}
+      {isVehicleModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl w-full max-w-md shadow-2xl border border-[#d6d0c4] dark:border-[#263449] overflow-hidden">
+            <div className="modal-header-brand px-5 py-3.5 flex items-center justify-between">
+              <h3 className="text-sm font-black m-0">নতুন নিজস্ব গাড়ি যুক্ত করুন</h3>
+              <button type="button" onClick={() => setIsVehicleModalOpen(false)} className="w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveVehicle} className="p-5 space-y-3 text-xs">
+              <div>
+                <label className="block font-bold mb-1">গাড়ির রেজিস্ট্রেশন নম্বর *</label>
+                <input
+                  type="text"
+                  required
+                  value={vehicleForm.vehicle_no}
+                  onChange={(e) => setVehicleForm((p) => ({ ...p, vehicle_no: e.target.value }))}
+                  placeholder="যেমন: পাবনা-ন-১১-৫৬৭৮"
+                  className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449]"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">গাড়ির নাম / মডেল *</label>
+                <input
+                  type="text"
+                  required
+                  value={vehicleForm.vehicle_name}
+                  onChange={(e) => setVehicleForm((p) => ({ ...p, vehicle_name: e.target.value }))}
+                  placeholder="যেমন: টাটা ১.৫ টন পিকআপ"
+                  className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">গাড়ির ধরন</label>
+                  <CustomSelect
+                    value={vehicleForm.vehicle_type}
+                    onChange={(v) => setVehicleForm((p) => ({ ...p, vehicle_type: String(v) }))}
+                    options={Object.entries(VEHICLE_TYPE_LABELS).map(([value, label]) => ({ value, label }))}
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">ধারণক্ষমতা</label>
+                  <input
+                    type="text"
+                    value={vehicleForm.capacity_info}
+                    onChange={(e) => setVehicleForm((p) => ({ ...p, capacity_info: e.target.value }))}
+                    placeholder="যেমন: ৬০ বস্তা / ৩ টন"
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">নিয়মিত ড্রাইভার</label>
+                <CustomSelect
+                  value={vehicleForm.default_driver_id}
+                  onChange={(v) => setVehicleForm((p) => ({ ...p, default_driver_id: String(v) }))}
+                  options={[
+                    { value: "", label: "পরে নির্বাচন করবো" },
+                    ...drivers.map((d) => ({ value: String(d.id), label: d.name, subLabel: d.mobile })),
+                  ]}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setIsVehicleModalOpen(false)} className="h-[38px] px-4 rounded-xl bg-red-600 text-white font-bold cursor-pointer">
+                  বাতিল
+                </button>
+                <button type="submit" disabled={submitting} className="h-[38px] px-5 rounded-xl bg-[#1e3a5f] text-white font-bold cursor-pointer">
+                  গাড়ি যুক্ত করুন
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: NEW DRIVER / LOADER ==================== */}
+      {isStaffModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl w-full max-w-md shadow-2xl border border-[#d6d0c4] dark:border-[#263449] overflow-hidden">
+            <div className="modal-header-brand px-5 py-3.5 flex items-center justify-between">
+              <h3 className="text-sm font-black m-0">নতুন ড্রাইভার / লোডার যুক্ত করুন</h3>
+              <button type="button" onClick={() => setIsStaffModalOpen(false)} className="w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveStaff} className="p-5 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">ভূমিকা *</label>
+                  <CustomSelect
+                    value={staffForm.staff_role}
+                    onChange={(v) => setStaffForm((p) => ({ ...p, staff_role: v as any }))}
+                    options={[
+                      { value: "DRIVER", label: "ড্রাইভার (Driver)" },
+                      { value: "LOADER", label: "লোডার / লেবার (Loader)" },
+                      { value: "HELPER", label: "হেল্পার (Helper)" },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">মোবাইল নম্বর *</label>
+                  <input
+                    type="text"
+                    required
+                    value={staffForm.mobile}
+                    onChange={(e) => setStaffForm((p) => ({ ...p, mobile: e.target.value }))}
+                    placeholder="017XXXXXXXX"
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449]"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">পূর্ণ নাম *</label>
+                <input
+                  type="text"
+                  required
+                  value={staffForm.name}
+                  onChange={(e) => setStaffForm((p) => ({ ...p, name: e.target.value }))}
+                  placeholder="যেমন: মোঃ রফিকুল ইসলাম"
+                  className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449]"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">মাসিক বেতন (৳)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={staffForm.monthly_salary}
+                    onChange={(e) => setStaffForm((p) => ({ ...p, monthly_salary: e.target.value }))}
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] font-mono"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">প্রতি ট্রিপ ভাতা (৳)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    value={staffForm.per_trip_rate}
+                    onChange={(e) => setStaffForm((p) => ({ ...p, per_trip_rate: e.target.value }))}
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] font-mono"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold mb-1">ড্রাইভিং লাইসেন্স নং</label>
+                  <input
+                    type="text"
+                    value={staffForm.license_no}
+                    onChange={(e) => setStaffForm((p) => ({ ...p, license_no: e.target.value }))}
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449]"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">ঠিকানা</label>
+                  <input
+                    type="text"
+                    value={staffForm.address}
+                    onChange={(e) => setStaffForm((p) => ({ ...p, address: e.target.value }))}
+                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449]"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setIsStaffModalOpen(false)} className="h-[38px] px-4 rounded-xl bg-red-600 text-white font-bold cursor-pointer">
+                  বাতিল
+                </button>
+                <button type="submit" disabled={submitting} className="h-[38px] px-5 rounded-xl bg-[#1e3a5f] text-white font-bold cursor-pointer">
+                  সংরক্ষণ করুন
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== MODAL: COLLECT TRANSPORT DUE ==================== */}
+      {collectDueTrip && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl w-full max-w-sm shadow-2xl border border-[#d6d0c4] dark:border-[#263449] overflow-hidden">
+            <div className="modal-header-brand px-5 py-3.5 flex items-center justify-between">
+              <h3 className="text-sm font-black m-0">গাড়ি ভাড়ার বকেয়া আদায়</h3>
+              <button type="button" onClick={() => setCollectDueTrip(null)} className="w-7 h-7 rounded-full bg-red-600 text-white flex items-center justify-center cursor-pointer">
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleCollectDue} className="p-5 space-y-3 text-xs">
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-slate-800 border border-amber-200 dark:border-slate-700">
+                <div className="font-bold">{collectDueTrip.trip_no} • {collectDueTrip.party_name}</div>
+                <div className="text-rose-600 font-black mt-1">বকেয়া ভাড়া: {formatBdCurrency(collectDueTrip.due_amount)}</div>
+              </div>
+              <div>
+                <label className="block font-bold mb-1">আদায়ের পরিমাণ (৳)</label>
+                <input
+                  type="number"
+                  required
+                  min="1"
+                  max={collectDueTrip.due_amount}
+                  step="any"
+                  value={collectDueAmount}
+                  onChange={(e) => setCollectDueAmount(e.target.value)}
+                  className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] font-mono font-bold"
+                />
+              </div>
+              <div>
+                <label className="block font-bold mb-1">মাধ্যম</label>
+                <CustomSelect
+                  value={collectDueMethod}
+                  onChange={(v) => setCollectDueMethod(String(v))}
+                  options={[
+                    { value: "Cash", label: "নগদ (Cash)" },
+                    { value: "bKash", label: "বিকাশ" },
+                    { value: "Nagad", label: "নগদ MFS" },
+                    { value: "Bank", label: "ব্যাংক" },
+                  ]}
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setCollectDueTrip(null)} className="h-[38px] px-4 rounded-xl bg-red-600 text-white font-bold cursor-pointer">
+                  বাতিল
+                </button>
+                <button type="submit" disabled={submitting} className="h-[38px] px-5 rounded-xl bg-[#1e3a5f] text-white font-bold cursor-pointer">
+                  আদায় নিশ্চিত করুন
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Delete Confirm Modal */}
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        onConfirm={handleConfirmDelete}
+        title="রেকর্ড মুছে ফেলুন"
+        itemName={deleteTarget?.label || ""}
+        isLoading={submitting}
+      />
+    </div>
+  );
+}

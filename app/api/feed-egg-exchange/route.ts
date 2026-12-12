@@ -1,0 +1,273 @@
+import { NextRequest, NextResponse } from "next/server";
+import prisma from "@/lib/prisma";
+import { requireAuth } from "@/lib/auth";
+import {
+  getCustomerFeedEggBarterSummary,
+  recordCustomerEggExchange,
+  deleteCustomerEggExchange,
+  recordExcessEggPayoutToCustomer,
+  parseTaggedMeta,
+  getMonthKey,
+  EggBarterUnit,
+  CustomerEggExchangeMeta,
+  CustomerEggSettlementMeta,
+} from "@/lib/feed-egg-barter-service";
+import { getEggPerformanceAndProfitability } from "@/lib/egg-service";
+import { recordActivity } from "@/lib/audit-service";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  try {
+    const authResult = await requireAuth(req);
+    if (authResult.errorResponse) return authResult.errorResponse;
+
+    const { searchParams } = new URL(req.url);
+    const customerIdParam = searchParams.get("customer_id");
+    const monthParam = searchParams.get("month") || getMonthKey(new Date());
+
+    const [customers, eggData] = await Promise.all([
+      prisma.customers.findMany({
+        orderBy: { id: "desc" },
+        select: {
+          id: true,
+          customer_id: true,
+          customer_name: true,
+          mobile: true,
+          address_details: true,
+          previous_due_amount: true,
+        },
+      }),
+      getEggPerformanceAndProfitability(),
+    ]);
+
+    const customerIdNum =
+      customerIdParam && customerIdParam !== "all" && !isNaN(Number(customerIdParam))
+        ? Number(customerIdParam)
+        : null;
+
+    const overviews = (
+      await Promise.all(customers.map((c) => getCustomerFeedEggBarterSummary(c.id, monthParam)))
+    ).filter((x): x is NonNullable<typeof x> => x !== null);
+
+    let overview = null;
+    if (customerIdNum) {
+      overview = overviews.find((o) => o.customer_id === customerIdNum) || null;
+    } else {
+      const totalEggPcs = overviews.reduce((s, o) => s + o.total_egg_pieces, 0);
+      const monthEggPcs = overviews.reduce((s, o) => s + o.month_egg_pieces, 0);
+      overview = {
+        customer_id: 0,
+        customer_name: "সকল কাস্টমার",
+        customer_mobile: "",
+        customer_address: "",
+        month: monthParam,
+        month_sales_bill: Number(overviews.reduce((s, o) => s + o.month_sales_bill, 0).toFixed(2)),
+        month_cash_paid: Number(overviews.reduce((s, o) => s + o.month_cash_paid, 0).toFixed(2)),
+        month_egg_pieces: monthEggPcs,
+        month_egg_trays: Number((monthEggPcs / 30).toFixed(2)),
+        month_egg_value: Number(overviews.reduce((s, o) => s + o.month_egg_value, 0).toFixed(2)),
+        total_sales_bill: Number(overviews.reduce((s, o) => s + o.total_sales_bill, 0).toFixed(2)),
+        total_cash_paid: Number(overviews.reduce((s, o) => s + o.total_cash_paid, 0).toFixed(2)),
+        total_egg_pieces: totalEggPcs,
+        total_egg_trays: Number((totalEggPcs / 30).toFixed(2)),
+        total_egg_value: Number(overviews.reduce((s, o) => s + o.total_egg_value, 0).toFixed(2)),
+        total_excess_paid_back: Number(overviews.reduce((s, o) => s + o.total_excess_paid_back, 0).toFixed(2)),
+        current_receivable_due: Number(overviews.reduce((s, o) => s + o.current_receivable_due, 0).toFixed(2)),
+        customer_excess_credit: Number(overviews.reduce((s, o) => s + o.customer_excess_credit, 0).toFixed(2)),
+        avg_egg_rate: totalEggPcs > 0 ? Number((overviews.reduce((s, o) => s + o.total_egg_value, 0) / totalEggPcs).toFixed(2)) : 9.5,
+      };
+    }
+
+    const ledgerRows = await prisma.party_ledger_entries.findMany({
+      where: {
+        party_type: "CUSTOMER",
+        reference_type: { in: ["CUSTOMER_EGG_EXCHANGE", "CUSTOMER_EGG_SETTLEMENT"] },
+        ...(customerIdNum ? { customer_id: BigInt(customerIdNum) } : {}),
+      },
+      include: {
+        customers: { select: { id: true, customer_name: true, mobile: true, address_details: true } },
+      },
+      orderBy: { id: "desc" },
+      take: 300,
+    });
+
+    const dailyReceipts = ledgerRows
+      .filter((r) => r.reference_type === "CUSTOMER_EGG_EXCHANGE")
+      .map((r) => {
+        const meta = parseTaggedMeta<CustomerEggExchangeMeta>(r.note, "CEEX_META");
+        const dateStr = r.date
+          ? new Date(r.date).toISOString().split("T")[0]
+          : r.created_at.toISOString().split("T")[0];
+        return {
+          id: Number(r.id),
+          reference_no: r.reference_no || `CEEX-${r.id}`,
+          customer_id: r.customer_id ? Number(r.customer_id) : 0,
+          customer_name: r.customers?.customer_name || "N/A",
+          customer_mobile: r.customers?.mobile || "",
+          date: dateStr,
+          month: meta?.month || getMonthKey(dateStr),
+          egg_grade: meta?.egg_grade || "মিশ্র ডিম",
+          unit: (meta?.unit || "khacha") as EggBarterUnit,
+          qty: meta?.qty ?? 0,
+          pieces: meta?.pieces ?? 0,
+          trays: Number(((meta?.pieces ?? 0) / 30).toFixed(2)),
+          rate: meta?.rate ?? 0,
+          rate_per_piece: meta?.rate_per_piece ?? 0,
+          total_value: Number(r.credit || 0),
+          added_to_stock: meta?.added_to_stock ?? true,
+          balance_after: Number(r.balance || 0),
+          note: meta?.user_note || "",
+        };
+      });
+
+    const settlements = ledgerRows
+      .filter((r) => r.reference_type === "CUSTOMER_EGG_SETTLEMENT")
+      .map((r) => {
+        const meta = parseTaggedMeta<CustomerEggSettlementMeta>(r.note, "CEES_META");
+        const dateStr = r.date
+          ? new Date(r.date).toISOString().split("T")[0]
+          : r.created_at.toISOString().split("T")[0];
+        return {
+          id: Number(r.id),
+          reference_no: r.reference_no || `CEES-${r.id}`,
+          customer_id: r.customer_id ? Number(r.customer_id) : 0,
+          customer_name: r.customers?.customer_name || "N/A",
+          date: dateStr,
+          month: meta?.month || getMonthKey(dateStr),
+          amount: Number(r.debit || 0),
+          payment_method: meta?.payment_method || "Cash",
+          note: meta?.user_note || "",
+        };
+      });
+
+    return NextResponse.json({
+      status: "success",
+      data: {
+        overview,
+        customers: overviews,
+        daily_receipts: dailyReceipts,
+        settlements,
+        unified_egg_stock: eggData.unified_stock,
+      },
+    });
+  } catch (error: any) {
+    console.error("Customer Egg Exchange GET Error:", error);
+    return NextResponse.json(
+      { status: "fail", message: error?.message || "ডিম বিনিময় ডাটা লোড ব্যর্থ হয়েছে" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const authResult = await requireAuth(req);
+    if (authResult.errorResponse) return authResult.errorResponse;
+
+    const body = await req.json();
+    const { action } = body;
+
+    if (action === "PAYOUT_EXCESS") {
+      const { customer_id, amount, payment_method, date, month, note } = body;
+      if (!customer_id || !amount || Number(amount) <= 0) {
+        return NextResponse.json(
+          { status: "fail", message: "কাস্টমার এবং সঠিক টাকার পরিমাণ দিন" },
+          { status: 400 }
+        );
+      }
+
+      const res = await recordExcessEggPayoutToCustomer({
+        customerId: Number(customer_id),
+        amount: Number(amount),
+        paymentMethod: payment_method || "Cash",
+        date: date ? new Date(date) : new Date(),
+        month: month || undefined,
+        note: note || undefined,
+        userId: authResult.user.id,
+      });
+
+      try {
+        await recordActivity({
+          req,
+          userId: authResult.user.id,
+          action: "CREATE",
+          module: "Customer Egg Barter",
+          entityId: res.referenceNo,
+          description: `Paid excess egg barter payout ৳${amount} to Customer #${customer_id}`,
+        });
+      } catch {}
+
+      return NextResponse.json({
+        status: "success",
+        message: "কাস্টমারের অতিরিক্ত ডিমের টাকা সফলভাবে পরিশোধ হয়েছে!",
+        data: res,
+      });
+    }
+
+    const { customer_id, unit, qty, rate, egg_grade, date, month, add_to_stock, note } = body;
+    if (!customer_id || !qty || Number(qty) <= 0 || !rate || Number(rate) <= 0) {
+      return NextResponse.json(
+        { status: "fail", message: "কাস্টমার, ডিমের পরিমাণ এবং দর আবশ্যক" },
+        { status: 400 }
+      );
+    }
+
+    const res = await recordCustomerEggExchange({
+      customerId: Number(customer_id),
+      unit: (unit || "khacha") as EggBarterUnit,
+      qty: Number(qty),
+      rate: Number(rate),
+      eggGrade: egg_grade || "মিশ্র ডিম",
+      date: date ? new Date(date) : new Date(),
+      month: month || undefined,
+      addToStock: add_to_stock !== false,
+      note: note || undefined,
+      userId: authResult.user.id,
+    });
+
+    try {
+      await recordActivity({
+        req,
+        userId: authResult.user.id,
+        action: "CREATE",
+        module: "Customer Egg Barter",
+        entityId: res.referenceNo,
+        description: `Received ${res.pieces} eggs (৳${res.totalValue}) from Customer #${customer_id} in exchange for feed`,
+      });
+    } catch {}
+
+    return NextResponse.json({
+      status: "success",
+      message: `কাস্টমার থেকে ${res.pieces.toLocaleString()} পিস ডিম গ্রহণ করা হয়েছে! ডিম স্টকে যুক্ত ও কাস্টমারের হিসাব থেকে ৳${res.totalValue.toLocaleString()} সমন্বয় হয়েছে।`,
+      data: res,
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { status: "fail", message: error?.message || "ডিম বিনিময় সংরক্ষণ ব্যর্থ হয়েছে" },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const authResult = await requireAuth(req);
+    if (authResult.errorResponse) return authResult.errorResponse;
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) return NextResponse.json({ status: "fail", message: "আইডি আবশ্যক" }, { status: 400 });
+
+    await deleteCustomerEggExchange(Number(id), authResult.user.id);
+    return NextResponse.json({
+      status: "success",
+      message: "ডিম বিনিময় রেকর্ড বাতিল এবং ডিম স্টক ও কাস্টমারের হিসাব পূর্বাবস্থায় ফেরত দেওয়া হয়েছে!",
+    });
+  } catch (error: any) {
+    return NextResponse.json(
+      { status: "fail", message: error?.message || "বাতিল করা যায়নি" },
+      { status: 400 }
+    );
+  }
+}

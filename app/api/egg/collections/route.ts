@@ -1,0 +1,180 @@
+import { NextRequest, NextResponse } from "next/server";
+import { requireAuth } from "@/lib/auth";
+import {
+  getEggPerformanceAndProfitability,
+  addUnifiedEggCollection,
+  adjustUnifiedEggStock,
+  reverseEggCollection,
+} from "@/lib/egg-service";
+import { recordActivity } from "@/lib/audit-service";
+
+export const dynamic = "force-dynamic";
+
+export async function GET(req: NextRequest) {
+  try {
+    const authResult = await requireAuth(req);
+    if (authResult.errorResponse) {
+      return authResult.errorResponse;
+    }
+
+    const report = await getEggPerformanceAndProfitability();
+    return NextResponse.json({
+      status: "success",
+      data: report,
+    });
+  } catch (error: any) {
+    console.error("Egg Collections GET Error:", error);
+    return NextResponse.json(
+      { status: "fail", message: error?.message || "Failed to load egg records" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: NextRequest) {
+  try {
+    const authResult = await requireAuth(req);
+    if (authResult.errorResponse) {
+      return authResult.errorResponse;
+    }
+
+    const body = await req.json();
+    const {
+      total_collected,
+      quantity_pieces,
+      unit = "piece",
+      date,
+      note,
+      flock_id,
+    } = body;
+
+    const rawQty = Number(quantity_pieces ?? total_collected ?? 0);
+    const unitLower = String(unit || "piece").toLowerCase();
+    let totalPieces = Math.floor(rawQty);
+    if (unitLower === "hali" || unitLower === "হালি") {
+      totalPieces = Math.round(rawQty * 4);
+    } else if (unitLower === "tray" || unitLower === "khacha" || unitLower === "খাঁচা") {
+      totalPieces = Math.round(rawQty * 30);
+    } else if (unitLower === "dozen" || unitLower === "ডজন") {
+      totalPieces = Math.round(rawQty * 12);
+    }
+
+    if (!totalPieces || totalPieces <= 0) {
+      return NextResponse.json(
+        { status: "fail", message: "সংগৃহীত ডিমের সঠিক পরিমাণ দিন" },
+        { status: 400 }
+      );
+    }
+
+    const result = await addUnifiedEggCollection({
+      quantityPieces: totalPieces,
+      flockId: flock_id || null,
+      date: date ? new Date(date) : new Date(),
+      note: note || null,
+      userId: authResult.user.id,
+    });
+
+    try {
+      await recordActivity({
+        req,
+        userId: authResult.user.id,
+        action: "CREATE",
+        module: "Poultry & Egg",
+        description: `Collected ${totalPieces} eggs into unified egg stock (New Total: ${result.totalPieces} pcs)`,
+      });
+    } catch {}
+
+    return NextResponse.json({
+      status: "success",
+      message: `${totalPieces.toLocaleString("en-US")} টি ডিম মোট স্টকে সফলভাবে যোগ হয়েছে! (মোট মজুত: ${result.totalPieces.toLocaleString("en-US")} পিস)`,
+      data: result,
+    });
+  } catch (error: any) {
+    console.error("Egg Collection POST Error:", error);
+    return NextResponse.json(
+      { status: "fail", message: error?.message || "ডিম সংগ্রহ সংরক্ষণ করা যায়নি" },
+      { status: 400 }
+    );
+  }
+}
+
+export async function PUT(req: NextRequest) {
+  try {
+    const authResult = await requireAuth(req);
+    if (authResult.errorResponse) {
+      return authResult.errorResponse;
+    }
+
+    const body = await req.json();
+    const { total_pieces, sell_price, note } = body;
+
+    const piecesNum = Math.max(0, Math.floor(Number(total_pieces ?? 0)));
+    const priceNum =
+      sell_price !== undefined && sell_price !== "" ? Number(sell_price) : undefined;
+
+    const result = await adjustUnifiedEggStock({
+      totalPieces: piecesNum,
+      sellPrice: priceNum,
+      note: note || null,
+      userId: authResult.user.id,
+    });
+
+    try {
+      await recordActivity({
+        req,
+        userId: authResult.user.id,
+        action: "UPDATE",
+        module: "Poultry & Egg",
+        description: `Adjusted unified egg stock to ${piecesNum} pcs${priceNum !== undefined ? ` (Sell price: ৳${priceNum})` : ""}`,
+      });
+    } catch {}
+
+    return NextResponse.json({
+      status: "success",
+      message: "ডিমের স্টক সফলভাবে সমন্বয় করা হয়েছে!",
+      data: result,
+    });
+  } catch (error: any) {
+    console.error("Egg Collection PUT Error:", error);
+    return NextResponse.json(
+      { status: "fail", message: error?.message || "ডিমের স্টক সমন্বয় করা যায়নি" },
+      { status: 400 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const authResult = await requireAuth(req);
+    if (authResult.errorResponse) {
+      return authResult.errorResponse;
+    }
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json(
+        { status: "fail", message: "Collection ID is required" },
+        { status: 400 }
+      );
+    }
+
+    const result = await reverseEggCollection(
+      BigInt(id),
+      authResult.user.id,
+      "User requested collection voucher cancellation"
+    );
+
+    return NextResponse.json({
+      status: "success",
+      message: result.message || "ডিম সংগ্রহ রেকর্ড বাতিল করা হয়েছে",
+      data: result,
+    });
+  } catch (error: any) {
+    console.error("Egg Collection DELETE Error:", error);
+    return NextResponse.json(
+      { status: "fail", message: error?.message || "Failed to reverse egg collection" },
+      { status: 500 }
+    );
+  }
+}
