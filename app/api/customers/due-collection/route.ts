@@ -22,6 +22,7 @@ export async function POST(req: NextRequest) {
       transaction_id,
       order_id,
       note,
+      category,
     } = body;
 
     if (!customer_id || !paid_amount) {
@@ -58,7 +59,15 @@ export async function POST(req: NextRequest) {
         },
       });
 
-      // 2. Create customer_payment_details record
+      // 2. Create customer_payment_details record (encode category & clean note cleanly in transaction_id if provided)
+      const catTag = category && String(category).trim() ? `[CAT:${String(category).trim()}]` : "";
+      const rawTrxOrNote = transaction_id && String(transaction_id).trim()
+        ? String(transaction_id).trim()
+        : note && String(note).trim()
+        ? String(note).trim()
+        : "";
+      const storedTrx = [catTag, rawTrxOrNote].filter(Boolean).join(" ").slice(0, 250) || null;
+
       const paymentDetail = await tx.customer_payment_details.create({
         data: {
           customer_id: custId,
@@ -67,7 +76,7 @@ export async function POST(req: NextRequest) {
           due_amount: String(newCustomerDue),
           previous_due_amount: String(prevDue),
           payment_method: payment_method || "Cash",
-          transaction_id: transaction_id || null,
+          transaction_id: storedTrx,
           payment_status: newCustomerDue <= 0 ? "Paid" : "Partial",
           due_collection_date: colDate,
           user_id: BigInt(userId),
@@ -186,6 +195,7 @@ export async function POST(req: NextRequest) {
       // 4. Record Party Ledger Entry (chronological balance sync without double-deducting customer due)
       const invSuffix = allocatedInvoiceNos.length > 0 ? ` | ইনভয়েস: ${allocatedInvoiceNos.join(", ")}` : "";
       const ledgerNote = [
+        catTag,
         `বকেয়া আদায় (${payment_method || "Cash"})`,
         discNum > 0 ? `ডিসকাউন্ট: ৳${discNum.toFixed(2)}` : "",
         note && String(note).trim() ? String(note).trim() : "",

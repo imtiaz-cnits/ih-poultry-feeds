@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -97,6 +98,7 @@ function PurchaseReturnsManagementContent() {
   const [returnsList, setReturnsList] = useState<ReturnItem[]>([]);
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Search & Filters
   const [historySearch, setHistorySearch] = useState("");
@@ -140,6 +142,7 @@ function PurchaseReturnsManagementContent() {
       toast.error("Failed to load purchase return history");
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
@@ -369,7 +372,7 @@ function PurchaseReturnsManagementContent() {
   const startIndex = (currentPage - 1) * pageSize;
   const displayedHistory = filteredHistory.slice(startIndex, startIndex + pageSize);
 
-  if (loading && returnsList.length === 0) {
+  if (loading && !hasLoaded) {
     return <PageSkeleton />;
   }
 
@@ -403,7 +406,7 @@ function PurchaseReturnsManagementContent() {
           <button
             type="button"
             onClick={() => openModalForRecord("")}
-            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>New Purchase Return</span>
@@ -413,11 +416,11 @@ function PurchaseReturnsManagementContent() {
 
       {/* 2. Quick Search Box */}
       <div
-        className="rounded-2xl border border-[#cbd5e1] dark:border-[#334155] bg-emerald-50/40 dark:bg-slate-900/40 p-4 shadow-xs"
-        style={{ borderLeft: "4.5px solid #166534" }}
+        className="rounded-2xl border border-[#cbd5e1] dark:border-[#334155] bg-sky-50/40 dark:bg-slate-900/40 p-4 shadow-xs"
+        style={{ borderLeft: "4.5px solid #1e3a5f" }}
       >
         <h4 className="text-sm font-bold text-slate-800 dark:text-white mb-1 flex items-center gap-2">
-          <Search className="w-4 h-4 text-emerald-700" />
+          <Search className="w-4 h-4 text-[#1e3a5f]" />
           <span>Quick Purchase Memo Search &amp; Process Return</span>
         </h4>
         <p className="text-xs text-slate-500 dark:text-slate-400 mb-2.5">
@@ -425,7 +428,7 @@ function PurchaseReturnsManagementContent() {
         </p>
 
         <form onSubmit={handleQuickSearchSubmit} className="flex flex-row items-stretch gap-2.5">
-          <div className="flex-1 min-w-0 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20 shadow-xs transition-all">
+          <div className="flex-1 min-w-0 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-[#1e3a5f] focus-within:ring-2 focus-within:ring-[#1e3a5f]/20 shadow-xs transition-all">
             <input
               type="text"
               value={quickSearchInput}
@@ -437,7 +440,7 @@ function PurchaseReturnsManagementContent() {
 
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-1.5 px-4 h-[38px] rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-all shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-4 h-[38px] rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-all shrink-0 cursor-pointer"
           >
             <ArrowRight className="w-3.5 h-3.5" />
             <span>Search &amp; Return</span>
@@ -484,7 +487,7 @@ function PurchaseReturnsManagementContent() {
               {formatBdCurrency(summary ? summary.total_amount : returnsList.reduce((acc, i) => acc + i.amount, 0))}
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center font-bold">
             ৳
           </div>
         </div>
@@ -513,7 +516,7 @@ function PurchaseReturnsManagementContent() {
             <span className="text-xs font-bold text-slate-700 dark:text-slate-300">entries</span>
           </div>
 
-          <div className="w-full sm:w-72 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-emerald-600 shadow-2xs">
+          <div className="w-full sm:w-72 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-[#1e3a5f] shadow-2xs">
             <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2" />
             <input
               type="text"
@@ -532,7 +535,7 @@ function PurchaseReturnsManagementContent() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
                 <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
                 <th className="w-[120px] whitespace-nowrap p-[10px]">ফেরতের তারিখ</th>
                 <th className="min-w-[170px] whitespace-nowrap p-[10px]">ক্রয় মেমো</th>
@@ -642,7 +645,7 @@ function PurchaseReturnsManagementContent() {
                           <button
                             type="button"
                             onClick={() => setSelectedReturnForQuickView(item)}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-600 hover:text-white transition-all shadow-2xs cursor-pointer"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-200 dark:border-[#1e3a5f]/60 hover:bg-[#1e3a5f] hover:text-white transition-all shadow-2xs cursor-pointer"
                             title="Quick View Summary"
                             aria-label="Quick View"
                           >
@@ -786,7 +789,7 @@ function PurchaseReturnsManagementContent() {
                     <button
                       type="button"
                       onClick={() => setSelectedReturnForQuickView(item)}
-                      className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-slate-700 hover:bg-emerald-600 hover:text-white flex items-center gap-1 transition-all cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-slate-700 hover:bg-[#1e3a5f] hover:text-white flex items-center gap-1 transition-all cursor-pointer"
                     >
                       <Eye className="w-3 h-3" />
                       <span>Quick View</span>
@@ -836,7 +839,7 @@ function PurchaseReturnsManagementContent() {
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white dark:bg-[#0f172a] w-full max-w-4xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden">
             {/* Sticky Emerald/Red Header */}
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
                   <RotateCcw className="w-4 h-4 text-white" />
@@ -869,7 +872,7 @@ function PurchaseReturnsManagementContent() {
                   Search Purchase Memo Number
                 </label>
                 <div className="flex items-center gap-2">
-                  <div className="flex-1 h-[42px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-emerald-600 shadow-2xs">
+                  <div className="flex-1 h-[42px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-[#1e3a5f] shadow-2xs">
                     <Search className="w-4 h-4 text-slate-400 shrink-0 mr-2" />
                     <input
                       type="text"
@@ -948,7 +951,7 @@ function PurchaseReturnsManagementContent() {
                       <span className="text-[10px] text-slate-400 block uppercase font-bold">
                         Paid Amount
                       </span>
-                      <span className="font-bold text-emerald-600 dark:text-emerald-400">
+                      <span className="font-bold text-[#1e3a5f] dark:text-sky-400">
                         {formatBdCurrency(loadedRecord.paid_amount || 0)}
                       </span>
                     </div>
@@ -1024,7 +1027,7 @@ function PurchaseReturnsManagementContent() {
                                   disabled={!isEligible}
                                   checked={isSelected}
                                   onChange={() => handleToggleSelect(item.detail_id)}
-                                  className="w-4 h-4 rounded text-rose-600 focus:ring-emerald-600 cursor-pointer disabled:cursor-not-allowed"
+                                  className="w-4 h-4 rounded text-rose-600 focus:ring-[#1e3a5f] cursor-pointer disabled:cursor-not-allowed"
                                 />
                               </td>
                               <td className="p-[10px]">
@@ -1061,7 +1064,7 @@ function PurchaseReturnsManagementContent() {
                               </td>
                               <td className="text-center font-bold text-slate-800 dark:text-white p-[10px]">
                                 {isEligible ? (
-                                  <span className="px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-bold whitespace-nowrap">
+                                  <span className="px-2 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/50 text-[#1e3a5f] dark:text-sky-300 font-bold whitespace-nowrap">
                                     {formatTileOrItemQty(item.returnable_quantity, item)}
                                   </span>
                                 ) : (
@@ -1127,7 +1130,7 @@ function PurchaseReturnsManagementContent() {
                         value={modalReturnNote}
                         onChange={(e) => setModalReturnNote(e.target.value)}
                         placeholder="State reason for returning items back to supplier (damaged, excess order, etc.)..."
-                        className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white outline-none focus:border-emerald-600"
+                        className="w-full p-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white outline-none focus:border-[#1e3a5f]"
                       />
                     </div>
                   </div>
@@ -1179,7 +1182,7 @@ function PurchaseReturnsManagementContent() {
                 type="button"
                 onClick={handleSubmitReturn}
                 disabled={submittingReturn || !loadedRecord || calculatedModalTotals.selectedCount === 0}
-                className="px-6 h-[42px] rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                className="px-6 h-[42px] rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
               >
                 {submittingReturn ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
@@ -1198,7 +1201,7 @@ function PurchaseReturnsManagementContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
           <div className="w-full max-w-3xl sm:max-w-4xl bg-white dark:bg-slate-900 rounded-[16px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
             {/* Header: Brand Gradient & Circular Close Button */}
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <div className="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
                   <Eye className="w-4 h-4" />
@@ -1211,7 +1214,7 @@ function PurchaseReturnsManagementContent() {
                     <span className="whitespace-nowrap inline-flex items-center shrink-0 bg-white/20 text-white font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-white/30">
                       {`#RET${String(selectedReturnForQuickView.id).padStart(5, "0")}`}
                     </span>
-                    <span className="whitespace-nowrap inline-flex items-center shrink-0 bg-emerald-500/30 text-emerald-100 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-emerald-400/30">
+                    <span className="whitespace-nowrap inline-flex items-center shrink-0 bg-[#274c77]/30 text-sky-100 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-sky-400/30">
                       Supplier Return
                     </span>
                   </div>
@@ -1259,11 +1262,11 @@ function PurchaseReturnsManagementContent() {
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 text-center">
-                  <span className="block text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1">
+                <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-[#132642]/50 text-center">
+                  <span className="block text-[10px] font-semibold text-[#1e3a5f] dark:text-sky-400 uppercase tracking-wider mb-1">
                     Due Adjustment
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="text-xs sm:text-sm font-bold text-[#1e3a5f] dark:text-sky-300">
                     {formatBdCurrency(selectedReturnForQuickView.due_amount)}
                   </span>
                 </div>
@@ -1350,7 +1353,7 @@ function PurchaseReturnsManagementContent() {
                   </div>
                   <div className="grid grid-cols-3 px-5 py-2.5 bg-slate-50 dark:bg-slate-800/50">
                     <span className="font-semibold text-slate-500 dark:text-slate-400">বকেয়া সমন্বয়:</span>
-                    <span className="col-span-2 font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="col-span-2 font-bold text-[#1e3a5f] dark:text-sky-400">
                       {formatBdCurrency(selectedReturnForQuickView.due_amount)}
                     </span>
                   </div>
@@ -1478,7 +1481,7 @@ function PurchaseReturnsManagementContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto print:p-0 print:bg-white print:static print:inset-auto">
           <div className="bg-white text-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] print:max-h-none print:border-none print:shadow-none print:w-full">
             {/* Top Bar - Hidden in Print */}
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white px-5 py-3.5 flex items-center justify-between shrink-0 print:hidden">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shrink-0 print:hidden">
               <div className="flex items-center gap-2">
                 <Printer className="w-4 h-4 text-white" />
                 <h3 className="text-sm font-bold tracking-tight text-white m-0 uppercase">
@@ -1489,7 +1492,7 @@ function PurchaseReturnsManagementContent() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="h-[32px] px-3.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
+                  className="h-[32px] px-3.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0f1f38] text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Voucher</span>
@@ -1505,29 +1508,22 @@ function PurchaseReturnsManagementContent() {
             </div>
 
             {/* Printable Voucher Body */}
-            <div className="p-6 sm:p-8 overflow-y-auto flex-1 space-y-5 print:p-0 print:overflow-visible">
+            <div data-print-modal="true" className="p-6 sm:p-8 overflow-y-auto flex-1 space-y-5 print:p-0 print:overflow-visible">
               {/* Company Header */}
-              <div className="text-center pb-3 border-b-2 border-slate-800">
+              <div className="text-center pb-3 border-b-2 border-[#1e3a5f]">
                 <div className="flex justify-center mb-1.5">
-                  <Image
-                    src="/logo1.png"
-                    alt="IH Poultry Feeds (মেসার্স ইমাম হাসমী)"
-                    width={44}
-                    height={44}
-                    className="w-11 h-11 object-contain"
-                    priority
-                  />
+                  <BrandPrintLogo size="md" />
                 </div>
-                <h1 className="text-2xl font-black tracking-wider uppercase text-emerald-900">
+                <h1 className="text-2xl font-black tracking-wider uppercase text-[#1e3a5f]">
                   IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
                 </h1>
                 <p className="text-xs font-semibold text-slate-600 mt-0.5">
-                  গুণগত মানসম্মত পণ্য ও বিশ্বস্ত সেবা
+                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  পোল্ট্রি ও মাছের ফিড, ১ দিনের বাচ্চা, ডিম ও ঔষধ বিক্রেতা | Mobile: ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান)
+                  পোল্ট্রি ও মাছের ফিড, ১ দিনের বাচ্চা, ডিম, ভুট্টা ও ঔষধ বিক্রেতা | Mobile: ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান)
                 </p>
-                <div className="inline-block mt-2 px-3 py-0.5 bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-xs uppercase tracking-wider rounded">
+                <div className="inline-block mt-2 px-3 py-0.5 bg-sky-100 text-[#1e3a5f] border border-[#1e3a5f]/30 font-bold text-xs uppercase tracking-wider rounded">
                   সরবরাহকারী ক্রয় ফেরত ভাউচার
                 </div>
               </div>
@@ -1628,10 +1624,10 @@ function PurchaseReturnsManagementContent() {
                     </tr>
                     {selectedReturnForPrint.due_amount > 0 && (
                       <tr>
-                        <td colSpan={4} className="text-right text-emerald-700 text-[11px] p-[10px]">
+                        <td colSpan={4} className="text-right text-[#1e3a5f] text-[11px] p-[10px]">
                           বকেয়া সমন্বয়:
                         </td>
-                        <td className="text-right pr-3 text-emerald-700 font-bold p-[10px]">
+                        <td className="text-right pr-3 text-[#1e3a5f] font-bold p-[10px]">
                           {formatBdCurrency(selectedReturnForPrint.due_amount)}
                         </td>
                       </tr>

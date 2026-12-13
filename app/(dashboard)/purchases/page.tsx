@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState } from "react";
 import {
@@ -129,6 +130,7 @@ export default function PurchasesPage() {
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -253,9 +255,9 @@ export default function PurchasesPage() {
     }
   };
 
-  const loadData = async () => {
+  const loadData = async (silent?: boolean | unknown) => {
     try {
-      setLoading(true);
+      if (silent !== true) setLoading(true);
       const [purRes, supRes, prodRes] = await Promise.allSettled([
         fetch(`/api/purchases?search=${encodeURIComponent(search)}`).then((r) => r.json()),
         fetch("/api/suppliers").then((r) => r.json()),
@@ -275,12 +277,19 @@ export default function PurchasesPage() {
       console.error(err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
   useEffect(() => {
-    loadData();
     fetchMetadata();
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      loadData(hasLoaded);
+    }, hasLoaded ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [search]);
 
   // Ensure fresh products & suppliers whenever the stock in modal opens
@@ -574,7 +583,7 @@ export default function PurchasesPage() {
   const totalPurchasesCost = purchases.reduce((sum, p) => sum + p.grand_subtotal, 0);
   const totalPurchasesDue = purchases.reduce((sum, p) => sum + p.due_amount, 0);
 
-  if (loading && purchases.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -585,7 +594,7 @@ export default function PurchasesPage() {
       {/* 1. Header & Summary Cards */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-3 sm:p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <Truck className="w-5 h-5" />
           </div>
           <div>
@@ -600,11 +609,11 @@ export default function PurchasesPage() {
 
         <div className="flex items-center gap-1.5 sm:gap-2 w-full sm:w-auto">
           {/* Total Inward Value */}
-          <div className="flex-1 sm:flex-initial py-1 sm:py-0 px-2 sm:px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0 sm:h-[38px] justify-center">
-            <span className="text-[10px] sm:text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase truncate">
+          <div className="flex-1 sm:flex-initial py-1 sm:py-0 px-2 sm:px-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-[#132642]/40 flex flex-col sm:flex-row sm:items-center sm:gap-2 min-w-0 sm:h-[38px] justify-center">
+            <span className="text-[10px] sm:text-[11px] font-bold text-[#1e3a5f] dark:text-sky-400 uppercase truncate">
               মোট ক্রয় (INWARD):
             </span>
-            <span className="text-[11px] sm:text-xs font-black text-emerald-800 dark:text-emerald-300 whitespace-nowrap">
+            <span className="text-[11px] sm:text-xs font-black text-[#1e3a5f] dark:text-sky-300 whitespace-nowrap">
               {formatBdCurrency(totalPurchasesCost)}
             </span>
           </div>
@@ -630,7 +639,7 @@ export default function PurchasesPage() {
               setErrorMsg(null);
               setIsNewPurchaseOpen(true);
             }}
-            className="h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer shrink-0"
+            className="h-[38px] px-2.5 sm:px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-xs cursor-pointer shrink-0"
             title="নতুন ক্রয় এন্ট্রি করুন"
           >
             <Plus className="w-4 h-4" />
@@ -650,7 +659,7 @@ export default function PurchasesPage() {
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
@@ -659,12 +668,12 @@ export default function PurchasesPage() {
         </span>
       </div>
 
-      {/* 3. Desktop Table (Strict Marss Corp Rule: Solid Emerald Header #15803d) */}
+      {/* 3. Desktop Table (Strict Marss Corp Rule: Solid Emerald Header #274c77) */}
       <div className="hidden md:block bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold">
                 <th className="p-[10px] text-center w-[45px]">ক্র: নং</th>
                 <th className="p-[10px]">ক্রয় আইডি ও তারিখ</th>
                 <th className="p-[10px]">সরবরাহকারী</th>
@@ -708,7 +717,7 @@ export default function PurchasesPage() {
                         {p.supplier ? (
                           <Link
                             href={`/suppliers/${p.supplier.id}`}
-                            className="hover:text-emerald-700 dark:hover:text-emerald-400 transition-colors cursor-pointer"
+                            className="hover:text-[#1e3a5f] dark:hover:text-sky-400 transition-colors cursor-pointer"
                           >
                             {p.supplier.name}
                           </Link>
@@ -729,12 +738,12 @@ export default function PurchasesPage() {
                     <td className="p-[10px] text-right font-black text-slate-900 dark:text-white">
                       {formatBdCurrency(p.grand_subtotal + p.delivery_charge)}
                     </td>
-                    <td className="p-[10px] text-right font-bold text-emerald-600 dark:text-emerald-400">
+                    <td className="p-[10px] text-right font-bold text-[#1e3a5f] dark:text-sky-400">
                       {formatBdCurrency(p.paid_amount)}
                     </td>
                     <td className="p-[10px] text-right">
                       <span
-                        className={`whitespace-nowrap inline-flex items-center shrink-0 font-black ${p.due_amount > 0 ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"
+                        className={`whitespace-nowrap inline-flex items-center shrink-0 font-black ${p.due_amount > 0 ? "text-rose-600 dark:text-rose-400" : "text-[#1e3a5f] dark:text-sky-400"
                           }`}
                       >
                         {formatBdCurrency(p.due_amount)}
@@ -747,13 +756,13 @@ export default function PurchasesPage() {
                           className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
                           title="View Purchase Bill"
                         >
-                          <Eye className="w-3.5 h-3.5 text-emerald-700 dark:text-emerald-400" />
+                          <Eye className="w-3.5 h-3.5 text-[#1e3a5f] dark:text-sky-400" />
                         </Link>
 
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(p)}
-                          className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center transition-colors cursor-pointer"
                           title="Edit Purchase"
                         >
                           <Pencil className="w-3.5 h-3.5" />
@@ -802,7 +811,7 @@ export default function PurchasesPage() {
                 <span className="font-mono font-bold text-xs text-slate-900 dark:text-white">
                   {p.purchase_id}
                 </span>
-                <p className="text-[11px] font-semibold text-emerald-600">
+                <p className="text-[11px] font-semibold text-[#1e3a5f]">
                   {p.supplier?.name} ({p.supplier?.company})
                 </p>
               </div>
@@ -819,7 +828,7 @@ export default function PurchasesPage() {
               <div className="text-right">
                 <span className="text-[10px] text-slate-400 block">বকেয়া টাকা:</span>
                 <span
-                  className={`font-black ${p.due_amount > 0 ? "text-rose-600" : "text-emerald-600"
+                  className={`font-black ${p.due_amount > 0 ? "text-rose-600" : "text-[#1e3a5f]"
                     }`}
                 >
                   {formatBdCurrency(p.due_amount)}
@@ -833,14 +842,14 @@ export default function PurchasesPage() {
                 onClick={() => setSelectedPurchase(p)}
                 className="h-[30px] w-full text-center px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
               >
-                <Eye className="w-3.5 h-3.5 text-emerald-600" />
+                <Eye className="w-3.5 h-3.5 text-[#1e3a5f]" />
                 <span>View</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => handleOpenEdit(p)}
-                className="h-[30px] w-full text-center px-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
+                className="h-[30px] w-full text-center px-2.5 rounded-lg bg-sky-50 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 font-bold text-xs flex items-center justify-center gap-1 cursor-pointer"
               >
                 <Pencil className="w-3.5 h-3.5" />
                 <span>Edit</span>
@@ -879,7 +888,7 @@ export default function PurchasesPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-3 sm:p-6 animate-in fade-in duration-200">
           <div className="w-full max-w-4xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[92vh] flex flex-col">
             {/* Modal Header */}
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Truck className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -926,7 +935,7 @@ export default function PurchasesPage() {
                     <button
                       type="button"
                       onClick={() => setIsSupplierModalOpen(true)}
-                      className="w-[42px] h-[42px] bg-[#166534] hover:bg-[#14532d] text-white rounded-xl flex items-center justify-center shrink-0 shadow-xs cursor-pointer active:scale-95 transition-all"
+                      className="w-[42px] h-[42px] bg-[#1e3a5f] hover:bg-[#132642] text-white rounded-xl flex items-center justify-center shrink-0 shadow-xs cursor-pointer active:scale-95 transition-all"
                       title="নতুন সরবরাহকারী যুক্ত করুন"
                     >
                       <Plus className="w-5 h-5 text-white stroke-[2.5]" />
@@ -943,7 +952,7 @@ export default function PurchasesPage() {
                     placeholder="যেমন: INV-90412"
                     value={referenceNo}
                     onChange={(e) => setReferenceNo(e.target.value)}
-                    className="w-full h-[40px] px-3 text-xs bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[40px] px-3 text-xs bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] rounded-xl font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
@@ -959,9 +968,9 @@ export default function PurchasesPage() {
               </div>
 
               {/* Item Picker Row */}
-              <div className="bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 rounded-xl border border-emerald-200 dark:border-emerald-800/40 space-y-2">
+              <div className="bg-sky-50/50 dark:bg-sky-950/20 p-3.5 rounded-xl border border-sky-200 dark:border-[#1e3a5f]/40 space-y-2">
                 <div className="flex items-center justify-between">
-                  <div className="text-xs font-bold text-emerald-800 dark:text-emerald-400 uppercase tracking-wider">
+                  <div className="text-xs font-bold text-[#1e3a5f] dark:text-sky-400 uppercase tracking-wider">
                     ইনওয়ার্ড স্টকে পণ্য যোগ করুন
                   </div>
                   <span className="text-[11px] text-slate-500 font-medium">
@@ -1002,7 +1011,7 @@ export default function PurchasesPage() {
                       <button
                         type="button"
                         onClick={() => setIsProductModalOpen(true)}
-                        className="w-[42px] h-[42px] bg-[#166534] hover:bg-[#14532d] text-white rounded-xl flex items-center justify-center shrink-0 shadow-xs cursor-pointer active:scale-95 transition-all"
+                        className="w-[42px] h-[42px] bg-[#1e3a5f] hover:bg-[#132642] text-white rounded-xl flex items-center justify-center shrink-0 shadow-xs cursor-pointer active:scale-95 transition-all"
                         title="নতুন পণ্য তৈরি করুন (Add New Product)"
                       >
                         <Plus className="w-5 h-5 text-white stroke-[2.5]" />
@@ -1051,7 +1060,7 @@ export default function PurchasesPage() {
                       placeholder="ক্রয় দর"
                       value={tempCost}
                       onChange={(e) => setTempCost(e.target.value)}
-                      className="w-full h-[42px] px-2 text-right text-xs font-bold text-emerald-600 bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] rounded-xl focus:outline-none"
+                      className="w-full h-[42px] px-2 text-right text-xs font-bold text-[#1e3a5f] bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] rounded-xl focus:outline-none"
                     />
                   </div>
                   <div className="sm:col-span-1 space-y-1">
@@ -1061,7 +1070,7 @@ export default function PurchasesPage() {
                     <button
                       type="button"
                       onClick={handleAddLineItem}
-                      className="w-full h-[42px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95 transition-all"
+                      className="w-full h-[42px] rounded-xl bg-[#1e3a5f] hover:bg-[#1e3a5f] text-white font-bold text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs active:scale-95 transition-all"
                       title="তালিকায় যোগ করুন"
                     >
                       <Plus className="w-4 h-4 stroke-[2.5]" />
@@ -1106,7 +1115,7 @@ export default function PurchasesPage() {
                                   step="any"
                                   value={item.quantity}
                                   onChange={(e) => handleUpdateRowQty(idx, parseFloat(e.target.value) || 0)}
-                                  className="w-16 h-[34px] px-1 text-center font-bold text-xs bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                                  className="w-16 h-[34px] px-1 text-center font-bold text-xs bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]"
                                 />
                                 <div className="w-22 min-w-[80px]">
                                   <CustomSelect
@@ -1126,7 +1135,7 @@ export default function PurchasesPage() {
                                 step="any"
                                 value={item.cost_price}
                                 onChange={(e) => handleUpdateRowCost(idx, parseFloat(e.target.value) || 0)}
-                                className="w-24 h-[34px] px-2 text-right font-bold text-xs text-emerald-700 dark:text-emerald-400 bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] rounded-lg focus:outline-none focus:ring-1 focus:ring-emerald-600 ml-auto"
+                                className="w-24 h-[34px] px-2 text-right font-bold text-xs text-[#1e3a5f] dark:text-sky-400 bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] rounded-lg focus:outline-none focus:ring-1 focus:ring-[#1e3a5f] ml-auto"
                               />
                             </td>
                             <td className="p-[10px] text-right font-black text-slate-900 dark:text-white">
@@ -1210,13 +1219,13 @@ export default function PurchasesPage() {
                     </strong>
                   </div>
                   <div className="flex justify-between items-center">
-                    <span className="font-bold text-emerald-700">পরিশোধিত টাকা:</span>
+                    <span className="font-bold text-[#1e3a5f]">পরিশোধিত টাকা:</span>
                     <input
                       type="number"
                       min="0"
                       value={paidAmount}
                       onChange={(e) => setPaidAmount(e.target.value)}
-                      className="w-28 h-[28px] px-2 text-right font-black text-emerald-700 rounded border-2 border-emerald-600 bg-white dark:bg-[#0f172a]"
+                      className="w-28 h-[28px] px-2 text-right font-black text-[#1e3a5f] rounded border-2 border-[#1e3a5f] bg-white dark:bg-[#0f172a]"
                     />
                   </div>
                   <div className="flex justify-between items-center pt-1 border-t border-slate-200 dark:border-slate-800">
@@ -1244,7 +1253,7 @@ export default function PurchasesPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{editingPurchase ? "ক্রয় ও স্টক ইন আপডেট করুন" : "ক্রয় ও স্টক ইন সংরক্ষণ করুন"}</span>
@@ -1259,7 +1268,7 @@ export default function PurchasesPage() {
       {selectedPurchase && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col print:border-none print:shadow-none print:max-w-none">
-            <div className="print:hidden bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="print:hidden bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <FileText className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -1270,7 +1279,7 @@ export default function PurchasesPage() {
                 <button
                   type="button"
                   onClick={() => window.print()}
-                  className="h-[30px] w-full text-center px-3 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  className="h-[30px] w-full text-center px-3 rounded-lg bg-[#132642] hover:bg-[#0f1f38] text-white text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print Voucher</span>
@@ -1285,23 +1294,16 @@ export default function PurchasesPage() {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto p-6 space-y-4 print:p-0">
+            <div data-print-modal="true" className="flex-1 overflow-y-auto p-6 space-y-4 print:p-0">
               {/* Voucher Header */}
-              <div className="text-center pb-3 border-b border-dashed border-slate-300 dark:border-slate-700">
-                <div className="flex justify-center mb-1">
-                  <Image
-                    src="/logo1.png"
-                    alt="IH Poultry Feeds (মেসার্স ইমাম হাসমী)"
-                    width={36}
-                    height={36}
-                    className="w-9 h-9 object-contain"
-                    priority
-                  />
+              <div className="text-center pb-3 border-b-2 border-[#1e3a5f]">
+                <div className="flex justify-center mb-1.5">
+                  <BrandPrintLogo size="md" />
                 </div>
-                <h2 className="text-lg font-black tracking-wider uppercase text-emerald-800 dark:text-emerald-400">
+                <h2 className="text-lg font-black tracking-wider uppercase text-[#1e3a5f] dark:text-sky-400">
                   IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
                 </h2>
-                <p className="text-xs text-slate-500">গুণগত মানসম্মত পণ্য ও বিশ্বস্ত সেবা</p>
+                <p className="text-[11px] text-slate-600">মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪</p>
                 <h3 className="text-xs font-bold uppercase tracking-wider mt-1 text-slate-700 dark:text-slate-300">
                   পণ্য গ্রহণ ও ক্রয় ভাউচার
                 </h3>
@@ -1373,7 +1375,7 @@ export default function PurchasesPage() {
                     )}
                   </span>
                 </div>
-                <div className="flex justify-between text-emerald-700 font-bold">
+                <div className="flex justify-between text-[#1e3a5f] font-bold">
                   <span>পরিশোধিত:</span>
                   <span>{formatBdCurrency(selectedPurchase.paid_amount)}</span>
                 </div>

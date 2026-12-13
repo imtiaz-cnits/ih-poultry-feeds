@@ -94,7 +94,6 @@ export async function POST(req: NextRequest) {
       const matchedCat = allCategories.find((c) => {
         const n = (c.category_name || "").toLowerCase();
         if (type === "CHICKEN") return n.includes("chick") || n.includes("poultry") || n.includes("মুরগি");
-        if (type === "FISH") return n.includes("fish") || n.includes("মাছ") || n.includes("aqua");
         return n.includes("egg") || n.includes("ডিম");
       });
       let targetCategoryId = matchedCat?.id || allCategories[0]?.id;
@@ -102,8 +101,6 @@ export async function POST(req: NextRequest) {
         const catName =
           type === "CHICKEN"
             ? "মুরগি ও বাচ্চা (Poultry)"
-            : type === "FISH"
-            ? "মাছ (Fisheries)"
             : "ডিম (Poultry Eggs)";
         const createdCat = await tx.categories.create({
           data: { category_name: catName, status: "active", user_id: userId },

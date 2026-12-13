@@ -1,9 +1,9 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState, use } from "react";
-import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { Printer, ArrowLeft, Loader2, Truck, MapPin, Users } from "lucide-react";
+import { Printer, ArrowLeft, Loader2, Truck, MapPin, Users, User } from "lucide-react";
 import { numberToBanglaWords, formatBdCurrency } from "@/lib/utils";
 import { BRAND } from "@/lib/brand";
 
@@ -186,14 +186,7 @@ export default function InvoiceBillPage({
           {/* 2. Main Business Letterhead */}
           <div className="flex flex-col sm:flex-row print:flex-row items-center justify-between gap-3 pb-2.5 border-b-2 border-[#1e3a5f]">
             <div className="flex items-center gap-3">
-              <Image
-                src={BRAND.LOGO_MAIN}
-                alt={BRAND.NAME_EN}
-                width={180}
-                height={60}
-                className="h-14 w-auto object-contain"
-                priority
-              />
+              <BrandPrintLogo size="md" />
             </div>
 
             <div className="text-center flex-1">
@@ -259,8 +252,10 @@ export default function InvoiceBillPage({
                         <Truck className="w-3.5 h-3.5 text-amber-700" />
                         গাড়ি: {invoice.vehicle_trip.vehicle_no}
                       </span>
-                      <span>
+                      <span className="inline-flex items-center gap-1">
+                        <User className="w-3 h-3 text-[#1e3a5f]" />
                         <strong>ড্রাইভার:</strong> {invoice.vehicle_trip.driver_name}
+                        {invoice.vehicle_trip.driver_mobile ? ` (${invoice.vehicle_trip.driver_mobile})` : ""}
                       </span>
                       <span className="inline-flex items-center gap-1">
                         <Users className="w-3 h-3 text-amber-700" />
@@ -279,7 +274,7 @@ export default function InvoiceBillPage({
                       ডেলিভারি চার্জ: {formatBdCurrency(officeDelivery)} (অফিস হতে কর্তন — কাস্টমার বিল ৳০.০০)
                     </span>
                   ) : customerDelivery > 0 ? (
-                    <span className="px-2 py-0.5 rounded bg-emerald-100 text-emerald-900 border border-emerald-300">
+                    <span className="px-2 py-0.5 rounded bg-sky-100 text-[#1e3a5f] border border-[#1e3a5f]/30">
                       ডেলিভারি চার্জ: {formatBdCurrency(customerDelivery)} (কাস্টমার প্রদেয়)
                     </span>
                   ) : null}
@@ -423,7 +418,7 @@ export default function InvoiceBillPage({
 
                   <tr className="border-b border-[#1e3a5f]/40">
                     <td className="border border-[#1e3a5f]/40 py-1 px-2.5 font-bold bg-[#faf7f2]">জমা ({paymentMethod}):</td>
-                    <td className="border border-[#1e3a5f]/40 py-1 px-2.5 text-right font-mono font-black text-emerald-700">
+                    <td className="border border-[#1e3a5f]/40 py-1 px-2.5 text-right font-mono font-black text-[#1e3a5f]">
                       {formatBdCurrency(paidAmount)}
                     </td>
                   </tr>
@@ -450,6 +445,11 @@ export default function InvoiceBillPage({
             <div className="w-36 text-center border-t border-dotted border-black pt-1">
               ক্রেতার স্বাক্ষর
             </div>
+            {invoice.vehicle_trip && (
+              <div className="w-36 text-center border-t border-dotted border-black pt-1">
+                ড্রাইভারের স্বাক্ষর
+              </div>
+            )}
             <div className="w-36 text-center border-t border-dotted border-black pt-1">
               বিক্রেতার স্বাক্ষর
             </div>
@@ -482,12 +482,14 @@ export default function InvoiceBillPage({
             display: none !important;
           }
           #invoicePrintSheet {
-            border: 1.5px solid #1e3a5f !important;
+            border: none !important;
             box-shadow: none !important;
+            border-radius: 0 !important;
             margin: 0 !important;
+            padding: 6px !important;
             width: 100% !important;
             max-width: 100% !important;
-            min-height: calc(297mm - 20mm) !important;
+            min-height: calc(297mm - 16mm) !important;
           }
           @page {
             size: A4 portrait;

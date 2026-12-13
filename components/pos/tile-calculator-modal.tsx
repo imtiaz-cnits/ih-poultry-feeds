@@ -127,7 +127,7 @@ export function TileCalculatorModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
       <div className="w-full max-w-2xl sm:max-w-3xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[92vh] flex flex-col">
         {/* Header (Rule 6.2) */}
-        <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+        <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
           <div className="flex items-center gap-2">
             <Calculator className="w-5 h-5 text-white" />
             <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -234,7 +234,7 @@ export function TileCalculatorModal({
                     value={sqftInput}
                     onChange={(e) => setSqftInput(e.target.value)}
                     placeholder="e.g. 250 Sq.Ft"
-                    className="w-full h-[44px] pl-3.5 pr-14 rounded-xl bg-white dark:bg-slate-800/90 text-sm font-extrabold text-slate-900 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                    className="w-full h-[44px] pl-3.5 pr-14 rounded-xl bg-white dark:bg-slate-800/90 text-sm font-extrabold text-slate-900 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                   />
                   <span className="absolute right-3.5 top-3 text-xs font-bold text-slate-400">
                     Sq.Ft
@@ -331,7 +331,7 @@ export function TileCalculatorModal({
                   <button
                     type="button"
                     onClick={handleApplyRecommended}
-                    className="w-full h-[40px] rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-all"
+                    className="w-full h-[40px] rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-all"
                   >
                     <Check className="w-4 h-4" />
                     <span>
@@ -362,7 +362,7 @@ export function TileCalculatorModal({
                     value={pcsInput}
                     onChange={(e) => setPcsInput(e.target.value)}
                     placeholder="e.g. 15 or 50 Pieces"
-                    className="w-full h-[44px] pl-3.5 pr-14 rounded-xl bg-white dark:bg-slate-800/90 text-sm font-extrabold text-slate-900 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                    className="w-full h-[44px] pl-3.5 pr-14 rounded-xl bg-white dark:bg-slate-800/90 text-sm font-extrabold text-slate-900 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                   />
                   <span className="absolute right-3.5 top-3 text-xs font-bold text-slate-400">
                     Pieces
@@ -418,7 +418,7 @@ export function TileCalculatorModal({
                   <button
                     type="button"
                     onClick={handleApplyPcs}
-                    className="w-full h-[40px] rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-all"
+                    className="w-full h-[40px] rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm transition-all"
                   >
                     <Check className="w-4 h-4" />
                     <span>
@@ -445,7 +445,7 @@ export function TileCalculatorModal({
                     value={boxesInput}
                     onChange={(e) => setBoxesInput(e.target.value)}
                     placeholder="e.g. 10 or 75 Boxes"
-                    className="w-full h-[44px] pl-3.5 pr-14 rounded-xl bg-white dark:bg-slate-800/90 text-sm font-extrabold text-slate-900 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                    className="w-full h-[44px] pl-3.5 pr-14 rounded-xl bg-white dark:bg-slate-800/90 text-sm font-extrabold text-slate-900 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                   />
                   <span className="absolute right-3.5 top-3 text-xs font-bold text-slate-400">
                     Boxes
@@ -482,7 +482,7 @@ export function TileCalculatorModal({
                 <button
                   type="button"
                   onClick={handleApplyBoxes}
-                  className="w-full h-[40px] rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm mt-2 transition-all"
+                  className="w-full h-[40px] rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer shadow-sm mt-2 transition-all"
                 >
                   <Check className="w-4 h-4" />
                   <span>
@@ -510,7 +510,7 @@ export function TileCalculatorModal({
                   step="0.01"
                   value={boxPriceInput}
                   onChange={(e) => handleBoxPriceChange(e.target.value)}
-                  className="w-full h-[38px] px-3 rounded-xl bg-white dark:bg-slate-800 text-xs font-black text-rose-600 dark:text-rose-400 border border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                  className="w-full h-[38px] px-3 rounded-xl bg-white dark:bg-slate-800 text-xs font-black text-rose-600 dark:text-rose-400 border border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                 />
               </div>
 
@@ -523,7 +523,7 @@ export function TileCalculatorModal({
                   step="0.01"
                   value={sqftPriceInput}
                   onChange={(e) => handleSqftPriceChange(e.target.value)}
-                  className="w-full h-[38px] px-3 rounded-xl bg-white dark:bg-slate-800 text-xs font-black text-rose-700 dark:text-rose-400 border border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                  className="w-full h-[38px] px-3 rounded-xl bg-white dark:bg-slate-800 text-xs font-black text-rose-700 dark:text-rose-400 border border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                 />
               </div>
             </div>

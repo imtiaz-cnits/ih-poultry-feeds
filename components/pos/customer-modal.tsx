@@ -83,7 +83,7 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
       <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
         {/* Sticky Header (Strict Rule: Cool Red Gradient, white title, circular red close button 28x28) */}
-        <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+        <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
           <div className="flex items-center gap-2.5">
             <UserPlus className="w-5 h-5 text-white" />
             <h3 className="text-sm font-bold tracking-wide m-0 text-white">
@@ -120,7 +120,7 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
                 placeholder="যেমন: হাজী আব্দুর রহিম"
                 value={formData.customer_name}
                 onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
-                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
               />
             </div>
 
@@ -135,7 +135,7 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
                 placeholder="০১৭১xxxxxxx"
                 value={formData.mobile}
                 onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
               />
             </div>
 
@@ -151,7 +151,7 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
                 placeholder="0.00"
                 value={formData.previous_due_amount}
                 onChange={(e) => setFormData({ ...formData, previous_due_amount: e.target.value })}
-                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
               />
             </div>
 
@@ -165,7 +165,7 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
                 placeholder="যেমন: সোনারগাঁও, নারায়ণগঞ্জ"
                 value={formData.address_details}
                 onChange={(e) => setFormData({ ...formData, address_details: e.target.value })}
-                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
               />
             </div>
 
@@ -179,7 +179,7 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
                 placeholder="customer@example.com"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
               />
             </div>
 
@@ -193,7 +193,7 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
                 placeholder="এনআইডি নম্বর"
                 value={formData.nid}
                 onChange={(e) => setFormData({ ...formData, nid: e.target.value })}
-                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
               />
             </div>
           </div>
@@ -213,7 +213,7 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
             <button
               type="submit"
               disabled={loading}
-              className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+              className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
             >
               {loading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
               <span>কাস্টমার সংরক্ষণ করুন (Save)</span>

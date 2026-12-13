@@ -41,6 +41,7 @@ export default function SuppliersPage() {
   const { toast } = useToast();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -75,9 +76,9 @@ export default function SuppliersPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   // Fetch suppliers
-  const loadSuppliers = async () => {
+  const loadSuppliers = async (silent?: boolean | unknown) => {
     try {
-      setLoading(true);
+      if (silent !== true) setLoading(true);
       const res = await fetch(`/api/suppliers?search=${encodeURIComponent(search)}`);
       const data = await res.json();
       if (data.status === "success") {
@@ -87,11 +88,15 @@ export default function SuppliersPage() {
       console.error(err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
   useEffect(() => {
-    loadSuppliers();
+    const timer = setTimeout(() => {
+      loadSuppliers(hasLoaded);
+    }, hasLoaded ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [search]);
 
   // Open Edit Modal
@@ -262,7 +267,7 @@ export default function SuppliersPage() {
 
   const totalPayableDue = suppliers.reduce((sum, s) => sum + s.purchase_payable_amount, 0);
 
-  if (loading && suppliers.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -273,7 +278,7 @@ export default function SuppliersPage() {
       {/* 1. Header & Top Actions (Strict Marss Corp Layout) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <Truck className="w-5 h-5" />
           </div>
           <div>
@@ -310,7 +315,7 @@ export default function SuppliersPage() {
               });
               setIsAddModalOpen(true);
             }}
-            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto shrink-0"
+            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto shrink-0"
           >
             <Plus className="w-4 h-4" />
             <span>নতুন সরবরাহকারী<span className="hidden sm:inline"> (Add Supplier)</span></span>
@@ -329,7 +334,7 @@ export default function SuppliersPage() {
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
@@ -338,12 +343,12 @@ export default function SuppliersPage() {
         </span>
       </div>
 
-      {/* 3. Desktop Table (Strict Rule: Solid Emerald Header #15803d) */}
+      {/* 3. Desktop Table (Strict Rule: Solid Emerald Header #274c77) */}
       <div className="hidden md:block bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
                 <th className="text-center w-[50px] p-[10px]">ক্র: নং</th>
                 <th className="p-[10px]">সরবরাহকারী ও আইডি</th>
                 <th className="p-[10px]">কোম্পানি</th>
@@ -358,7 +363,7 @@ export default function SuppliersPage() {
               {loading ? (
                 <tr>
                   <td colSpan={8} className="text-center text-slate-400 p-[10px]">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                     <span>Loading suppliers...</span>
                   </td>
                 </tr>
@@ -414,7 +419,7 @@ export default function SuppliersPage() {
                       <span
                         className={`font-black text-xs ${s.purchase_payable_amount > 0
                           ? "text-rose-600 dark:text-rose-400"
-                          : "text-emerald-600 dark:text-emerald-400"
+                          : "text-[#1e3a5f] dark:text-sky-400"
                           }`}
                       >
                         {formatBdCurrency(s.purchase_payable_amount)}
@@ -427,7 +432,7 @@ export default function SuppliersPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenPay(s)}
-                            className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-[10px] flex items-center gap-1 transition-colors cursor-pointer"
+                            className="px-2 py-1 rounded-lg bg-[#1e3a5f] hover:bg-[#1e3a5f] text-white font-bold text-[10px] flex items-center gap-1 transition-colors cursor-pointer"
                             title="সরবরাহকারীর বকেয়া পরিশোধ"
                           >
                             <Wallet className="w-3 h-3" />
@@ -498,7 +503,7 @@ export default function SuppliersPage() {
                       {s.name}
                     </Link>
                   </h3>
-                  <p className="text-[11px] font-semibold text-emerald-600">{s.company}</p>
+                  <p className="text-[11px] font-semibold text-[#1e3a5f]">{s.company}</p>
                 </div>
                 <Link
                   href={`/suppliers/${s.id}`}
@@ -516,7 +521,7 @@ export default function SuppliersPage() {
                 <div className="text-right">
                   <span className="text-[10px] text-slate-400 block">Payable Due:</span>
                   <span
-                    className={`font-black ${s.purchase_payable_amount > 0 ? "text-rose-600" : "text-emerald-600"
+                    className={`font-black ${s.purchase_payable_amount > 0 ? "text-rose-600" : "text-[#1e3a5f]"
                       }`}
                   >
                     {formatBdCurrency(s.purchase_payable_amount)}
@@ -529,7 +534,7 @@ export default function SuppliersPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenPay(s)}
-                    className="h-[30px] w-full px-3 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1"
+                    className="h-[30px] w-full px-3 rounded-lg bg-[#1e3a5f] text-white font-bold text-xs flex items-center justify-center gap-1"
                   >
                     <Wallet className="w-3.5 h-3.5" />
                     <span>বকেয়া পরিশোধ</span>
@@ -574,11 +579,11 @@ export default function SuppliersPage() {
         </div>
       </div>
 
-      {/* 5. ADD / EDIT SUPPLIER MODAL (Marss Corp Rule: #15803d Header, 28x28 Red Close) */}
+      {/* 5. ADD / EDIT SUPPLIER MODAL (Marss Corp Rule: #274c77 Header, 28x28 Red Close) */}
       {isAddModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Truck className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -613,7 +618,7 @@ export default function SuppliersPage() {
                     placeholder="e.g. Md. Shahidul Islam"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -627,7 +632,7 @@ export default function SuppliersPage() {
                     placeholder="e.g. RFL Hardware Ltd"
                     value={formData.company}
                     onChange={(e) => setFormData({ ...formData, company: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -641,7 +646,7 @@ export default function SuppliersPage() {
                     placeholder="017xxxxxxxx"
                     value={formData.mobile}
                     onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -658,7 +663,7 @@ export default function SuppliersPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, purchase_payable_amount: e.target.value })
                     }
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -671,7 +676,7 @@ export default function SuppliersPage() {
                     placeholder="e.g. Tejgaon I/A, Dhaka"
                     value={formData.address}
                     onChange={(e) => setFormData({ ...formData, address: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -684,7 +689,7 @@ export default function SuppliersPage() {
                     placeholder="supplier@company.com"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
               </div>
@@ -704,7 +709,7 @@ export default function SuppliersPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>সরবরাহকারী সংরক্ষণ করুন</span>
@@ -719,7 +724,7 @@ export default function SuppliersPage() {
       {isPayModalOpen && selectedSupplier && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Wallet className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -765,7 +770,7 @@ export default function SuppliersPage() {
                   step="any"
                   value={paymentData.paid_amount}
                   onChange={(e) => setPaymentData({ ...paymentData, paid_amount: e.target.value })}
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -782,7 +787,7 @@ export default function SuppliersPage() {
                   onChange={(e) =>
                     setPaymentData({ ...paymentData, discount_amount: e.target.value })
                   }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -835,7 +840,7 @@ export default function SuppliersPage() {
                   onChange={(e) =>
                     setPaymentData({ ...paymentData, transaction_id: e.target.value })
                   }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -854,7 +859,7 @@ export default function SuppliersPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>পরিশোধ সম্পন্ন করুন</span>

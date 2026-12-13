@@ -71,6 +71,7 @@ export default function UserLogsPage() {
   const { toast } = useToast();
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [currentUserRole, setCurrentUserRole] = useState<string>("");
   const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
@@ -185,6 +186,7 @@ export default function UserLogsPage() {
       toast.error(err?.message || "Communication error loading activity logs");
     } finally {
       setLoading(false);
+      setHasLoaded(true);
       setRefreshing(false);
     }
   }
@@ -280,7 +282,7 @@ export default function UserLogsPage() {
       );
     }
     return (
-      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800">
+      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold uppercase bg-sky-100 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300 border border-sky-300 dark:border-[#1e3a5f]">
         <UserIcon className="w-2.5 h-2.5" />
         <span>Staff</span>
       </span>
@@ -306,7 +308,7 @@ export default function UserLogsPage() {
     }
     if (act === "CREATE") {
       return (
-        <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/60">
+        <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/40 dark:text-sky-400 border border-sky-200 dark:border-[#132642]/60">
           CREATE
         </span>
       );
@@ -348,7 +350,7 @@ export default function UserLogsPage() {
     }
     if (act === "PAYMENT" || act === "RECEIPT") {
       return (
-        <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/60">
+        <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/40 dark:text-sky-300 border border-sky-200 dark:border-[#132642]/60">
           {act}
         </span>
       );
@@ -426,7 +428,7 @@ export default function UserLogsPage() {
         </p>
         <Link
           href="/dashboard"
-          className="h-[42px] px-6 rounded-xl bg-[#166534] hover:bg-[#14532d] text-white font-bold text-xs flex items-center gap-2 transition-colors shadow-xs"
+          className="h-[42px] px-6 rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold text-xs flex items-center gap-2 transition-colors shadow-xs"
         >
           <span>ড্যাশবোর্ডে ফিরে যান</span>
         </Link>
@@ -434,7 +436,7 @@ export default function UserLogsPage() {
     );
   }
 
-  if (loading && logs.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -447,7 +449,7 @@ export default function UserLogsPage() {
       {/* ============================================================ */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <History className="w-5 h-5" />
           </div>
           <div>
@@ -467,7 +469,7 @@ export default function UserLogsPage() {
             className="h-[38px] px-3.5 rounded-xl border border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors shadow-2xs cursor-pointer"
             title="রিফ্রেশ করুন"
           >
-            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-emerald-600" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 ${refreshing ? "animate-spin text-[#1e3a5f]" : ""}`} />
             <span>রিফ্রেশ</span>
           </button>
 
@@ -540,11 +542,11 @@ export default function UserLogsPage() {
             <span className="text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400">
               REGISTERED USERS
             </span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 flex items-center justify-center">
               <Shield className="w-4 h-4" />
             </div>
           </div>
-          <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400">
+          <div className="text-2xl sm:text-3xl font-black text-[#1e3a5f] dark:text-sky-400">
             {stats.registeredUsers}
           </div>
         </div>
@@ -563,7 +565,7 @@ export default function UserLogsPage() {
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search user, action, description..."
-              className="w-full h-[42px] pl-9 pr-3 text-xs bg-slate-50 dark:bg-slate-800/90 border border-[#cbd5e1] dark:border-[#334155] rounded-xl focus:outline-hidden focus:border-[#166534] dark:focus:border-emerald-500 text-slate-800 dark:text-white transition-colors"
+              className="w-full h-[42px] pl-9 pr-3 text-xs bg-slate-50 dark:bg-slate-800/90 border border-[#cbd5e1] dark:border-[#334155] rounded-xl focus:outline-hidden focus:border-[#1e3a5f] dark:focus:border-sky-500 text-slate-800 dark:text-white transition-colors"
             />
           </div>
 
@@ -578,7 +580,7 @@ export default function UserLogsPage() {
               }}
               className={`w-full h-[42px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/90 transition-all cursor-pointer ${
                 userDropdownOpen
-                  ? "border-[#166534] ring-2 ring-[#166534]/20"
+                  ? "border-[#1e3a5f] ring-2 ring-[#1e3a5f]/20"
                   : "border-[#cbd5e1] dark:border-[#334155] text-slate-700 dark:text-slate-200"
               }`}
             >
@@ -598,7 +600,7 @@ export default function UserLogsPage() {
                     value={userSearchText}
                     onChange={(e) => setUserSearchText(e.target.value)}
                     placeholder="Search users..."
-                    className="w-full h-8 pl-8 pr-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-hidden focus:border-[#166534]"
+                    className="w-full h-8 pl-8 pr-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-hidden focus:border-[#1e3a5f]"
                     autoFocus
                   />
                 </div>
@@ -614,7 +616,7 @@ export default function UserLogsPage() {
                     }}
                     className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors ${
                       selectedUser === "all"
-                        ? "bg-[#166534] text-white font-bold"
+                        ? "bg-[#1e3a5f] text-white font-bold"
                         : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                     }`}
                   >
@@ -634,7 +636,7 @@ export default function UserLogsPage() {
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors text-left ${
                         selectedUser === String(u.id)
-                          ? "bg-[#166534] text-white font-bold"
+                          ? "bg-[#1e3a5f] text-white font-bold"
                           : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                       }`}
                     >
@@ -661,7 +663,7 @@ export default function UserLogsPage() {
               }}
               className={`w-full h-[42px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/90 transition-all cursor-pointer ${
                 actionDropdownOpen
-                  ? "border-[#166534] ring-2 ring-[#166534]/20"
+                  ? "border-[#1e3a5f] ring-2 ring-[#1e3a5f]/20"
                   : "border-[#cbd5e1] dark:border-[#334155] text-slate-700 dark:text-slate-200"
               }`}
             >
@@ -681,7 +683,7 @@ export default function UserLogsPage() {
                     value={actionSearchText}
                     onChange={(e) => setActionSearchText(e.target.value)}
                     placeholder="Search actions..."
-                    className="w-full h-8 pl-8 pr-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-hidden focus:border-[#166534]"
+                    className="w-full h-8 pl-8 pr-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-hidden focus:border-[#1e3a5f]"
                     autoFocus
                   />
                 </div>
@@ -699,7 +701,7 @@ export default function UserLogsPage() {
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors text-left ${
                         selectedAction === a.value
-                          ? "bg-[#166534] text-white font-bold"
+                          ? "bg-[#1e3a5f] text-white font-bold"
                           : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                       }`}
                     >
@@ -723,7 +725,7 @@ export default function UserLogsPage() {
               }}
               className={`w-full h-[42px] px-3 rounded-xl border text-xs font-semibold flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/90 transition-all cursor-pointer ${
                 moduleDropdownOpen
-                  ? "border-[#166534] ring-2 ring-[#166534]/20"
+                  ? "border-[#1e3a5f] ring-2 ring-[#1e3a5f]/20"
                   : "border-[#cbd5e1] dark:border-[#334155] text-slate-700 dark:text-slate-200"
               }`}
             >
@@ -743,7 +745,7 @@ export default function UserLogsPage() {
                     value={moduleSearchText}
                     onChange={(e) => setModuleSearchText(e.target.value)}
                     placeholder="Search modules..."
-                    className="w-full h-8 pl-8 pr-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-hidden focus:border-[#166534]"
+                    className="w-full h-8 pl-8 pr-2.5 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-white focus:outline-hidden focus:border-[#1e3a5f]"
                     autoFocus
                   />
                 </div>
@@ -761,7 +763,7 @@ export default function UserLogsPage() {
                       }}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs font-medium cursor-pointer transition-colors text-left ${
                         selectedModule === m.value
-                          ? "bg-[#166534] text-white font-bold"
+                          ? "bg-[#1e3a5f] text-white font-bold"
                           : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
                       }`}
                     >
@@ -777,7 +779,7 @@ export default function UserLogsPage() {
           {/* Submit Filter Button */}
           <button
             type="submit"
-            className="h-[42px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
+            className="h-[42px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-all shadow-xs flex items-center justify-center gap-1.5 cursor-pointer shrink-0"
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
             <span>Filter</span>
@@ -804,7 +806,7 @@ export default function UserLogsPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#14532d] text-white font-bold tracking-wider select-none">
+              <tr className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#132642] text-white font-bold tracking-wider select-none">
                 <th className="px-3 py-2.5 w-12 text-center border-r border-white/10">#</th>
                 <th className="px-3 py-2.5 min-w-[180px] border-r border-white/10">USER</th>
                 <th className="px-3 py-2.5 min-w-[110px] text-center border-r border-white/10">ROLE</th>
@@ -818,7 +820,7 @@ export default function UserLogsPage() {
               {loading ? (
                 <tr>
                   <td colSpan={7} className="py-12 text-center text-slate-400">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166534] mb-2" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#1e3a5f] mb-2" />
                     <span>অ্যাক্টিভিটি হিস্ট্রি লোড হচ্ছে...</span>
                   </td>
                 </tr>
@@ -846,7 +848,7 @@ export default function UserLogsPage() {
                       {/* User Info */}
                       <td className="px-3 py-2.5">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-7 h-7 rounded-lg overflow-hidden bg-gradient-to-br from-[#166534] to-[#0284c7] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                          <div className="w-7 h-7 rounded-lg overflow-hidden bg-gradient-to-br from-[#1e3a5f] to-[#0284c7] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
                             {item.user.img_url ? (
                               <Image
                                 src={item.user.img_url}
@@ -914,7 +916,7 @@ export default function UserLogsPage() {
       <div className="md:hidden space-y-2.5">
         {loading ? (
           <div className="py-12 text-center text-slate-400 bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] p-6">
-            <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#166534] mb-2" />
+            <Loader2 className="w-6 h-6 animate-spin mx-auto text-[#1e3a5f] mb-2" />
             <span>অ্যাক্টিভিটি হিস্ট্রি লোড হচ্ছে...</span>
           </div>
         ) : logs.length === 0 ? (
@@ -936,7 +938,7 @@ export default function UserLogsPage() {
                     <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-500 flex items-center justify-center shrink-0">
                       {sl}
                     </span>
-                    <div className="w-7 h-7 rounded-lg overflow-hidden bg-gradient-to-br from-[#166534] to-[#0284c7] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
+                    <div className="w-7 h-7 rounded-lg overflow-hidden bg-gradient-to-br from-[#1e3a5f] to-[#0284c7] text-white flex items-center justify-center font-bold text-xs shrink-0 shadow-2xs">
                       {item.user.img_url ? (
                         <Image
                           src={item.user.img_url}

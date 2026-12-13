@@ -145,25 +145,22 @@ export default function SignupForm() {
         {/* Left Side: Brand Showcase */}
         <div className="hidden lg:flex flex-col justify-between p-12 bg-gradient-to-br from-[#0f1f38] via-[#1e3a5f] to-[#274c77] text-white relative overflow-hidden">
           <div className="absolute -top-16 -right-16 w-64 h-64 rounded-full bg-white/10 blur-2xl pointer-events-none" />
-          <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full bg-emerald-400/20 blur-3xl pointer-events-none" />
+          <div className="absolute -bottom-20 -left-20 w-80 h-80 rounded-full bg-sky-400/20 blur-3xl pointer-events-none" />
 
           {/* Top Brand Logo */}
           <div className="relative z-10 flex items-center gap-3">
             <div className="w-14 h-14 rounded-2xl bg-white p-2 shadow-lg flex items-center justify-center">
-              <Image
-                src="/logo2.png"
+              <img
+                src="/logo2.png?v=ih2026"
                 alt="IH Poultry Feeds (মেসার্স ইমাম হাসমী)"
-                width={48}
-                height={48}
-                priority
-                className="object-contain"
+                className="w-12 h-12 object-contain"
               />
             </div>
             <div>
               <h1 className="text-xl font-black tracking-tight leading-tight">
                 IH POULTRY FEEDS
               </h1>
-              <p className="text-xs text-emerald-100 tracking-wider font-semibold">
+              <p className="text-xs text-sky-100 tracking-wider font-semibold">
                 মেসার্স ইমাম হাসমী • ডিলার: সিপি বাংলাদেশ
               </p>
             </div>
@@ -182,14 +179,14 @@ export default function SignupForm() {
                 <br />
                 Trusted Service.
               </h2>
-              <p className="text-sm text-emerald-100/90 leading-relaxed max-w-md">
+              <p className="text-sm text-sky-100/90 leading-relaxed max-w-md">
                 Register an account with your desired role. For security, every new account remains pending until approved by an administrator.
               </p>
             </div>
 
             <div className="grid grid-cols-2 gap-3 pt-2">
               <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/10">
-                <ShieldCheck className="w-5 h-5 text-emerald-200 shrink-0" />
+                <ShieldCheck className="w-5 h-5 text-sky-200 shrink-0" />
                 <span className="text-xs font-semibold">Role-Based Presets</span>
               </div>
               <div className="flex items-center gap-2.5 p-3 rounded-2xl bg-white/10 backdrop-blur-xs border border-white/10">
@@ -200,7 +197,7 @@ export default function SignupForm() {
           </div>
 
           {/* Bottom Footer Credit */}
-          <div className="relative z-10 pt-6 border-t border-white/15 flex items-center justify-between text-xs text-emerald-100/80">
+          <div className="relative z-10 pt-6 border-t border-white/15 flex items-center justify-between text-xs text-sky-100/80">
             <span>Enterprise Farm Edition</span>
             <span>Software By: CodeNext IT</span>
           </div>
@@ -211,20 +208,17 @@ export default function SignupForm() {
           {/* Mobile Logo View */}
           <div className="lg:hidden flex items-center gap-3 mb-7">
             <div className="w-12 h-12 rounded-xl bg-white border border-slate-200 p-1.5 shadow-sm flex items-center justify-center">
-              <Image
-                src="/logo2.png"
+              <img
+                src="/logo2.png?v=ih2026"
                 alt="IH Poultry Feeds (মেসার্স ইমাম হাসমী)"
-                width={40}
-                height={40}
-                priority
-                className="object-contain"
+                className="w-10 h-10 object-contain"
               />
             </div>
             <div>
               <h2 className="text-base font-black text-slate-800 dark:text-white leading-tight">
                 IH POULTRY FEEDS
               </h2>
-              <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-bold">
+              <p className="text-[11px] text-[#1e3a5f] dark:text-sky-400 font-bold">
                 মেসার্স ইমাম হাসমী • ডিলার: সিপি বাংলাদেশ
               </p>
             </div>
@@ -232,7 +226,7 @@ export default function SignupForm() {
 
           {registeredUser ? (
             <div className="space-y-5 animate-in fade-in duration-200">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-400 flex items-center justify-center">
+              <div className="w-12 h-12 rounded-2xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-[#1e3a5f] text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center">
                 <CheckCircle2 className="w-6 h-6" />
               </div>
 
@@ -279,7 +273,7 @@ export default function SignupForm() {
               <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
                 <Link
                   href="/login"
-                  className="flex-1 h-[42px] rounded-xl bg-gradient-to-r from-[#166534] to-[#15803d] hover:from-[#14532d] hover:to-[#166534] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all"
+                  className="flex-1 h-[42px] rounded-xl bg-gradient-to-r from-[#132642] to-[#1e3a5f] hover:from-[#132642] hover:to-[#1e3a5f] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all"
                 >
                   <span>Go to Sign In</span>
                   <ArrowRight className="w-4 h-4" />
@@ -333,7 +327,7 @@ export default function SignupForm() {
                         value={name}
                         onChange={(e) => setName(e.target.value)}
                         placeholder="e.g. Md. Rafiqul Islam"
-                        className="w-full h-[42px] pl-10 pr-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-sm text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition-all"
+                        className="w-full h-[42px] pl-10 pr-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-sm text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f] focus:ring-2 focus:ring-[#1e3a5f]/20 transition-all"
                       />
                     </div>
                   </div>
@@ -357,7 +351,7 @@ export default function SignupForm() {
                         value={mobile}
                         onChange={(e) => setMobile(e.target.value)}
                         placeholder="017XXXXXXXX"
-                        className="w-full h-[42px] pl-10 pr-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-sm font-mono text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition-all"
+                        className="w-full h-[42px] pl-10 pr-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-sm font-mono text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f] focus:ring-2 focus:ring-[#1e3a5f]/20 transition-all"
                       />
                     </div>
                   </div>
@@ -382,7 +376,7 @@ export default function SignupForm() {
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
                         placeholder="user@ihpoultryfeeds.com"
-                        className="w-full h-[42px] pl-10 pr-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-sm text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition-all"
+                        className="w-full h-[42px] pl-10 pr-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-sm text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f] focus:ring-2 focus:ring-[#1e3a5f]/20 transition-all"
                       />
                     </div>
                   </div>
@@ -422,7 +416,7 @@ export default function SignupForm() {
                         value={password}
                         onChange={(e) => setPassword(e.target.value)}
                         placeholder="Min 4 characters"
-                        className="w-full h-[42px] pl-10 pr-10 rounded-xl bg-white dark:bg-slate-800/90 text-sm text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition-all"
+                        className="w-full h-[42px] pl-10 pr-10 rounded-xl bg-white dark:bg-slate-800/90 text-sm text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f] focus:ring-2 focus:ring-[#1e3a5f]/20 transition-all"
                       />
                       <button
                         type="button"
@@ -455,7 +449,7 @@ export default function SignupForm() {
                         value={confirmPassword}
                         onChange={(e) => setConfirmPassword(e.target.value)}
                         placeholder="Repeat password"
-                        className="w-full h-[42px] pl-10 pr-10 rounded-xl bg-white dark:bg-slate-800/90 text-sm text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600 focus:ring-2 focus:ring-emerald-600/20 transition-all"
+                        className="w-full h-[42px] pl-10 pr-10 rounded-xl bg-white dark:bg-slate-800/90 text-sm text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f] focus:ring-2 focus:ring-[#1e3a5f]/20 transition-all"
                       />
                       <button
                         type="button"
@@ -483,7 +477,7 @@ export default function SignupForm() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full h-[42px] rounded-xl bg-gradient-to-r from-[#166534] to-[#15803d] hover:from-[#14532d] hover:to-[#166534] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-70 cursor-pointer"
+                  className="w-full h-[42px] rounded-xl bg-gradient-to-r from-[#132642] to-[#1e3a5f] hover:from-[#132642] hover:to-[#1e3a5f] text-white font-bold text-sm flex items-center justify-center gap-2 shadow-sm transition-all disabled:opacity-70 cursor-pointer"
                 >
                   {loading ? (
                     <>
@@ -504,7 +498,7 @@ export default function SignupForm() {
                   Already have an approved account?{" "}
                   <Link
                     href="/login"
-                    className="font-bold text-[#166534] dark:text-emerald-400 hover:underline"
+                    className="font-bold text-[#1e3a5f] dark:text-sky-400 hover:underline"
                   >
                     Sign In
                   </Link>

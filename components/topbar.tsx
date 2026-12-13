@@ -208,9 +208,9 @@ export function Topbar({ onToggleSidebar }: TopbarProps) {
         {pathname !== "/vehicles" && (
           <Link
             href="/vehicles"
-            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-700 hover:bg-teal-800 text-white text-xs font-bold shadow-xs transition-all"
+            className="hidden lg:inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white text-xs font-bold shadow-xs transition-all"
           >
-            <Truck className="w-3.5 h-3.5" />
+            <Truck className="w-3.5 h-3.5 text-amber-300" />
             <span>গাড়ি হিসাব</span>
           </Link>
         )}

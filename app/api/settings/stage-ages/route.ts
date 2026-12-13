@@ -11,8 +11,7 @@ export const dynamic = "force-dynamic";
 
 function parseDomain(raw: string | null | undefined): StageAgeDomain | null {
   const val = String(raw || "").trim().toUpperCase();
-  if (val === "POULTRY" || val === "CHICKEN") return "POULTRY";
-  if (val === "FISH") return "FISH";
+  if (val === "POULTRY" || val === "CHICKEN" || !val) return "POULTRY";
   return null;
 }
 
@@ -26,14 +25,11 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ status: "success", data: config });
     }
 
-    const [poultry, fish] = await Promise.all([
-      getStageAgeConfig("POULTRY"),
-      getStageAgeConfig("FISH"),
-    ]);
+    const poultry = await getStageAgeConfig("POULTRY");
 
     return NextResponse.json({
       status: "success",
-      data: { poultry, fish },
+      data: { poultry },
     });
   } catch (error: any) {
     console.error("Stage Age Config GET Error:", error);
@@ -55,7 +51,7 @@ export async function PUT(req: NextRequest) {
     const domain = parseDomain(body.type);
     if (!domain) {
       return NextResponse.json(
-        { status: "fail", message: "সঠিক ধরন (POULTRY বা FISH) নির্বাচন করুন" },
+        { status: "fail", message: "সঠিক ধরন (POULTRY) নির্বাচন করুন" },
         { status: 400 }
       );
     }

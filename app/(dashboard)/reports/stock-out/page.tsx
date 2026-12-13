@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState } from "react";
 import {
@@ -69,6 +70,7 @@ export default function StockOutReportPage() {
   const [fastMovers, setFastMovers] = useState<FastMover[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Filters
   const [activeTab, setActiveTab] = useState<"critical" | "out_of_stock" | "low_stock" | "all">("critical");
@@ -76,9 +78,9 @@ export default function StockOutReportPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
-  const loadData = async () => {
+  const loadData = async (silent?: boolean | unknown) => {
     try {
-      setLoading(true);
+      if (silent !== true) setLoading(true);
       const url = `/api/reports/stock-out?filter=${activeTab}&search=${encodeURIComponent(search)}`;
       const res = await fetch(url);
       const data = await res.json();
@@ -91,18 +93,22 @@ export default function StockOutReportPage() {
       console.error(err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
   useEffect(() => {
     setCurrentPage(1);
-    loadData();
+    const timer = setTimeout(() => {
+      loadData(hasLoaded);
+    }, hasLoaded ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [activeTab, search]);
 
   const startIndex = (currentPage - 1) * pageSize;
   const displayedProducts = products.slice(startIndex, startIndex + pageSize);
 
-  if (loading && products.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -159,7 +165,7 @@ export default function StockOutReportPage() {
       {/* 1. Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-rose-900/50 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-rose-900/50 flex items-center justify-center shrink-0">
             <PackageX className="w-5 h-5" />
           </div>
           <div>
@@ -175,7 +181,7 @@ export default function StockOutReportPage() {
         <div className="flex items-center gap-2 self-start sm:self-auto">
           <Link
             href="/purchases"
-            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
+            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs"
           >
             <Plus className="w-4 h-4" />
             <span>Create Purchase Order</span>
@@ -219,9 +225,9 @@ export default function StockOutReportPage() {
           <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
             <div className="flex items-center justify-between text-slate-500 text-xs font-bold">
               <span>পর্যাপ্ত স্টক মজুদ</span>
-              <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+              <CheckCircle2 className="w-4 h-4 text-[#1e3a5f]" />
             </div>
-            <div className="text-xl font-black text-emerald-600 mt-1">
+            <div className="text-xl font-black text-[#1e3a5f] mt-1">
               {summary.healthy_stock_count} Items
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">পর্যাপ্ত মজুদ রয়েছে</div>
@@ -230,7 +236,7 @@ export default function StockOutReportPage() {
           <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
             <div className="flex items-center justify-between text-slate-500 text-xs font-bold">
               <span>সম্ভাব্য পুনঃমজুদ খরচ</span>
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
+              <TrendingUp className="w-4 h-4 text-[#1e3a5f]" />
             </div>
             <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
               {formatBdCurrency(summary.estimated_restock_cost)}
@@ -264,7 +270,7 @@ export default function StockOutReportPage() {
                         ? "bg-rose-100 text-rose-700"
                         : fm.current_stock <= 5
                         ? "bg-amber-100 text-amber-700"
-                        : "bg-emerald-100 text-emerald-700"
+                        : "bg-sky-100 text-[#1e3a5f]"
                     }`}
                   >
                     Stock: {fm.current_stock}
@@ -319,7 +325,7 @@ export default function StockOutReportPage() {
             onClick={() => setActiveTab("all")}
             className={`h-[38px] px-3.5 rounded-xl text-xs font-bold transition-all ${
               activeTab === "all"
-                ? "bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white shadow-xs"
+                ? "bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white shadow-xs"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
             }`}
           >
@@ -333,17 +339,17 @@ export default function StockOutReportPage() {
             placeholder="পণ্যের নাম বা ক্যাটাগরি দিয়ে খুঁজুন..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
       </div>
 
-      {/* 5. Desktop Critical Inventory Table (Strict Marss Corp Rule: Solid Emerald Header #15803d) */}
+      {/* 5. Desktop Critical Inventory Table (Strict Marss Corp Rule: Solid Emerald Header #274c77) */}
       <div className="hidden md:block bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold whitespace-nowrap">
+            <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
               <th className="w-12 text-center p-[10px]">SL</th>
               <th className="p-[10px]">পণ্যের নাম</th>
               <th className="p-[10px]">ক্যাটাগরি ও ব্র্যান্ড</th>
@@ -403,7 +409,7 @@ export default function StockOutReportPage() {
                           ? "text-rose-600"
                           : p.stock <= 5
                           ? "text-amber-600"
-                          : "text-emerald-600"
+                          : "text-[#1e3a5f]"
                       }
                     >
                       {p.stock} {p.unit}
@@ -416,7 +422,7 @@ export default function StockOutReportPage() {
                           ? "bg-rose-100 dark:bg-rose-950/80 text-rose-700 dark:text-rose-300 border border-rose-300 dark:border-rose-800"
                           : p.status === "low_stock"
                           ? "bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-300 dark:border-amber-800"
-                          : "bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800"
+                          : "bg-sky-100 dark:bg-sky-950/80 text-[#1e3a5f] dark:text-sky-300 border border-sky-300 dark:border-[#1e3a5f]"
                       }`}
                     >
                       {p.status === "out_of_stock"
@@ -468,7 +474,7 @@ export default function StockOutReportPage() {
                     ? "bg-rose-100 text-rose-700"
                     : p.status === "low_stock"
                     ? "bg-amber-100 text-amber-700"
-                    : "bg-emerald-100 text-emerald-700"
+                    : "bg-sky-100 text-[#1e3a5f]"
                 }`}
               >
                 {p.status.replace("_", " ")}
@@ -484,7 +490,7 @@ export default function StockOutReportPage() {
                       ? "text-rose-600 font-black"
                       : p.stock <= 5
                       ? "text-amber-600 font-black"
-                      : "text-emerald-600 font-black"
+                      : "text-[#1e3a5f] font-black"
                   }
                 >
                   {p.stock} {p.unit}
@@ -514,18 +520,21 @@ export default function StockOutReportPage() {
 
       {/* DEDICATED PRINT-ONLY LAYOUT (Strict 10px margin, heading details & tables only) */}
       <div className="print-only text-black bg-white">
-        <div className="border-b-2 border-slate-900 pb-2 mb-3">
-          <div className="flex justify-between items-start">
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-slate-900 m-0">
-                IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
-              </h1>
-              <p className="text-[11px] text-slate-600 font-medium m-0">
-                Quality Products. Trusted Service.
-              </p>
-              <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
-                Stock-Out & Low Inventory Warning Report
-              </h2>
+        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3">
+          <div className="flex justify-between items-start gap-3">
+            <div className="flex items-center gap-3">
+              <BrandPrintLogo size="md" />
+              <div>
+                <h1 className="text-lg font-black tracking-tight text-[#1e3a5f] m-0">
+                  IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
+                </h1>
+                <p className="text-[10.5px] text-slate-600 font-medium m-0">
+                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
+                </p>
+                <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
+                  Stock-Out & Low Inventory Warning Report
+                </h2>
+              </div>
             </div>
             <div className="text-right text-[10px] text-slate-600">
               <p suppressHydrationWarning>

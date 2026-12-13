@@ -15,10 +15,13 @@ import {
   X,
   Loader2,
   CheckCircle,
+  AlertTriangle,
+  Archive,
 } from "lucide-react";
 import { formatBdCurrency } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { Pagination, DeleteConfirmModal, CustomSelect, CustomDatePicker, TableSkeleton, CardSkeleton , PageSkeleton } from "@/components/ui";
+import { BRAND } from "@/lib/brand";
 
 interface Customer {
   id: number;
@@ -29,13 +32,19 @@ interface Customer {
   email?: string | null;
   nid?: string | null;
   previous_due_amount: number;
+  customer_status?: "ACTIVE" | "CLOSED" | string;
+  credit_limit?: number;
+  is_over_limit?: boolean;
+  note?: string | null;
 }
 
 export default function CustomersPage() {
   const { toast } = useToast();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "CLOSED" | "OVER_LIMIT">("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -52,6 +61,9 @@ export default function CustomersPage() {
     email: "",
     nid: "",
     previous_due_amount: "0",
+    customer_status: "ACTIVE" as "ACTIVE" | "CLOSED",
+    credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+    note: "",
   });
 
   const [saving, setSaving] = useState(false);
@@ -71,9 +83,9 @@ export default function CustomersPage() {
   const [collecting, setCollecting] = useState(false);
   const [collectError, setCollectError] = useState<string | null>(null);
 
-  const loadCustomers = async () => {
+  const loadCustomers = async (silent?: boolean | unknown) => {
     try {
-      setLoading(true);
+      if (silent !== true) setLoading(true);
       const res = await fetch(`/api/customers?search=${encodeURIComponent(search)}`);
       const data = await res.json();
       if (data.status === "success") {
@@ -83,11 +95,15 @@ export default function CustomersPage() {
       console.error(err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
   useEffect(() => {
-    loadCustomers();
+    const timer = setTimeout(() => {
+      loadCustomers(hasLoaded);
+    }, hasLoaded ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [search]);
 
   const handleOpenEdit = (c: Customer) => {
@@ -99,6 +115,9 @@ export default function CustomersPage() {
       email: c.email || "",
       nid: c.nid || "",
       previous_due_amount: String(c.previous_due_amount),
+      customer_status: (c.customer_status || "ACTIVE") === "CLOSED" ? "CLOSED" : "ACTIVE",
+      credit_limit: String(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT),
+      note: c.note || "",
     });
     setIsModalOpen(true);
   };
@@ -197,6 +216,9 @@ export default function CustomersPage() {
           email: "",
           nid: "",
           previous_due_amount: "0",
+          customer_status: "ACTIVE",
+          credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+          note: "",
         });
         toast.success(
           selectedCustomer
@@ -247,11 +269,27 @@ export default function CustomersPage() {
     }
   }
 
+  const activeCustomersCount = customers.filter((c) => (c.customer_status || "ACTIVE") !== "CLOSED").length;
+  const closedCustomers = customers.filter((c) => c.customer_status === "CLOSED");
+  const closedDueTotal = closedCustomers.reduce((s, c) => s + c.previous_due_amount, 0);
+  const overLimitCustomers = customers.filter(
+    (c) => c.previous_due_amount >= Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT) && c.previous_due_amount > 0
+  );
+
+  const filteredByStatus = customers.filter((c) => {
+    if (statusFilter === "ACTIVE") return (c.customer_status || "ACTIVE") !== "CLOSED";
+    if (statusFilter === "CLOSED") return c.customer_status === "CLOSED";
+    if (statusFilter === "OVER_LIMIT") {
+      return c.previous_due_amount >= Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT) && c.previous_due_amount > 0;
+    }
+    return true;
+  });
+
   const startIndex = (currentPage - 1) * pageSize;
-  const displayedCustomers = customers.slice(startIndex, startIndex + pageSize);
+  const displayedCustomers = filteredByStatus.slice(startIndex, startIndex + pageSize);
   const totalCustomerDue = customers.reduce((sum, c) => sum + c.previous_due_amount, 0);
 
-  if (loading && customers.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -262,7 +300,7 @@ export default function CustomersPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
@@ -275,10 +313,10 @@ export default function CustomersPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           <div className="h-[38px] px-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 flex items-center gap-2">
-            <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase">
-              মোট বকেয়া পাওনা:
+            <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400">
+              মোট বকেয়া:
             </span>
             <span className="text-xs font-black text-rose-800 dark:text-rose-300">
               {formatBdCurrency(totalCustomerDue)}
@@ -286,6 +324,7 @@ export default function CustomersPage() {
           </div>
 
           <button
+            type="button"
             onClick={() => {
               setSelectedCustomer(null);
               setFormData({
@@ -295,14 +334,72 @@ export default function CustomersPage() {
                 email: "",
                 nid: "",
                 previous_due_amount: "0",
+                customer_status: "CLOSED",
+                credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+                note: "আগের ক্লোজড কাস্টমারের বকেয়া",
               });
               setIsModalOpen(true);
             }}
-            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto shrink-0"
+            className="h-[38px] px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer shrink-0"
           >
-            <Plus className="w-4 h-4" />
-            <span>নতুন কাস্টমার<span className="hidden sm:inline"> (Add Customer)</span></span>
+            <Archive className="w-3.5 h-3.5" />
+            <span>+ ক্লোজড কাস্টমার বকেয়া</span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedCustomer(null);
+              setFormData({
+                customer_name: "",
+                mobile: "",
+                address_details: "",
+                email: "",
+                nid: "",
+                previous_due_amount: "0",
+                customer_status: "ACTIVE",
+                credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+                note: "",
+              });
+              setIsModalOpen(true);
+            }}
+            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto shrink-0"
+          >
+            <Plus className="w-4 h-4 text-amber-300" />
+            <span>নতুন কাস্টমার</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Status Filter Tabs (Active / Closed Old Dues / Over 15L Limit) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#0f172a] p-2.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: "ALL", label: `সকল (${customers.length})` },
+            { id: "ACTIVE", label: `সক্রিয় কাস্টমার (${activeCustomersCount})` },
+            { id: "CLOSED", label: `আগের ক্লোজড কাস্টমার (${closedCustomers.length}) • ${formatBdCurrency(closedDueTotal)}` },
+            { id: "OVER_LIMIT", label: `১৫ লক্ষ+ লিমিট ক্রস (${overLimitCustomers.length})` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setStatusFilter(tab.id as any);
+                setCurrentPage(1);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                statusFilter === tab.id
+                  ? tab.id === "OVER_LIMIT"
+                    ? "bg-rose-600 text-white shadow-xs"
+                    : tab.id === "CLOSED"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "bg-[#1e3a5f] text-white shadow-xs"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -317,12 +414,12 @@ export default function CustomersPage() {
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
         <span className="text-xs font-bold text-slate-500">
-          মোট: {customers.length} জন কাস্টমার
+          প্রদর্শিত: {filteredByStatus.length} জন কাস্টমার
         </span>
       </div>
 
@@ -331,7 +428,7 @@ export default function CustomersPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
                 <th className="text-center w-[50px] p-[10px]">ক্র: নং</th>
                 <th className="p-[10px]">কাস্টমার ও আইডি</th>
                 <th className="p-[10px]">মোবাইল নম্বর</th>
@@ -359,21 +456,33 @@ export default function CustomersPage() {
                       {startIndex + idx + 1}
                     </td>
                     <td className="p-[10px]">
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5 flex-wrap">
                         <Link
                           href={`/customers/${c.id}`}
-                          className="hover:text-rose-600 transition-colors cursor-pointer"
+                          className="hover:text-[#1e3a5f] transition-colors cursor-pointer"
                         >
                           {c.customer_name}
                         </Link>
+                        {c.customer_status === "CLOSED" && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9.5px] font-black">
+                            ক্লোজড (আগের বকেয়া)
+                          </span>
+                        )}
+                        {c.previous_due_amount >= Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT) && c.previous_due_amount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9.5px] font-black inline-flex items-center gap-0.5">
+                            <AlertTriangle className="w-2.5 h-2.5" />
+                            লিমিট ক্রস!
+                          </span>
+                        )}
                       </div>
                       <div className="text-[10px] text-slate-400 font-mono mt-0.5">
                         <Link
                           href={`/customers/${c.id}`}
-                          className="text-rose-600 hover:underline font-mono font-bold cursor-pointer"
+                          className="text-[#1e3a5f] dark:text-sky-400 hover:underline font-mono font-bold cursor-pointer"
                         >
                           {c.customer_id}
                         </Link>
+                        {c.note && <span className="ml-1.5 text-slate-400 font-sans">• {c.note}</span>}
                       </div>
                     </td>
                     <td className="font-bold text-slate-800 dark:text-slate-200 p-[10px]">
@@ -385,7 +494,7 @@ export default function CustomersPage() {
                     <td className="text-right p-[10px]">
                       <span
                         className={`font-black text-xs ${
-                          c.previous_due_amount > 0 ? "text-rose-600" : "text-emerald-600"
+                          c.previous_due_amount > 0 ? "text-rose-600" : "text-[#1e3a5f]"
                         }`}
                       >
                         {formatBdCurrency(c.previous_due_amount)}
@@ -397,7 +506,7 @@ export default function CustomersPage() {
                           <button
                             type="button"
                             onClick={() => handleOpenCollect(c)}
-                            className="h-7 px-2.5 rounded-lg font-bold text-[11px] flex items-center justify-center gap-1 transition-all cursor-pointer shadow-xs bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white"
+                            className="h-7 px-2.5 rounded-lg font-bold text-[11px] flex items-center justify-center gap-1 transition-all cursor-pointer shadow-xs bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white"
                             title="বকেয়া আদায় (Collect Due)"
                           >
                             <Wallet className="w-3.5 h-3.5" />
@@ -432,7 +541,7 @@ export default function CustomersPage() {
         {/* Pagination Controls Desktop */}
         <Pagination
           currentPage={currentPage}
-          totalItems={customers.length}
+          totalItems={filteredByStatus.length}
           pageSize={pageSize}
           onPageChange={setCurrentPage}
           onPageSizeChange={(newSize) => {
@@ -486,7 +595,7 @@ export default function CustomersPage() {
                   <span className="text-[10px] text-slate-400 block">Outstanding Due:</span>
                   <span
                     className={`font-black ${
-                      c.previous_due_amount > 0 ? "text-rose-600" : "text-emerald-600"
+                      c.previous_due_amount > 0 ? "text-rose-600" : "text-[#1e3a5f]"
                     }`}
                   >
                     {formatBdCurrency(c.previous_due_amount)}
@@ -507,7 +616,7 @@ export default function CustomersPage() {
                   <button
                     type="button"
                     onClick={() => handleOpenCollect(c)}
-                    className="h-[32px] w-full text-center px-1 rounded-lg font-bold text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white"
+                    className="h-[32px] w-full text-center px-1 rounded-lg font-bold text-xs flex items-center justify-center gap-1 cursor-pointer shadow-xs bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white"
                   >
                     <Wallet className="w-3.5 h-3.5" />
                     <span>বকেয়া</span>
@@ -554,7 +663,7 @@ export default function CustomersPage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Users className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -588,7 +697,7 @@ export default function CustomersPage() {
                     required
                     value={formData.customer_name}
                     onChange={(e) => setFormData({ ...formData, customer_name: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -601,7 +710,7 @@ export default function CustomersPage() {
                     required
                     value={formData.mobile}
                     onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -617,7 +726,7 @@ export default function CustomersPage() {
                     onChange={(e) =>
                       setFormData({ ...formData, previous_due_amount: e.target.value })
                     }
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -629,7 +738,35 @@ export default function CustomersPage() {
                     type="text"
                     value={formData.address_details}
                     onChange={(e) => setFormData({ ...formData, address_details: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    কাস্টমার স্ট্যাটাস
+                  </label>
+                  <CustomSelect
+                    value={formData.customer_status}
+                    onChange={(v) => setFormData({ ...formData, customer_status: String(v) as "ACTIVE" | "CLOSED" })}
+                    options={[
+                      { value: "ACTIVE", label: "সক্রিয় কাস্টমার (Active)" },
+                      { value: "CLOSED", label: "ক্লোজড কাস্টমার (আগের বকেয়া)" },
+                    ]}
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    বকেয়া লিমিট (৳) — ডিফল্ট ১৫ লক্ষ
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={formData.credit_limit}
+                    onChange={(e) => setFormData({ ...formData, credit_limit: e.target.value })}
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-mono font-bold"
                   />
                 </div>
 
@@ -641,7 +778,7 @@ export default function CustomersPage() {
                     type="email"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -653,7 +790,20 @@ export default function CustomersPage() {
                     type="text"
                     value={formData.nid}
                     onChange={(e) => setFormData({ ...formData, nid: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    নোট / মন্তব্য (ক্লোজড কাস্টমার বা পুরোনো খাতার বিবরণ)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="যেমন: ২০২৫ সালের আগের খাতার ক্লোজড বকেয়া..."
+                    value={formData.note}
+                    onChange={(e) => setFormData({ ...formData, note: e.target.value })}
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
               </div>
@@ -673,7 +823,7 @@ export default function CustomersPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>কাস্টমার সংরক্ষণ করুন</span>
@@ -689,7 +839,7 @@ export default function CustomersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
             {/* Modal Header */}
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Wallet className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -735,7 +885,7 @@ export default function CustomersPage() {
                   </div>
                   <div className="flex justify-between items-center">
                     <span className="text-slate-500 dark:text-slate-400">অবশিষ্ট বকেয়া:</span>
-                    <strong className="font-black text-emerald-600 dark:text-emerald-400 text-sm">
+                    <strong className="font-black text-[#1e3a5f] dark:text-sky-400 text-sm">
                       {formatBdCurrency(
                         Math.max(
                           0,
@@ -762,7 +912,7 @@ export default function CustomersPage() {
                       setCollectionData({ ...collectionData, paid_amount: e.target.value })
                     }
                     placeholder="0.00"
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
@@ -779,7 +929,7 @@ export default function CustomersPage() {
                       setCollectionData({ ...collectionData, discount_amount: e.target.value })
                     }
                     placeholder="0.00"
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
@@ -829,7 +979,7 @@ export default function CustomersPage() {
                     onChange={(e) =>
                       setCollectionData({ ...collectionData, transaction_id: e.target.value })
                     }
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
@@ -844,7 +994,7 @@ export default function CustomersPage() {
                     onChange={(e) =>
                       setCollectionData({ ...collectionData, note: e.target.value })
                     }
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
               </div>
@@ -862,7 +1012,7 @@ export default function CustomersPage() {
                 <button
                   type="submit"
                   disabled={collecting}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {collecting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>বকেয়া সংগ্রহ নিশ্চিত করুন</span>

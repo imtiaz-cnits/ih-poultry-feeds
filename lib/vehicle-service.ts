@@ -256,7 +256,8 @@ export async function getVehicleDashboardData(filters?: VehicleDashboardFilters)
       vehicle_name: t.vehicles?.vehicle_name || "—",
       driver_id: t.driver_id ? Number(t.driver_id) : null,
       driver_name: t.driver?.name || t.driver_name || "—",
-      driver_mobile: t.driver?.mobile || "",
+      driver_mobile: t.driver?.mobile || t.driver_mobile || "",
+      loader_id: t.loader_id ? Number(t.loader_id) : null,
       loader_names: t.loader_names || "—",
       cargo_type: t.cargo_type,
       cargo_summary: t.cargo_summary || "",
@@ -330,13 +331,58 @@ export async function getVehicleDashboardData(filters?: VehicleDashboardFilters)
   const totalVehicleExpenses = totalTripDirectCosts + totalGeneralExpenses;
   const vehicleNetProfit = totalTripRevenue - totalVehicleExpenses;
 
-  // Staff stats
-  const staffTripCount = new Map<number, number>();
-  for (const t of serializedTrips) {
-    if (t.driver_id && t.status !== "CANCELLED") {
-      staffTripCount.set(t.driver_id, (staffTripCount.get(t.driver_id) || 0) + 1);
-    }
-  }
+  // Dynamic Driver & Loader Individual Bill & Expense Stats
+  const staffWithLedgers = staff.map((s) => {
+    const staffIdNum = Number(s.id);
+    const isDriver = s.staff_role === "DRIVER";
+    const nameLower = s.name.trim().toLowerCase();
+
+    const matchedTrips = serializedTrips.filter((t) => {
+      if (t.status === "CANCELLED") return false;
+      if (isDriver) {
+        return t.driver_id === staffIdNum || (t.driver_name || "").trim().toLowerCase() === nameLower;
+      }
+      // Loader / Helper: matches explicit loader_id OR appears in comma-separated loader_names
+      const loaderList = (t.loader_names || "")
+        .split(",")
+        .map((x) => x.trim().toLowerCase())
+        .filter(Boolean);
+      return t.loader_id === staffIdNum || loaderList.includes(nameLower);
+    });
+
+    const matchedExpenses = serializedExpenses.filter((e) => e.staff_id === staffIdNum);
+
+    const tripBillTotal = matchedTrips.reduce(
+      (sum, t) => sum + (isDriver ? t.driver_allowance : t.loading_cost),
+      0
+    );
+    const tripFuelAndToll = matchedTrips.reduce(
+      (sum, t) => sum + (isDriver ? t.fuel_cost + t.toll_other_cost : 0),
+      0
+    );
+    const tripFareTotal = matchedTrips.reduce((sum, t) => sum + t.delivery_charge, 0);
+    const expenseBillTotal = matchedExpenses.reduce((sum, e) => sum + e.amount, 0);
+    const grandTotalBill = tripBillTotal + expenseBillTotal;
+
+    return {
+      id: staffIdNum,
+      name: s.name,
+      mobile: s.mobile,
+      staff_role: s.staff_role,
+      license_no: s.license_no || "",
+      address: s.address || "",
+      monthly_salary: Number(s.monthly_salary || 0),
+      per_trip_rate: Number(s.per_trip_rate || 0),
+      status: s.status,
+      note: s.note || "",
+      trip_count: matchedTrips.length,
+      trip_bill_total: Number(tripBillTotal.toFixed(2)),
+      trip_fuel_and_toll: Number(tripFuelAndToll.toFixed(2)),
+      trip_fare_total: Number(tripFareTotal.toFixed(2)),
+      expense_bill_total: Number(expenseBillTotal.toFixed(2)),
+      grand_total_bill: Number(grandTotalBill.toFixed(2)),
+    };
+  });
 
   return {
     summary: {
@@ -370,19 +416,7 @@ export async function getVehicleDashboardData(filters?: VehicleDashboardFilters)
       status: v.status,
       note: v.note || "",
     })),
-    staff: staff.map((s) => ({
-      id: Number(s.id),
-      name: s.name,
-      mobile: s.mobile,
-      staff_role: s.staff_role,
-      license_no: s.license_no || "",
-      address: s.address || "",
-      monthly_salary: Number(s.monthly_salary || 0),
-      per_trip_rate: Number(s.per_trip_rate || 0),
-      status: s.status,
-      note: s.note || "",
-      trip_count: staffTripCount.get(Number(s.id)) || 0,
-    })),
+    staff: staffWithLedgers,
     trips: serializedTrips,
     expenses: serializedExpenses,
     party_summary: Array.from(partyMap.values()).sort((a, b) => b.total_charge - a.total_charge),
@@ -410,6 +444,8 @@ export async function createVehicleTripInTx(
     vehicleId: bigint | number;
     driverId?: bigint | number | null;
     driverName?: string | null;
+    driverMobile?: string | null;
+    loaderId?: bigint | number | null;
     loaderNames?: string | null;
     cargoType?: string;
     cargoSummary?: string | null;
@@ -444,11 +480,31 @@ export async function createVehicleTripInTx(
 
   let driverId: bigint | null = params.driverId ? BigInt(params.driverId) : vehicle.default_driver_id;
   let driverName = params.driverName?.trim() || "";
-  if (driverId && !driverName) {
+  let driverMobile = params.driverMobile?.trim() || "";
+  if (driverId) {
     const drv = await tx.vehicle_staff.findUnique({ where: { id: driverId } });
-    if (drv) driverName = drv.name;
-  } else if (!driverName && vehicle.default_driver) {
-    driverName = vehicle.default_driver.name;
+    if (drv) {
+      if (!driverName) driverName = drv.name;
+      if (!driverMobile) driverMobile = drv.mobile || "";
+    }
+  } else if (vehicle.default_driver) {
+    if (!driverName) driverName = vehicle.default_driver.name;
+    if (!driverMobile) driverMobile = vehicle.default_driver.mobile || "";
+  }
+
+  let loaderId: bigint | null = params.loaderId ? BigInt(params.loaderId) : null;
+  let loaderNames = params.loaderNames?.trim() || "";
+  if (loaderId && !loaderNames) {
+    const ldr = await tx.vehicle_staff.findUnique({ where: { id: loaderId } });
+    if (ldr) loaderNames = ldr.name;
+  } else if (!loaderId && loaderNames) {
+    const firstLoaderName = loaderNames.split(",")[0]?.trim();
+    if (firstLoaderName) {
+      const matchedLoader = await tx.vehicle_staff.findFirst({
+        where: { name: firstLoaderName, staff_role: { in: ["LOADER", "HELPER"] } },
+      });
+      if (matchedLoader) loaderId = matchedLoader.id;
+    }
   }
 
   const tripNo = generateTripNo();
@@ -473,7 +529,9 @@ export async function createVehicleTripInTx(
       vehicle_id: BigInt(params.vehicleId),
       driver_id: driverId,
       driver_name: driverName || null,
-      loader_names: params.loaderNames?.trim() || null,
+      driver_mobile: driverMobile || null,
+      loader_id: loaderId,
+      loader_names: loaderNames || null,
       cargo_type: params.cargoType || "FEED",
       cargo_summary: params.cargoSummary?.trim() || null,
       destination: params.destination.trim() || "নির্ধারিত গন্তব্য",

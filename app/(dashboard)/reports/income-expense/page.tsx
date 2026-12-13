@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 import { PageSkeleton } from "@/components/ui/table-skeleton";
 
 import { useEffect, useState } from "react";
@@ -174,7 +175,7 @@ export default function IncomeExpensePage() {
         {/* 1. Header & Actions */}
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <Scale className="w-5 h-5" />
           </div>
           <div>
@@ -213,9 +214,9 @@ export default function IncomeExpensePage() {
           <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
             <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
               <span>মোট জমা / প্রাপ্তি (Total Receipts)</span>
-              <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
+              <ArrowDownLeft className="w-4 h-4 text-[#1e3a5f]" />
             </div>
-            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+            <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-1">
               +{formatBdCurrency(summary.total_inflow)}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">Sales & customer dues</div>
@@ -235,7 +236,7 @@ export default function IncomeExpensePage() {
           <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
             <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
               <span>Closing Balance</span>
-              <Wallet className="w-4 h-4 text-emerald-600" />
+              <Wallet className="w-4 h-4 text-[#1e3a5f]" />
             </div>
             <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
               {formatBdCurrency(summary.closing_balance)}
@@ -293,9 +294,9 @@ export default function IncomeExpensePage() {
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         {/* Left Card: Cash Receipts / Inflow */}
         <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
-          <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-4 py-3 flex items-center justify-between text-white font-bold text-xs uppercase tracking-wider">
+          <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-4 py-3 flex items-center justify-between text-white font-bold text-xs uppercase tracking-wider">
             <div className="flex items-center gap-2">
-              <ArrowDownLeft className="w-4 h-4 text-emerald-200" />
+              <ArrowDownLeft className="w-4 h-4 text-sky-200" />
               <span>Cash Receipts / মোট প্রাপ্তি (জমা)</span>
             </div>
             <span>{formatBdCurrency(summary?.total_inflow || 0)}</span>
@@ -309,7 +310,7 @@ export default function IncomeExpensePage() {
                 </div>
                 <div className="text-[11px] text-slate-400">Counter and POS invoices</div>
               </div>
-              <span className="font-black text-emerald-600 dark:text-emerald-400">
+              <span className="font-black text-[#1e3a5f] dark:text-sky-400">
                 {formatBdCurrency(summary?.sales_collection || 0)}
               </span>
             </div>
@@ -321,14 +322,14 @@ export default function IncomeExpensePage() {
                 </div>
                 <div className="text-[11px] text-slate-400">Past arrears recovered</div>
               </div>
-              <span className="font-black text-emerald-600 dark:text-emerald-400">
+              <span className="font-black text-[#1e3a5f] dark:text-sky-400">
                 {formatBdCurrency(summary?.due_collection || 0)}
               </span>
             </div>
 
             <div className="flex items-center justify-between pt-2 text-xs font-bold text-slate-800 dark:text-slate-200">
               <span>Total Revenue Receipts</span>
-              <span className="text-emerald-700 dark:text-emerald-300 text-sm font-black">
+              <span className="text-[#1e3a5f] dark:text-sky-300 text-sm font-black">
                 {formatBdCurrency(summary?.total_inflow || 0)}
               </span>
             </div>
@@ -413,18 +414,21 @@ export default function IncomeExpensePage() {
 
       {/* DEDICATED PRINT-ONLY LAYOUT (Strict 10px margin, heading details & tables only) */}
       <div className="print-only text-black bg-white">
-        <div className="border-b-2 border-slate-900 pb-2 mb-3">
-          <div className="flex justify-between items-start">
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-slate-900 m-0">
-                মেসার্স ইমাম হাসমী (IH Poultry Feeds)
-              </h1>
-              <p className="text-[11px] text-slate-600 font-medium m-0">
-                গুণগত মানসম্মত পণ্য ও বিশ্বস্ত সেবা
-              </p>
-              <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
-                প্রাপ্তি ও পরিশোধ বিবরণী
-              </h2>
+        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3">
+          <div className="flex justify-between items-start gap-3">
+            <div className="flex items-center gap-3">
+              <BrandPrintLogo size="md" />
+              <div>
+                <h1 className="text-lg font-black tracking-tight text-[#1e3a5f] m-0">
+                  মেসার্স ইমাম হাসমী (IH Poultry Feeds)
+                </h1>
+                <p className="text-[10.5px] text-slate-600 font-medium m-0">
+                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
+                </p>
+                <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
+                  প্রাপ্তি ও পরিশোধ বিবরণী
+                </h2>
+              </div>
             </div>
             <div className="text-right text-[10px] text-slate-600">
               <p suppressHydrationWarning>
@@ -451,19 +455,19 @@ export default function IncomeExpensePage() {
               <td className="text-right font-bold text-amber-700">{formatBdCurrency(summary?.opening_balance || 0)}</td>
               <td>Initial balance</td>
             </tr>
-            <tr className="bg-emerald-50">
-              <td className="font-bold text-emerald-900">(+) বিক্রয় নগদ আদায়</td>
-              <td className="text-right font-black text-emerald-900">{formatBdCurrency(summary?.sales_collection || 0)}</td>
+            <tr className="bg-sky-50">
+              <td className="font-bold text-[#132642]">(+) বিক্রয় নগদ আদায়</td>
+              <td className="text-right font-black text-[#132642]">{formatBdCurrency(summary?.sales_collection || 0)}</td>
               <td>Direct / POS sales collection</td>
             </tr>
-            <tr className="bg-emerald-50">
-              <td className="font-bold text-emerald-900">(+) বকেয়া আদায়</td>
-              <td className="text-right font-black text-emerald-900">{formatBdCurrency(summary?.due_collection || 0)}</td>
+            <tr className="bg-sky-50">
+              <td className="font-bold text-[#132642]">(+) বকেয়া আদায়</td>
+              <td className="text-right font-black text-[#132642]">{formatBdCurrency(summary?.due_collection || 0)}</td>
               <td>Customer arrears collected</td>
             </tr>
             <tr className="bg-slate-100 font-black">
               <td>মোট নগদ প্রাপ্তি</td>
-              <td className="text-right font-black text-emerald-900">{formatBdCurrency(summary?.total_inflow || 0)}</td>
+              <td className="text-right font-black text-[#132642]">{formatBdCurrency(summary?.total_inflow || 0)}</td>
               <td>Total Cash Inflow</td>
             </tr>
             <tr>

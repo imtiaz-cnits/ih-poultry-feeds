@@ -59,34 +59,34 @@ const DEFAULT_SCHEDULES = [
   },
   {
     id: 4,
-    medicine_name: "পুকুর শোধন চুন ও জিওলাইট (Agro Lime & Zeolite)",
-    target_type: "FISH",
-    target_name: "পুকুর #১ ও #২ (তেলাপিয়া ও রুই)",
-    disease: "পানির পিএইচ (pH) নিয়ন্ত্রণ ও গ্যাস শোধন",
-    dosage: "১ কেজি চুন + ৫০০ গ্রাম জিওলাইট প্রতি শতাংশে",
+    medicine_name: "নেক্রোসিন-ভেট (Necrocin-Vet 100ml)",
+    target_type: "POULTRY",
+    target_name: "নিজস্ব লেয়ার শেড-১",
+    disease: "ব্যাকটেরিয়াল সংক্রমণ ও শ্বাসকষ্ট প্রতিরোধ",
+    dosage: "১ মিলি প্রতি ২ লিটার খাবার পানিতে",
     frequency: "MONTHLY",
     time_of_day: "MORNING",
     status: "SCHEDULED",
     last_applied_date: "2026-10-10",
     next_due_date: "2026-11-10",
     applied_dates: [] as string[],
-    note: "চুন ভিজিয়ে ঠান্ডা করে সকাল ৯টায় পুরো পুকুরে ছিটিয়ে দিতে হবে।",
+    note: "সকালের প্রথম খাবার পানির সাথে ৩ দিন একটানা দিতে হবে।",
     created_at: new Date().toISOString(),
   },
   {
     id: 5,
-    medicine_name: "অক্সিজেন পাউডার / অক্সিফ্লো (Oxyflow)",
-    target_type: "FISH",
-    target_name: "পুকুর #১ (লাইভ ফিশ স্টক)",
-    disease: "পানিতে তাৎক্ষণিক দ্রবীভূত অক্সিজেন বৃদ্ধি",
-    dosage: "২০০ গ্রাম প্রতি শতাংশে",
+    medicine_name: "ক্যালসিয়াম ও ভিটামিন ডি৩ (Cal-D3 Vet)",
+    target_type: "POULTRY",
+    target_name: "নিজস্ব লেয়ার শেড-২",
+    disease: "ডিমের খোসা শক্ত ও উৎপাদন বৃদ্ধি",
+    dosage: "২ মিলি প্রতি লিটার খাবার পানিতে",
     frequency: "DAILY",
-    time_of_day: "NIGHT",
+    time_of_day: "EVENING",
     status: "ACTIVE",
     last_applied_date: "2026-11-02",
     next_due_date: "2026-11-03",
     applied_dates: [] as string[],
-    note: "মেঘলা দিনে বা ভোররাতে মাছ ভেসে উঠলে প্রয়োগ করতে হবে।",
+    note: "সন্ধ্যায় লেয়ার মুরগির পানির সাথে মিশিয়ে দিতে হবে।",
     created_at: new Date().toISOString(),
   },
   {
@@ -219,7 +219,7 @@ export async function POST(req: NextRequest) {
 
     if (!medicine_name || !target_name || !dosage) {
       return NextResponse.json(
-        { status: "fail", message: "ওষুধের নাম, শেড/পুকুর এবং ডোজ আবশ্যক" },
+        { status: "fail", message: "ওষুধের নাম, শেডের নাম এবং ডোজ আবশ্যক" },
         { status: 400 }
       );
     }
@@ -297,7 +297,7 @@ export async function PUT(req: NextRequest) {
 
     if (!medicine_name || !target_name || !dosage) {
       return NextResponse.json(
-        { status: "fail", message: "ওষুধের নাম, শেড/পুকুর এবং ডোজ আবশ্যক" },
+        { status: "fail", message: "ওষুধের নাম, শেডের নাম এবং ডোজ আবশ্যক" },
         { status: 400 }
       );
     }

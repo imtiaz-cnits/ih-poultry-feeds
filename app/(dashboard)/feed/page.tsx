@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
@@ -326,7 +327,7 @@ export default function FeedTradingPage() {
       setFeedingProductId("");
     }
     if (cat === "FISH") {
-      setFeedingDestination(pondOptions[0]?.value || "পুকুর ১");
+      setFeedingDestination(shedOptions[0]?.value || "নিজস্ব লেয়ার শেড-১");
       setFeedingDestinationId(pondOptions[0]?.id || "");
     } else {
       setFeedingDestination(shedOptions[0]?.value || "শেড ১");
@@ -531,7 +532,7 @@ export default function FeedTradingPage() {
     }
     setFeedingCategory(isFish ? "FISH" : "POULTRY");
     if (isFish) {
-      setFeedingDestination(pondOptions[0]?.value || "পুকুর ১");
+      setFeedingDestination(shedOptions[0]?.value || "নিজস্ব লেয়ার শেড-১");
       setFeedingDestinationId(pondOptions[0]?.id || "");
     } else {
       setFeedingDestination(shedOptions[0]?.value || "শেড ১");
@@ -617,7 +618,7 @@ export default function FeedTradingPage() {
       return;
     }
     if (!feedingDestination.trim()) {
-      toast.error("পুকুর বা শেডের নাম দিন", "সতর্কতা");
+      toast.error("নিজস্ব মুরগির শেডের নাম নির্বাচন করুন", "সতর্কতা");
       return;
     }
     if (computedFeedingValues.computedBags <= 0) {
@@ -752,7 +753,7 @@ export default function FeedTradingPage() {
       {/* Top Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shadow-sm">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shadow-sm">
             <Boxes className="w-5 h-5" />
           </div>
           <div>
@@ -760,7 +761,7 @@ export default function FeedTradingPage() {
               পোল্ট্রি ও ফিশ ফিড ট্রেডিং (Feed Trading)
             </h1>
             <p className="text-xs text-gray-500 dark:text-gray-400">
-              খাদ্য ক্রয়-বিক্রয়, বস্তা/কেজি রূপান্তর ও খামার/পুকুরে অভ্যন্তরীণ হস্তান্তর
+              খাদ্য ক্রয়-বিক্রয়, বস্তা/কেজি রূপান্তর ও নিজস্ব লেয়ার খামারে অভ্যন্তরীণ হস্তান্তর
             </p>
           </div>
         </div>
@@ -776,7 +777,7 @@ export default function FeedTradingPage() {
           <button
             type="button"
             onClick={handleOpenAddStockModal}
-            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-emerald-800 to-green-700 hover:from-emerald-900 hover:to-green-800 text-white font-medium text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
+            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#132642] to-[#1e3a5f] hover:from-[#132642] hover:to-[#1e3a5f] text-white font-medium text-sm flex items-center justify-center gap-2 shadow-sm transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>নতুন ফিড স্টক যোগ (Add Feed Stock)</span>
@@ -790,14 +791,14 @@ export default function FeedTradingPage() {
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">মোট খাদ্য ক্রয়</span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center">
               <Package className="w-4 h-4" />
             </div>
           </div>
           <div className="mt-2 text-2xl font-bold text-gray-900 dark:text-white">
             {Number((data?.summary.total_purchased_bags || 0).toFixed(2))} <span className="text-xs font-normal text-slate-500">বস্তা</span>
           </div>
-          <div className="mt-1 text-xs text-emerald-600 font-medium">
+          <div className="mt-1 text-xs text-[#1e3a5f] font-medium">
             মোট খরচ: {formatBdCurrency(data?.summary.total_purchased_cost || 0)}
           </div>
         </div>
@@ -838,15 +839,15 @@ export default function FeedTradingPage() {
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 shadow-xs">
           <div className="flex items-center justify-between">
             <span className="text-xs font-medium text-slate-500 dark:text-slate-400">বর্তমান ফিড মজুত</span>
-            <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+            <div className="w-7 h-7 rounded-lg bg-sky-50 dark:bg-sky-950/50 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center">
               <Boxes className="w-4 h-4" />
             </div>
           </div>
-          <div className="mt-2 text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+          <div className="mt-2 text-2xl font-bold text-[#1e3a5f] dark:text-sky-400">
             {Number((data?.summary.expected_inventory_bags || 0).toFixed(2))} <span className="text-xs font-normal text-slate-500">বস্তা</span>
           </div>
           <div className="mt-1 text-xs text-gray-600 dark:text-gray-400 font-medium">
-            মোট লাভ: <span className="text-emerald-600 font-bold">{formatBdCurrency(data?.summary.gross_profit || 0)}</span>
+            মোট লাভ: <span className="text-[#1e3a5f] font-bold">{formatBdCurrency(data?.summary.gross_profit || 0)}</span>
           </div>
         </div>
       </div>
@@ -860,7 +861,7 @@ export default function FeedTradingPage() {
               onClick={() => setActiveTab("stocks")}
               className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === "stocks"
-                  ? "bg-emerald-700 text-white shadow-xs"
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 bg-slate-50 dark:bg-slate-800/40"
               }`}
             >
@@ -871,7 +872,7 @@ export default function FeedTradingPage() {
               onClick={() => setActiveTab("schedule")}
               className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                 activeTab === "schedule"
-                  ? "bg-emerald-700 text-white shadow-xs"
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
                   : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 bg-slate-50 dark:bg-slate-800/40"
               }`}
             >
@@ -886,7 +887,7 @@ export default function FeedTradingPage() {
               placeholder="সার্চ করুন..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-emerald-600 text-gray-900 dark:text-white"
+              className="w-full pl-9 pr-4 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs focus:outline-[#1e3a5f] text-gray-900 dark:text-white"
             />
           </div>
         </div>
@@ -898,7 +899,7 @@ export default function FeedTradingPage() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-emerald-800 text-white font-medium">
+                <tr className="bg-[#132642] text-white font-medium">
                   <th className="p-[10px]">ভাউচার নং</th>
                   <th className="p-[10px]">খাদ্যের নাম</th>
                   <th className="p-[10px]">ক্যাটাগরি</th>
@@ -915,7 +916,7 @@ export default function FeedTradingPage() {
                 {loading ? (
                   <tr>
                     <td colSpan={10} className="text-center text-slate-400 p-[10px]">
-                      <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                      <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                       ডাটা লোড হচ্ছে...
                     </td>
                   </tr>
@@ -928,7 +929,7 @@ export default function FeedTradingPage() {
                 ) : (
                   displayedIssues.map((iss) => (
                     <tr key={iss.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                      <td className="font-mono font-medium text-emerald-700 dark:text-emerald-400 p-[10px]">
+                      <td className="font-mono font-medium text-[#1e3a5f] dark:text-sky-400 p-[10px]">
                         {iss.issue_no}
                       </td>
                       <td className="font-medium text-gray-900 dark:text-white p-[10px]">
@@ -970,7 +971,7 @@ export default function FeedTradingPage() {
                       <td className="text-center p-[10px] font-bold">
                         {Number((iss.total_kg || 0).toFixed(2))} kg
                       </td>
-                      <td className="text-right font-bold text-emerald-700 dark:text-emerald-400 p-[10px]">
+                      <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
                         {formatBdCurrency(iss.total_cost)}
                       </td>
                       <td className="text-center text-slate-500 p-[10px] whitespace-nowrap">
@@ -1016,7 +1017,7 @@ export default function FeedTradingPage() {
           <div className="md:hidden space-y-2.5 p-3">
             {loading ? (
               <div className="p-8 text-center text-slate-400">
-                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                 ডাটা লোড হচ্ছে...
               </div>
             ) : filteredIssues.length === 0 ? (
@@ -1034,7 +1035,7 @@ export default function FeedTradingPage() {
                       <div className="font-bold text-gray-900 dark:text-white text-xs">
                         {iss.product_name || "ফিড পণ্য"}
                       </div>
-                      <div className="text-[10px] text-emerald-700 dark:text-emerald-400 font-mono mt-0.5">
+                      <div className="text-[10px] text-[#1e3a5f] dark:text-sky-400 font-mono mt-0.5">
                         {iss.issue_no} • {iss.date}
                       </div>
                     </div>
@@ -1068,9 +1069,9 @@ export default function FeedTradingPage() {
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="p-2 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/70">
-                      <span className="text-[10px] text-emerald-700 dark:text-emerald-400 block font-bold">স্থানান্তরিত ব্যয়</span>
-                      <span className="font-black text-emerald-700 dark:text-emerald-400 text-sm whitespace-nowrap">
+                    <div className="p-2 rounded-lg bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200/70 dark:border-[#1e3a5f]/70">
+                      <span className="text-[10px] text-[#1e3a5f] dark:text-sky-400 block font-bold">স্থানান্তরিত ব্যয়</span>
+                      <span className="font-black text-[#1e3a5f] dark:text-sky-400 text-sm whitespace-nowrap">
                         {formatBdCurrency(iss.total_cost)}
                       </span>
                       <span className="text-[10px] text-slate-400 block mt-0.5">
@@ -1114,7 +1115,7 @@ export default function FeedTradingPage() {
               onClick={() => setFeedCategoryFilter("ALL")}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                 feedCategoryFilter === "ALL"
-                  ? "bg-emerald-700 text-white shadow-xs"
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
                   : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50"
               }`}
             >
@@ -1125,7 +1126,7 @@ export default function FeedTradingPage() {
               onClick={() => setFeedCategoryFilter("POULTRY")}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 feedCategoryFilter === "POULTRY"
-                  ? "bg-emerald-700 text-white shadow-xs"
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
                   : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50"
               }`}
             >
@@ -1137,7 +1138,7 @@ export default function FeedTradingPage() {
               onClick={() => setFeedCategoryFilter("FISH")}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer ${
                 feedCategoryFilter === "FISH"
-                  ? "bg-emerald-700 text-white shadow-xs"
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
                   : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50"
               }`}
             >
@@ -1150,7 +1151,7 @@ export default function FeedTradingPage() {
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
               <thead>
-                <tr className="bg-emerald-800 text-white font-medium">
+                <tr className="bg-[#132642] text-white font-medium">
                   <th className="text-center w-[50px] p-[10px]">ক্র: নং</th>
                   <th className="p-[10px]">সরবরাহকারীর নাম</th>
                   <th className="text-center p-[10px]">ক্যাটাগরি</th>
@@ -1167,7 +1168,7 @@ export default function FeedTradingPage() {
                 {loading ? (
                   <tr>
                     <td colSpan={10} className="text-center text-slate-400 p-[10px]">
-                      <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                      <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                       ডাটা লোড হচ্ছে...
                     </td>
                   </tr>
@@ -1192,7 +1193,7 @@ export default function FeedTradingPage() {
                         <td className="p-[10px]">
                           <Link
                             href={`/suppliers/${entry.supplier_id}`}
-                            className="font-bold text-emerald-800 dark:text-emerald-400 hover:underline transition-colors block"
+                            className="font-bold text-[#1e3a5f] dark:text-sky-400 hover:underline transition-colors block"
                             title="সরবরাহকারীর প্রোফাইল দেখুন"
                           >
                             {entry.supplier_name}
@@ -1220,7 +1221,7 @@ export default function FeedTradingPage() {
                           <div className="font-semibold text-slate-700 dark:text-slate-200 text-[11px]">
                             কেনা: {entry.bought_bags} বস্তা ({entry.bought_kg.toLocaleString()} কেজি)
                           </div>
-                          <div className="font-bold text-emerald-700 dark:text-emerald-400 text-xs mt-0.5">
+                          <div className="font-bold text-[#1e3a5f] dark:text-sky-400 text-xs mt-0.5">
                             মজুত: {entry.remaining_bags} বস্তা ({entry.remaining_kg.toLocaleString()} কেজি)
                           </div>
                         </td>
@@ -1230,7 +1231,7 @@ export default function FeedTradingPage() {
                               কম স্টক (Low Stock)
                             </span>
                           ) : (
-                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-300">
+                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-[#1e3a5f] dark:bg-sky-950 dark:text-sky-300 border border-sky-300">
                               পর্যাপ্ত (In Stock)
                             </span>
                           )}
@@ -1241,7 +1242,7 @@ export default function FeedTradingPage() {
                         <td className="text-right font-bold text-sky-700 dark:text-sky-400 p-[10px] whitespace-nowrap">
                           ৳{entry.cost_per_kg.toFixed(2)}
                         </td>
-                        <td className="text-right font-black text-[#166534] dark:text-emerald-400 p-[10px] whitespace-nowrap">
+                        <td className="text-right font-black text-[#1e3a5f] dark:text-sky-400 p-[10px] whitespace-nowrap">
                           {formatBdCurrency(entry.total_bill)}
                         </td>
                         <td className="text-center p-[10px]">
@@ -1249,7 +1250,7 @@ export default function FeedTradingPage() {
                             <button
                               type="button"
                               onClick={() => handleOpenFeedingModal(linkedProduct, entry)}
-                              className="h-[28px] px-2 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white font-semibold text-[11px] flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+                              className="h-[28px] px-2 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white font-semibold text-[11px] flex items-center gap-1 transition-all cursor-pointer shadow-xs"
                               title="খাবার সময়সূচি ও বিবরণ এন্ট্রি করুন"
                             >
                               <Utensils className="w-3 h-3" />
@@ -1285,7 +1286,7 @@ export default function FeedTradingPage() {
           <div className="md:hidden space-y-2.5 p-3">
             {loading ? (
               <div className="p-8 text-center text-slate-400">
-                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                 ডাটা লোড হচ্ছে...
               </div>
             ) : displayedStocks.length === 0 ? (
@@ -1309,7 +1310,7 @@ export default function FeedTradingPage() {
                       <div>
                         <Link
                           href={`/suppliers/${entry.supplier_id}`}
-                          className="font-bold text-emerald-800 dark:text-emerald-400 hover:underline text-xs block"
+                          className="font-bold text-[#1e3a5f] dark:text-sky-400 hover:underline text-xs block"
                         >
                           {entry.supplier_name}
                         </Link>
@@ -1332,7 +1333,7 @@ export default function FeedTradingPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenFeedingModal(linkedProduct, entry)}
-                          className="h-7 px-2 rounded-lg bg-emerald-700 text-white font-semibold text-[10px] flex items-center gap-1 cursor-pointer"
+                          className="h-7 px-2 rounded-lg bg-[#1e3a5f] text-white font-semibold text-[10px] flex items-center gap-1 cursor-pointer"
                         >
                           <Utensils className="w-3 h-3" />
                           <span>খাবার</span>
@@ -1355,11 +1356,11 @@ export default function FeedTradingPage() {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="p-2 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/70">
+                      <div className="p-2 rounded-lg bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200/70 dark:border-[#1e3a5f]/70">
                         <span className="text-[10px] text-slate-600 dark:text-slate-300 block font-semibold">
                           কেনা: {entry.bought_bags} বস্তা ({entry.bought_kg.toLocaleString()} কেজি)
                         </span>
-                        <span className="font-black text-emerald-700 dark:text-emerald-400 text-xs block mt-0.5">
+                        <span className="font-black text-[#1e3a5f] dark:text-sky-400 text-xs block mt-0.5">
                           মজুত: {entry.remaining_bags} বস্তা ({entry.remaining_kg.toLocaleString()} কেজি)
                         </span>
                       </div>
@@ -1396,16 +1397,16 @@ export default function FeedTradingPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
             {/* Modal Header */}
-            <div className="bg-gradient-to-r from-emerald-800 to-green-700 px-6 py-4 text-white flex justify-between items-center shrink-0">
+            <div className="bg-gradient-to-r from-[#132642] to-[#1e3a5f] px-6 py-4 text-white flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2">
-                <Utensils className="w-5 h-5 text-emerald-200" />
+                <Utensils className="w-5 h-5 text-sky-200" />
                 <div>
                   <h3 className="font-bold text-base leading-tight">
                     {editingIssue
                       ? "খাবার প্রদানের বিবরণ সম্পাদনা (Edit Feeding Record)"
                       : "খাবার প্রদানের বিবরণ এন্ট্রি (Record Feeding)"}
                   </h3>
-                  <p className="text-[11px] text-emerald-100 font-normal">খামার বা পুকুরে খাবার প্রদানের সময়সূচি, পরিমাণ ও বিবরণ সংরক্ষণ করুন</p>
+                  <p className="text-[11px] text-sky-100 font-normal">নিজস্ব লেয়ার শেডে খাবার প্রদানের সময়সূচি, পরিমাণ ও বিবরণ সংরক্ষণ করুন</p>
                 </div>
               </div>
               <button
@@ -1486,7 +1487,7 @@ export default function FeedTradingPage() {
                         onClick={() => setFeedingTime(t)}
                         className={`h-[42px] px-2 rounded-xl border text-center font-bold text-xs transition-all cursor-pointer ${
                           feedingTime === t
-                            ? "bg-emerald-50 dark:bg-emerald-950/50 border-emerald-600 text-emerald-800 dark:text-emerald-300 shadow-xs"
+                            ? "bg-sky-50 dark:bg-sky-950/50 border-[#1e3a5f] text-[#1e3a5f] dark:text-sky-300 shadow-xs"
                             : "border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400 hover:bg-slate-50"
                         }`}
                       >
@@ -1525,36 +1526,36 @@ export default function FeedTradingPage() {
                       value={feedingAmount}
                       onChange={(e) => setFeedingAmount(e.target.value)}
                       required
-                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-emerald-600 font-bold"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-[#1e3a5f] font-bold"
                     />
                   </div>
                 </div>
 
                 {/* Live Real-time Calculation Summary Box */}
-                <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-xl p-3.5 space-y-2">
-                  <div className="flex items-center justify-between border-b border-emerald-100 dark:border-emerald-800/50 pb-2">
-                    <span className="text-emerald-800 dark:text-emerald-300 font-medium">ইনপুট খাবার:</span>
-                    <span className="font-bold text-emerald-950 dark:text-emerald-100 font-mono">
+                <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-[#1e3a5f]/70 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between border-b border-sky-100 dark:border-[#1e3a5f]/50 pb-2">
+                    <span className="text-[#1e3a5f] dark:text-sky-300 font-medium">ইনপুট খাবার:</span>
+                    <span className="font-bold text-sky-950 dark:text-sky-100 font-mono">
                       {feedingAmount || 0} {feedingUnit === "kg" ? "কেজি" : feedingUnit === "gram" ? "গ্রাম" : "বস্তা"}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
-                    <div className="p-2 bg-white/70 dark:bg-slate-800/70 rounded-lg border border-emerald-100 dark:border-emerald-900/40">
+                    <div className="p-2 bg-white/70 dark:bg-slate-800/70 rounded-lg border border-sky-100 dark:border-[#132642]/40">
                       <span className="text-slate-500 block">মোট কেজি:</span>
-                      <span className="font-bold text-emerald-800 dark:text-emerald-300 text-xs">
+                      <span className="font-bold text-[#1e3a5f] dark:text-sky-300 text-xs">
                         {computedFeedingValues.computedKg.toFixed(2)} কেজি
                       </span>
                     </div>
-                    <div className="p-2 bg-white/70 dark:bg-slate-800/70 rounded-lg border border-emerald-100 dark:border-emerald-900/40">
+                    <div className="p-2 bg-white/70 dark:bg-slate-800/70 rounded-lg border border-sky-100 dark:border-[#132642]/40">
                       <span className="text-slate-500 block">বস্তায় রূপান্তর:</span>
-                      <span className="font-bold text-emerald-800 dark:text-emerald-300 text-xs">
+                      <span className="font-bold text-[#1e3a5f] dark:text-sky-300 text-xs">
                         {computedFeedingValues.computedBags.toFixed(3)} বস্তা
                       </span>
                     </div>
                   </div>
-                  <div className="flex justify-between items-center text-xs pt-1 border-t border-emerald-100 dark:border-emerald-800/50">
-                    <span className="text-emerald-800 dark:text-emerald-300 font-medium">স্থানান্তরিত মোট ব্যয়:</span>
-                    <span className="font-bold text-emerald-900 dark:text-emerald-200 font-mono text-sm">
+                  <div className="flex justify-between items-center text-xs pt-1 border-t border-sky-100 dark:border-[#1e3a5f]/50">
+                    <span className="text-[#1e3a5f] dark:text-sky-300 font-medium">স্থানান্তরিত মোট ব্যয়:</span>
+                    <span className="font-bold text-[#132642] dark:text-sky-200 font-mono text-sm">
                       {formatBdCurrency(computedFeedingValues.totalCost)}
                     </span>
                   </div>
@@ -1577,7 +1578,7 @@ export default function FeedTradingPage() {
                       placeholder="যেমন: নিয়মিত সকালের খাদ্য"
                       value={feedingNote}
                       onChange={(e) => setFeedingNote(e.target.value)}
-                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-emerald-600"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-[#1e3a5f]"
                     />
                   </div>
                 </div>
@@ -1595,7 +1596,7 @@ export default function FeedTradingPage() {
                 <button
                   type="submit"
                   disabled={feedingSubmitting}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
                 >
                   {feedingSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                   <span>{editingIssue ? "পরিবর্তন সংরক্ষণ করুন" : "খাবার প্রদান সংরক্ষণ করুন"}</span>
@@ -1610,14 +1611,14 @@ export default function FeedTradingPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
             {/* Modal Header */}
-            <div className="bg-gradient-to-r from-emerald-800 to-green-700 px-6 py-4 text-white flex justify-between items-center shrink-0">
+            <div className="bg-gradient-to-r from-[#132642] to-[#1e3a5f] px-6 py-4 text-white flex justify-between items-center shrink-0">
               <div className="flex items-center gap-2">
-                <Boxes className="w-5 h-5 text-emerald-200" />
+                <Boxes className="w-5 h-5 text-sky-200" />
                 <div>
                   <h3 className="font-bold text-base leading-tight">
                     {editingStockEntry ? "ফিড স্টক সম্পাদনা (Edit Feed Stock)" : "নতুন ফিড স্টক যোগ (Add Feed Stock)"}
                   </h3>
-                  <p className="text-[11px] text-emerald-100 font-normal">ফিড সরাসরি স্টকে যুক্ত করুন (বস্তা, কেজি বা গ্রাম)</p>
+                  <p className="text-[11px] text-sky-100 font-normal">ফিড সরাসরি স্টকে যুক্ত করুন (বস্তা, কেজি বা গ্রাম)</p>
                 </div>
               </div>
               <button
@@ -1645,8 +1646,8 @@ export default function FeedTradingPage() {
                           onClick={() => populateStockFormFromPurchase(pi, editingStockEntry)}
                           className={`px-2.5 py-1.5 rounded-lg text-[11px] font-bold border cursor-pointer transition-colors ${
                             selectedEditPurchaseId === pi.id
-                              ? "bg-[#166534] text-white border-[#166534]"
-                              : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-emerald-500"
+                              ? "bg-[#1e3a5f] text-white border-[#1e3a5f]"
+                              : "bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-sky-500"
                           }`}
                         >
                           {pi.purchase_id} • {pi.bought_bags} বস্তা @ ৳{pi.cost_price}
@@ -1713,7 +1714,7 @@ export default function FeedTradingPage() {
                     <button
                       type="button"
                       onClick={() => setIsSupplierModalOpen(true)}
-                      className="w-[42px] h-[42px] rounded-xl bg-[#166534] hover:bg-[#14532d] text-white flex items-center justify-center shrink-0 shadow-xs cursor-pointer transition-colors"
+                      className="w-[42px] h-[42px] rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white flex items-center justify-center shrink-0 shadow-xs cursor-pointer transition-colors"
                       title="নতুন সরবরাহকারী যোগ করুন"
                     >
                       <Plus className="w-5 h-5 stroke-[2.5]" />
@@ -1765,7 +1766,7 @@ export default function FeedTradingPage() {
                       value={addStockAmount}
                       onChange={(e) => setAddStockAmount(e.target.value)}
                       required
-                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-emerald-600 font-bold"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-[#1e3a5f] font-bold"
                     />
                   </div>
                 </div>
@@ -1783,7 +1784,7 @@ export default function FeedTradingPage() {
                       placeholder="৫০"
                       value={addStockBagWeight}
                       onChange={(e) => setAddStockBagWeight(e.target.value)}
-                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-emerald-600"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-[#1e3a5f]"
                     />
                   </div>
                   <div>
@@ -1797,7 +1798,7 @@ export default function FeedTradingPage() {
                       placeholder="যেমন: ৩২০০"
                       value={addStockCostPrice}
                       onChange={(e) => setAddStockCostPrice(e.target.value)}
-                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-emerald-600"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-[#1e3a5f]"
                     />
                   </div>
                 </div>
@@ -1815,7 +1816,7 @@ export default function FeedTradingPage() {
                       placeholder="0 (বাকিতে/ডিম বিনিময়ে)"
                       value={addStockPaidAmount}
                       onChange={(e) => setAddStockPaidAmount(e.target.value)}
-                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-emerald-600 font-bold"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-[#1e3a5f] font-bold"
                     />
                   </div>
                   <div>
@@ -1837,31 +1838,31 @@ export default function FeedTradingPage() {
                 </div>
 
                 {/* Live Unit Conversion Summary Box */}
-                <div className="bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/70 rounded-xl p-3.5 space-y-2">
-                  <div className="flex items-center justify-between border-b border-emerald-100 dark:border-emerald-800/50 pb-2">
-                    <span className="text-emerald-800 dark:text-emerald-300 font-medium">ইনপুট পরিমাণ:</span>
-                    <span className="font-bold text-emerald-950 dark:text-emerald-100 font-mono">
+                <div className="bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-[#1e3a5f]/70 rounded-xl p-3.5 space-y-2">
+                  <div className="flex items-center justify-between border-b border-sky-100 dark:border-[#1e3a5f]/50 pb-2">
+                    <span className="text-[#1e3a5f] dark:text-sky-300 font-medium">ইনপুট পরিমাণ:</span>
+                    <span className="font-bold text-sky-950 dark:text-sky-100 font-mono">
                       {addStockAmount || 0} {addStockUnit === "bag" ? "বস্তা" : addStockUnit === "kg" ? "কেজি" : "গ্রাম"}
                     </span>
                   </div>
                   <div className="grid grid-cols-2 gap-2 text-[11px] pt-1">
-                    <div className="p-2 bg-white/70 dark:bg-slate-800/70 rounded-lg border border-emerald-100 dark:border-emerald-900/40">
+                    <div className="p-2 bg-white/70 dark:bg-slate-800/70 rounded-lg border border-sky-100 dark:border-[#132642]/40">
                       <span className="text-slate-500 block">মোট বস্তা রূপান্তর:</span>
-                      <span className="font-bold text-emerald-800 dark:text-emerald-300 text-xs">
+                      <span className="font-bold text-[#1e3a5f] dark:text-sky-300 text-xs">
                         {computedStockInValues.computedBags.toFixed(2)} বস্তা
                       </span>
                     </div>
-                    <div className="p-2 bg-white/70 dark:bg-slate-800/70 rounded-lg border border-emerald-100 dark:border-emerald-900/40">
+                    <div className="p-2 bg-white/70 dark:bg-slate-800/70 rounded-lg border border-sky-100 dark:border-[#132642]/40">
                       <span className="text-slate-500 block">মোট কেজি রূপান্তর:</span>
-                      <span className="font-bold text-emerald-800 dark:text-emerald-300 text-xs">
+                      <span className="font-bold text-[#1e3a5f] dark:text-sky-300 text-xs">
                         {computedStockInValues.computedKg.toFixed(2)} কেজি
                       </span>
                     </div>
                   </div>
-                  <div className="space-y-1 pt-1 border-t border-emerald-100 dark:border-emerald-800/50 text-xs">
+                  <div className="space-y-1 pt-1 border-t border-sky-100 dark:border-[#1e3a5f]/50 text-xs">
                     <div className="flex justify-between items-center">
-                      <span className="text-emerald-800 dark:text-emerald-300 font-medium">মোট খাদ্য স্টক মূল্য:</span>
-                      <span className="font-bold text-emerald-900 dark:text-emerald-200 font-mono text-sm">
+                      <span className="text-[#1e3a5f] dark:text-sky-300 font-medium">মোট খাদ্য স্টক মূল্য:</span>
+                      <span className="font-bold text-[#132642] dark:text-sky-200 font-mono text-sm">
                         {formatBdCurrency(computedStockInValues.totalCost)}
                       </span>
                     </div>
@@ -1909,7 +1910,7 @@ export default function FeedTradingPage() {
                       placeholder="স্টক ইন সোর্স বা নোট"
                       value={addStockNote}
                       onChange={(e) => setAddStockNote(e.target.value)}
-                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-emerald-600"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-[#1e3a5f]"
                     />
                   </div>
                 </div>
@@ -1927,7 +1928,7 @@ export default function FeedTradingPage() {
                 <button
                   type="submit"
                   disabled={addStockSubmitting}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white font-semibold text-xs flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer shadow-sm"
                 >
                   {addStockSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
                   <span>স্টক ইন সংরক্ষণ করুন (Save Stock)</span>
@@ -1942,14 +1943,14 @@ export default function FeedTradingPage() {
       {viewIssue && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-lg overflow-hidden flex flex-col max-h-[90vh]">
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white p-4 flex items-center justify-between shrink-0">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white p-4 flex items-center justify-between shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-white/10 flex items-center justify-center">
                   <Utensils className="w-5 h-5" />
                 </div>
                 <div>
                   <h3 className="font-bold text-sm tracking-tight">খাবার বিতরণ ভাউচার (Feed Distribution Voucher)</h3>
-                  <p className="text-[11px] text-emerald-100 font-mono mt-0.5">{viewIssue.issue_no}</p>
+                  <p className="text-[11px] text-sky-100 font-mono mt-0.5">{viewIssue.issue_no}</p>
                 </div>
               </div>
               <button
@@ -1969,7 +1970,7 @@ export default function FeedTradingPage() {
                 </div>
                 <div className="flex justify-between items-center">
                   <span className="text-slate-500">গন্তব্য / প্রাপক:</span>
-                  <span className="whitespace-nowrap inline-flex items-center shrink-0 font-bold px-2 py-0.5 rounded-full text-[11px] bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                  <span className="whitespace-nowrap inline-flex items-center shrink-0 font-bold px-2 py-0.5 rounded-full text-[11px] bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-[#1e3a5f]">
                     {viewIssue.destination}
                   </span>
                 </div>
@@ -1993,12 +1994,12 @@ export default function FeedTradingPage() {
                   </span>
                   <span className="text-[11px] text-slate-400 font-mono">মোট {viewIssue.total_kg} কেজি</span>
                 </div>
-                <div className="p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800/60">
-                  <span className="text-emerald-700 dark:text-emerald-400 block text-[11px] font-bold">স্থানান্তরিত মোট ব্যয়</span>
-                  <span className="text-lg font-black text-emerald-800 dark:text-emerald-300 mt-1 block">
+                <div className="p-3 rounded-xl bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200 dark:border-[#1e3a5f]/60">
+                  <span className="text-[#1e3a5f] dark:text-sky-400 block text-[11px] font-bold">স্থানান্তরিত মোট ব্যয়</span>
+                  <span className="text-lg font-black text-[#1e3a5f] dark:text-sky-300 mt-1 block">
                     {formatBdCurrency(viewIssue.total_cost)}
                   </span>
-                  <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-mono">
+                  <span className="text-[11px] text-[#1e3a5f] dark:text-sky-400 font-mono">
                     ৳{viewIssue.unit_cost_per_kg.toFixed(2)} / কেজি
                   </span>
                 </div>
@@ -2041,7 +2042,7 @@ export default function FeedTradingPage() {
                 আপনি কি নিশ্চিত যে চালান নম্বর <strong className="font-mono text-rose-600">{deleteIssue.issue_no}</strong>-এর হস্তান্তর বাতিল করতে চান?
               </p>
               <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800/60 text-rose-700 dark:text-rose-300 font-medium">
-                বাতিল করলে <strong>{deleteIssue.bags} বস্তা ফিড</strong> স্বয়ংক্রিয়ভাবে সেন্ট্রাল ইনভেন্টরি স্টকে ফেরত যোগ হবে এবং সংশ্লিষ্ট খামার/পুকুরের বরাদ্দকৃত ব্যয় সমন্বয় হবে।
+                বাতিল করলে <strong>{deleteIssue.bags} বস্তা ফিড</strong> স্বয়ংক্রিয়ভাবে সেন্ট্রাল ইনভেন্টরি স্টকে ফেরত যোগ হবে এবং সংশ্লিষ্ট খামার/শেডের বরাদ্দকৃত ব্যয় সমন্বয় হবে।
               </div>
             </div>
 
@@ -2089,14 +2090,17 @@ export default function FeedTradingPage() {
       {/* 4. Dedicated Print-Only Voucher Layout */}
       {viewIssue && (
         <div className="print-only text-black bg-white">
-          <div className="border-b-2 border-slate-900 pb-2 mb-3">
-            <div className="flex justify-between items-start">
-              <div>
-                <h1 className="text-lg font-black tracking-tight text-slate-900 m-0">IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)</h1>
-                <p className="text-[11px] text-slate-600 font-medium m-0">Quality Products. Trusted Service.</p>
-                <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
-                  ফিড অভ্যন্তরীণ হস্তান্তর ভাউচার (FEED ISSUE VOUCHER)
-                </h2>
+          <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3">
+            <div className="flex justify-between items-start gap-3">
+              <div className="flex items-center gap-3">
+                <BrandPrintLogo size="md" />
+                <div>
+                  <h1 className="text-lg font-black tracking-tight text-[#1e3a5f] m-0">IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)</h1>
+                  <p className="text-[10.5px] text-slate-600 font-medium m-0">মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪</p>
+                  <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
+                    ফিড অভ্যন্তরীণ হস্তান্তর ভাউচার (FEED ISSUE VOUCHER)
+                  </h2>
+                </div>
               </div>
               <div className="text-right text-[10px] text-slate-600">
                 <p>ভাউচার নং: <strong className="text-slate-900 font-mono">{viewIssue.issue_no}</strong></p>
@@ -2142,7 +2146,7 @@ export default function FeedTradingPage() {
       {deleteStockEntry && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
           <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
-            <div className="bg-gradient-to-r from-emerald-800 to-green-700 px-5 py-4 text-white flex items-center justify-between">
+            <div className="bg-gradient-to-r from-[#132642] to-[#1e3a5f] px-5 py-4 text-white flex items-center justify-between">
               <div className="flex items-center gap-2 font-bold text-sm">
                 <AlertCircle className="w-5 h-5 text-amber-300" />
                 <span>ফিড স্টক মুছে ফেলার নিশ্চিতকরণ</span>

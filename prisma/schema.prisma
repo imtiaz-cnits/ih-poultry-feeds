@@ -80,6 +80,10 @@ model customers {
   img_url                  String?                    @db.VarChar(255)
   nid                      String?                    @db.VarChar(255)
   previous_due_amount      String?                    @db.VarChar(255)
+  customer_status          String                     @default("ACTIVE") @db.VarChar(20) // "ACTIVE" | "CLOSED"
+  credit_limit             Decimal                    @default(1500000.00) @db.Decimal(14, 2)
+  closed_at                DateTime?                  @db.Timestamp(0)
+  note                     String?                    @db.Text
   district_id              BigInt?                    @db.UnsignedBigInt
   upazila_id               BigInt?                    @db.UnsignedBigInt
   thana_id                 BigInt?                    @db.UnsignedBigInt
@@ -104,6 +108,7 @@ model customers {
   @@index([thana_id], map: "customers_thana_id_foreign")
   @@index([upazila_id], map: "customers_upazila_id_foreign")
   @@index([user_id], map: "customers_user_id_foreign")
+  @@index([customer_status])
 }
 
 model districts {
@@ -1067,7 +1072,8 @@ model vehicle_staff {
   updated_at       DateTime           @default(now()) @db.Timestamp(0)
   users            users              @relation(fields: [user_id], references: [id])
   default_vehicles vehicles[]         @relation("vehicle_default_driver")
-  driver_trips     vehicle_trips[]
+  driver_trips     vehicle_trips[]    @relation("vehicle_trip_driver")
+  loader_trips     vehicle_trips[]    @relation("vehicle_trip_loader")
   vehicle_expenses vehicle_expenses[]
 
   @@index([user_id])
@@ -1082,8 +1088,10 @@ model vehicle_trips {
   vehicle_id       BigInt         @db.UnsignedBigInt
   driver_id        BigInt?        @db.UnsignedBigInt
   driver_name      String?        @db.VarChar(150)
+  driver_mobile    String?        @db.VarChar(50)
+  loader_id        BigInt?        @db.UnsignedBigInt
   loader_names     String?        @db.VarChar(255)
-  cargo_type       String         @default("FEED") @db.VarChar(50) // "FEED", "EGG", "CHICKS", "POULTRY", "MEDICINE", "MIXED", "OTHER"
+  cargo_type       String         @default("FEED") @db.VarChar(50) // "FEED", "EGG", "CHICKS", "CORN", "POULTRY", "MEDICINE", "MIXED", "OTHER"
   cargo_summary    String?        @db.VarChar(255)
   destination      String         @db.VarChar(255)
   party_type       String         @default("CUSTOMER") @db.VarChar(30) // "CUSTOMER", "SUPPLIER", "INTERNAL", "EXTERNAL"
@@ -1105,7 +1113,8 @@ model vehicle_trips {
   created_at       DateTime       @default(now()) @db.Timestamp(0)
   updated_at       DateTime       @default(now()) @db.Timestamp(0)
   vehicles         vehicles       @relation(fields: [vehicle_id], references: [id])
-  driver           vehicle_staff? @relation(fields: [driver_id], references: [id], onDelete: SetNull)
+  driver           vehicle_staff? @relation("vehicle_trip_driver", fields: [driver_id], references: [id], onDelete: SetNull)
+  loader           vehicle_staff? @relation("vehicle_trip_loader", fields: [loader_id], references: [id], onDelete: SetNull)
   customers        customers?     @relation(fields: [customer_id], references: [id], onDelete: SetNull)
   suppliers        suppliers?     @relation(fields: [supplier_id], references: [id], onDelete: SetNull)
   orders           orders?        @relation(fields: [order_id], references: [id], onDelete: SetNull)
@@ -1113,6 +1122,7 @@ model vehicle_trips {
 
   @@index([vehicle_id])
   @@index([driver_id])
+  @@index([loader_id])
   @@index([customer_id])
   @@index([supplier_id])
   @@index([order_id])

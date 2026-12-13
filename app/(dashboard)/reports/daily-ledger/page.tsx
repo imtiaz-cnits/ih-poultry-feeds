@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState } from "react";
 import {
@@ -62,6 +63,7 @@ export default function DailyLedgerPage() {
   const [ledger, setLedger] = useState<LedgerItem[]>([]);
   const [summary, setSummary] = useState<Summary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   const todayStr = new Date().toISOString().split("T")[0];
   const [startDate, setStartDate] = useState(todayStr);
@@ -84,6 +86,7 @@ export default function DailyLedgerPage() {
       console.error(err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
@@ -133,7 +136,7 @@ export default function DailyLedgerPage() {
   const startIndex = (currentPage - 1) * pageSize;
   const displayedLedger = filteredLedger.slice(startIndex, startIndex + pageSize);
 
-  if (loading && ledger.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -194,7 +197,7 @@ export default function DailyLedgerPage() {
       {/* 1. Header & Quick Print */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <BookOpen className="w-5 h-5" />
           </div>
           <div>
@@ -232,9 +235,9 @@ export default function DailyLedgerPage() {
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
             <span>মোট নগদ জমা (Cash Inflow)</span>
-            <ArrowDownLeft className="w-4 h-4 text-emerald-600" />
+            <ArrowDownLeft className="w-4 h-4 text-[#1e3a5f]" />
           </div>
-          <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-1">
+          <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-1">
             +{formatBdCurrency(summary?.total_inflow || 0)}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
@@ -258,7 +261,7 @@ export default function DailyLedgerPage() {
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
             <span>Closing / Net Balance</span>
-            <Wallet className="w-4 h-4 text-emerald-600" />
+            <Wallet className="w-4 h-4 text-[#1e3a5f]" />
           </div>
           <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
             {formatBdCurrency(summary?.net_balance || 0)}
@@ -277,7 +280,7 @@ export default function DailyLedgerPage() {
             placeholder="Search particulars, voucher, or party..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
@@ -306,7 +309,7 @@ export default function DailyLedgerPage() {
               onClick={() => setPreset("today")}
               className={`h-[38px] px-2.5 rounded-xl text-xs font-bold ${
                 startDate === todayStr && endDate === todayStr
-                  ? "bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white"
+                  ? "bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white"
                   : "bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300"
               }`}
             >
@@ -334,11 +337,11 @@ export default function DailyLedgerPage() {
         </div>
       </div>
 
-      {/* 4. Desktop Cashbook Table (Strict Marss Corp Emerald Header #15803d) */}
+      {/* 4. Desktop Cashbook Table (Strict Marss Corp Emerald Header #274c77) */}
       <div className="hidden md:block bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         <table className="w-full text-left text-xs border-collapse">
           <thead>
-            <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold whitespace-nowrap">
+            <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
               <th className="text-center w-[50px] p-[10px]">SL</th>
               <th className="w-36 p-[10px]">তারিখ ও সময়</th>
               <th className="p-[10px]">বিবরণ</th>
@@ -353,7 +356,7 @@ export default function DailyLedgerPage() {
             {loading ? (
               <tr>
                 <td colSpan={8} className="text-center text-slate-400 p-[10px]">
-                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                  <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                   <span>Loading daily ledger transactions...</span>
                 </td>
               </tr>
@@ -386,7 +389,7 @@ export default function DailyLedgerPage() {
                   <td className="font-mono text-[11px] text-slate-500 p-[10px]">
                     {tx.ref_no}
                   </td>
-                  <td className="text-right font-black text-emerald-600 dark:text-emerald-400 p-[10px]">
+                  <td className="text-right font-black text-[#1e3a5f] dark:text-sky-400 p-[10px]">
                     {tx.inflow > 0 ? formatBdCurrency(tx.inflow) : "—"}
                   </td>
                   <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
@@ -427,7 +430,7 @@ export default function DailyLedgerPage() {
                 <span
                   className={`px-2 py-0.5 rounded text-[10px] font-bold ${
                     tx.type === "inflow"
-                      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                      ? "bg-sky-100 text-[#1e3a5f] dark:bg-sky-950 dark:text-sky-300"
                       : "bg-rose-100 text-rose-800 dark:bg-rose-950 dark:text-rose-300"
                   }`}
                 >
@@ -439,7 +442,7 @@ export default function DailyLedgerPage() {
               </div>
               <span
                 className={`text-xs font-black ${
-                  tx.type === "inflow" ? "text-emerald-600" : "text-rose-600"
+                  tx.type === "inflow" ? "text-[#1e3a5f]" : "text-rose-600"
                 }`}
               >
                 {tx.type === "inflow"
@@ -474,18 +477,21 @@ export default function DailyLedgerPage() {
 
       {/* DEDICATED PRINT-ONLY LAYOUT (Strict 10px margin, heading details & tables only) */}
       <div className="print-only text-black bg-white">
-        <div className="border-b-2 border-slate-900 pb-2 mb-3">
-          <div className="flex justify-between items-start">
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-slate-900 m-0">
-                মেসার্স ইমাম হাসমী (IH Poultry Feeds)
-              </h1>
-              <p className="text-[11px] text-slate-600 font-medium m-0">
-                গুণগত মানসম্মত পণ্য ও বিশ্বস্ত সেবা
-              </p>
-              <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
-                দৈনিক জমা-খরচ খাতা
-              </h2>
+        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3">
+          <div className="flex justify-between items-start gap-3">
+            <div className="flex items-center gap-3">
+              <BrandPrintLogo size="md" />
+              <div>
+                <h1 className="text-lg font-black tracking-tight text-[#1e3a5f] m-0">
+                  মেসার্স ইমাম হাসমী (IH Poultry Feeds)
+                </h1>
+                <p className="text-[10.5px] text-slate-600 font-medium m-0">
+                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
+                </p>
+                <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
+                  দৈনিক জমা-খরচ খাতা
+                </h2>
+              </div>
             </div>
             <div className="text-right text-[10px] text-slate-600">
               <p suppressHydrationWarning>
@@ -520,7 +526,7 @@ export default function DailyLedgerPage() {
                   <div className="text-[9px] text-slate-500">{tx.ref_no}</div>
                 </td>
                 <td>{tx.category}</td>
-                <td className="text-right font-bold text-emerald-800">
+                <td className="text-right font-bold text-[#1e3a5f]">
                   {tx.inflow > 0 ? `+${formatBdCurrency(tx.inflow)}` : "-"}
                 </td>
                 <td className="text-right font-bold text-red-700">
@@ -537,7 +543,7 @@ export default function DailyLedgerPage() {
               <td colSpan={4} className="text-right font-bold p-[10px]">
                 লেজার সর্বমোট:
               </td>
-              <td className="text-right font-black text-emerald-800 p-[10px]">
+              <td className="text-right font-black text-[#1e3a5f] p-[10px]">
                 +{formatBdCurrency(summary?.total_inflow || 0)}
               </td>
               <td className="text-right font-black text-red-700 p-[10px]">

@@ -93,6 +93,7 @@ async function main() {
     "মাছের ফিড (Fish Feed)",
     "ডিম (Eggs)",
     "১ দিনের বাচ্চা (Day-Old Chicks)",
+    "ভুট্টা (Corn)",
     "মুরগি (Poultry)",
     "ঔষধ ও ভ্যাকসিন (Medicine)",
     "ট্রে ও অন্যান্য (Trays & Misc)",
@@ -126,6 +127,7 @@ async function main() {
     { code: "FEED", name: "মুরগি ও মাছের খাদ্য ব্যবসা (Poultry & Fish Feed Trading)" },
     { code: "EGG", name: "ডিম উৎপাদন ও বিক্রয় (Own Farm & Barter Eggs)" },
     { code: "POULTRY", name: "বাচ্চা মুরগি ও নিজস্ব খামার (Chicks & Own Layer Farm)" },
+    { code: "CORN", name: "ভুট্টা ট্রেডিং (Corn — নগদ বিক্রয়)" },
     { code: "TRANSPORT", name: "নিজস্ব গাড়ি ও পরিবহন (Vehicle & Delivery Operations)" },
     { code: "GENERAL", name: "ঔষধ ও সাধারণ পরিচালনা (Medicine & General Operations)" },
   ];
@@ -417,6 +419,32 @@ async function main() {
           user_id: adminUser.id,
         },
       ],
+    });
+  }
+
+  // 12b. Ensure Corn (ভুট্টা) starter product exists (Cash-Only, No Exchange)
+  const cornCatId = categoryMap.get("ভুট্টা (Corn)")!;
+  const bagUnitForCorn = unitMap.get("বস্তা (Bag)")!;
+  const genBrandForCorn = brandMap.get("General")!;
+  const existingCorn = await prisma.products.findFirst({
+    where: {
+      OR: [{ category_id: cornCatId }, { product_name: { contains: "ভুট্টা" } }],
+    },
+  });
+  if (!existingCorn) {
+    await prisma.products.create({
+      data: {
+        product_name: "ভুট্টা দানাদার (৫০ কেজি বস্তা)",
+        product_code: ["CORN-50KG"],
+        quantity: "60",
+        cost_price: "1550.00",
+        sell_price: "1700.00",
+        status: "active",
+        brand_id: genBrandForCorn,
+        category_id: cornCatId,
+        unit_id: bagUnitForCorn,
+        user_id: adminUser.id,
+      },
     });
   }
 

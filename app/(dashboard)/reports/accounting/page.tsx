@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState, useMemo } from "react";
 import {
@@ -374,8 +375,8 @@ export default function ConsolidatedAccountingPage() {
         {/* 1. Header & Actions */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-white dark:bg-slate-900 p-5 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm">
           <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-[#1E3A5F]/10 text-[#1E3A5F] dark:bg-amber-950/50 dark:text-amber-400 border border-[#1E3A5F]/20 dark:border-slate-800 flex items-center justify-center shrink-0">
-              <Scale className="w-5 h-5" />
+            <div className="w-10 h-10 rounded-xl bg-[#1e3a5f] text-white border border-[#132642] flex items-center justify-center shrink-0 shadow-xs">
+              <Scale className="w-5 h-5 text-white" />
             </div>
             <div>
               <h1 className="text-xl font-bold text-gray-800 dark:text-white leading-tight">
@@ -439,7 +440,7 @@ export default function ConsolidatedAccountingPage() {
           <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
               <span>মোট নিট বিক্রয়</span>
-              <DollarSign className="w-4 h-4 text-emerald-500" />
+              <DollarSign className="w-4 h-4 text-sky-500" />
             </div>
             <div className="mt-2.5">
               <span className="text-xl font-bold text-slate-900 dark:text-white">
@@ -471,17 +472,17 @@ export default function ConsolidatedAccountingPage() {
           <div className="bg-white dark:bg-slate-900 p-4 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex flex-col justify-between">
             <div className="flex items-center justify-between text-slate-500 text-xs font-medium">
               <span>গ্রস মুনাফা ও মার্জিন</span>
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
+              <TrendingUp className="w-4 h-4 text-[#1e3a5f]" />
             </div>
             <div className="mt-2.5">
-              <span className="text-xl font-bold text-emerald-700 dark:text-emerald-400">
+              <span className="text-xl font-bold text-[#1e3a5f] dark:text-sky-400">
                 {formatBdCurrency(pnlData?.gross_profit || 0)}
               </span>
-              <span className="text-xs font-semibold text-emerald-600 ml-1.5">
+              <span className="text-xs font-semibold text-[#1e3a5f] ml-1.5">
                 ({pnlData?.gross_margin_percent || 0}%)
               </span>
             </div>
-            <div className="text-[11px] text-emerald-600 font-medium mt-1">
+            <div className="text-[11px] text-[#1e3a5f] font-medium mt-1">
               মোট বিক্রয় লাভ
             </div>
           </div>
@@ -583,7 +584,7 @@ export default function ConsolidatedAccountingPage() {
         {/* 4. Tab Content Area */}
         {loading ? (
           <div className="flex flex-col items-center justify-center p-16 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-            <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
+            <Loader2 className="w-8 h-8 animate-spin text-[#1e3a5f]" />
             <p className="text-xs text-slate-500 mt-2">আর্থিক প্রতিবেদন বিশ্লেষণ হচ্ছে...</p>
           </div>
         ) : activeTab === "pnl" ? (
@@ -598,7 +599,7 @@ export default function ConsolidatedAccountingPage() {
                   সময়কাল: {pnlData?.period.start_date} থেকে {pnlData?.period.end_date}
                 </p>
               </div>
-              <span className="whitespace-nowrap inline-flex items-center shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+              <span className="whitespace-nowrap inline-flex items-center shrink-0 px-3 py-1 rounded-full text-xs font-bold bg-sky-100 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300">
                 নিট লাভ: {formatBdCurrency(pnlData?.net_operating_profit || 0)}
               </span>
             </div>
@@ -644,9 +645,9 @@ export default function ConsolidatedAccountingPage() {
                   </div>
                 </div>
 
-                <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/40 flex justify-between items-center text-sm">
-                  <span className="font-bold text-emerald-900 dark:text-emerald-300">মোট গ্রস মুনাফা (Gross Profit):</span>
-                  <span className="font-extrabold text-emerald-800 dark:text-emerald-400 text-base">
+                <div className="p-4 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-[#1e3a5f]/40 flex justify-between items-center text-sm">
+                  <span className="font-bold text-[#132642] dark:text-sky-300">মোট গ্রস মুনাফা (Gross Profit):</span>
+                  <span className="font-extrabold text-[#1e3a5f] dark:text-sky-400 text-base">
                     {formatBdCurrency(pnlData?.gross_profit || 0)}
                   </span>
                 </div>
@@ -706,7 +707,7 @@ export default function ConsolidatedAccountingPage() {
                       </div>
                       <div>
                         <span className="text-[10px] text-slate-500">গাড়ির নিট লাভ</span>
-                        <div className={`font-black ${transportData.net_profit >= 0 ? "text-emerald-700 dark:text-emerald-400" : "text-rose-600"}`}>
+                        <div className={`font-black ${transportData.net_profit >= 0 ? "text-[#1e3a5f] dark:text-sky-400" : "text-rose-600"}`}>
                           {formatBdCurrency(transportData.net_profit)}
                         </div>
                       </div>
@@ -750,9 +751,9 @@ export default function ConsolidatedAccountingPage() {
                       {formatBdCurrency(bu.cogs)}
                     </div>
                   </div>
-                  <div className="bg-emerald-50 dark:bg-emerald-950/40 p-2.5 rounded-xl">
-                    <div className="text-emerald-700 dark:text-emerald-300 text-[10px]">গ্রস প্রফিট</div>
-                    <div className="font-bold text-emerald-800 dark:text-emerald-400 mt-1">
+                  <div className="bg-sky-50 dark:bg-sky-950/40 p-2.5 rounded-xl">
+                    <div className="text-[#1e3a5f] dark:text-sky-300 text-[10px]">গ্রস প্রফিট</div>
+                    <div className="font-bold text-[#1e3a5f] dark:text-sky-400 mt-1">
                       {formatBdCurrency(bu.gross_profit)}
                     </div>
                   </div>
@@ -760,7 +761,7 @@ export default function ConsolidatedAccountingPage() {
 
                 <div className="flex items-center justify-between text-xs pt-2 border-t border-slate-100 dark:border-slate-800">
                   <span className="text-slate-500">প্রফিট মার্জিন:</span>
-                  <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                  <span className="font-bold text-[#1e3a5f] dark:text-sky-400">
                     {bu.margin_percent}%
                   </span>
                 </div>
@@ -774,7 +775,7 @@ export default function ConsolidatedAccountingPage() {
               <h3 className="font-bold text-sm text-slate-800 dark:text-white">
                 নগদ ক্যাশ, ব্যাংক ও এমএফএস অ্যাকাউন্ট রিকনসিলিয়েশন
               </h3>
-              <span className="font-bold text-emerald-700 dark:text-emerald-400 text-sm">
+              <span className="font-bold text-[#1e3a5f] dark:text-sky-400 text-sm">
                 সর্বমোট তরল ক্যাশ: {formatBdCurrency(reconData?.total_liquidity || 0)}
               </span>
             </div>
@@ -785,7 +786,7 @@ export default function ConsolidatedAccountingPage() {
                     <th className="p-[10px]">অ্যাকাউন্ট নাম</th>
                     <th className="p-[10px]">ধরণ</th>
                     <th className="text-right p-[10px]">প্রারম্ভিক স্থিতি</th>
-                    <th className="text-right text-emerald-600 p-[10px]">মোট জমা</th>
+                    <th className="text-right text-[#1e3a5f] p-[10px]">মোট জমা</th>
                     <th className="text-right text-rose-600 p-[10px]">মোট উত্তোলন</th>
                     <th className="text-right p-[10px]">বর্তমান ক্যাশ স্থিতি</th>
                     <th className="text-center p-[10px]">রিকনসিলিয়েশন</th>
@@ -804,7 +805,7 @@ export default function ConsolidatedAccountingPage() {
                       <td className="text-right text-slate-600 dark:text-slate-300 p-[10px]">
                         {formatBdCurrency(acc.opening_balance)}
                       </td>
-                      <td className="text-right font-bold text-emerald-700 dark:text-emerald-400 p-[10px]">
+                      <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
                         (+) {formatBdCurrency(acc.total_inflow)}
                       </td>
                       <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px]">
@@ -814,8 +815,8 @@ export default function ConsolidatedAccountingPage() {
                         {formatBdCurrency(acc.current_balance)}
                       </td>
                       <td className="text-center p-[10px]">
-                        <span className="whitespace-nowrap inline-flex items-center shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        <span className="whitespace-nowrap inline-flex items-center shrink-0 inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300">
+                          <CheckCircle2 className="w-3 h-3 text-[#1e3a5f]" />
                           শতভাগ মিলেছে
                         </span>
                       </td>
@@ -853,9 +854,9 @@ export default function ConsolidatedAccountingPage() {
                   {formatBdCurrency(inventoryData?.business_units_summary.live_layer_farm_valuation || 0)}
                 </div>
               </div>
-              <div className="bg-emerald-50 dark:bg-emerald-950/40 p-3.5 rounded-2xl border border-emerald-200 dark:border-emerald-800/40">
-                <span className="text-emerald-800 dark:text-emerald-300 font-bold">মোট ব্যালেন্স শিট স্টক</span>
-                <div className="font-extrabold text-base text-emerald-700 dark:text-emerald-400 mt-1">
+              <div className="bg-sky-50 dark:bg-sky-950/40 p-3.5 rounded-2xl border border-sky-200 dark:border-[#1e3a5f]/40">
+                <span className="text-[#1e3a5f] dark:text-sky-300 font-bold">মোট ব্যালেন্স শিট স্টক</span>
+                <div className="font-extrabold text-base text-[#1e3a5f] dark:text-sky-400 mt-1">
                   {formatBdCurrency(inventoryData?.total_inventory_valuation || 0)}
                 </div>
               </div>
@@ -891,7 +892,7 @@ export default function ConsolidatedAccountingPage() {
                         <td className="text-right text-slate-600 dark:text-slate-300 p-[10px]">
                           {formatBdCurrency(p.cost_price)}
                         </td>
-                        <td className="text-right font-black text-emerald-700 dark:text-emerald-400 p-[10px]">
+                        <td className="text-right font-black text-[#1e3a5f] dark:text-sky-400 p-[10px]">
                           {formatBdCurrency(p.valuation)}
                         </td>
                       </tr>
@@ -907,7 +908,7 @@ export default function ConsolidatedAccountingPage() {
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               <div className="bg-white dark:bg-slate-900 p-3.5 rounded-2xl border border-slate-200 dark:border-slate-800">
                 <span className="text-slate-400">০ - ৩০ দিন (Current)</span>
-                <div className="font-bold text-sm text-emerald-600 mt-1">
+                <div className="font-bold text-sm text-[#1e3a5f] mt-1">
                   {formatBdCurrency(receivablesData?.aging_summary.current_0_30 || 0)}
                 </div>
               </div>
@@ -968,7 +969,7 @@ export default function ConsolidatedAccountingPage() {
                                   ? "bg-orange-100 text-orange-800 dark:bg-orange-950/60 dark:text-orange-300"
                                   : c.days_overdue > 30
                                     ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
-                                    : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300"
+                                    : "bg-sky-100 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300"
                               }`}
                           >
                             {c.aging_bracket}
@@ -1197,7 +1198,7 @@ export default function ConsolidatedAccountingPage() {
                     value={recAmount}
                     onChange={(e) => setRecAmount(e.target.value)}
                     required
-                    className="h-[42px] w-full px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white font-bold text-emerald-700"
+                    className="h-[42px] w-full px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-white font-bold text-[#1e3a5f]"
                   />
                 </div>
 
@@ -1262,18 +1263,21 @@ export default function ConsolidatedAccountingPage() {
 
       {/* DEDICATED PRINT-ONLY LAYOUT (Strict 10px margin, heading details & tables only) */}
       <div className="print-only text-black bg-white">
-        <div className="border-b-2 border-slate-900 pb-2 mb-3">
-          <div className="flex justify-between items-start">
-            <div>
-              <h1 className="text-lg font-black tracking-tight text-slate-900 m-0">
-                IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
-              </h1>
-              <p className="text-[11px] text-slate-600 font-medium m-0">
-                Quality Products. Trusted Service.
-              </p>
-              <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
-                সমন্বিত আর্থিক লাভ-ক্ষতি প্রতিবেদন (Consolidated Financial Statement)
-              </h2>
+        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3">
+          <div className="flex justify-between items-start gap-3">
+            <div className="flex items-center gap-3">
+              <BrandPrintLogo size="md" />
+              <div>
+                <h1 className="text-lg font-black tracking-tight text-[#1e3a5f] m-0">
+                  IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
+                </h1>
+                <p className="text-[10.5px] text-slate-600 font-medium m-0">
+                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
+                </p>
+                <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
+                  সমন্বিত আর্থিক লাভ-ক্ষতি প্রতিবেদন (Consolidated Financial Statement)
+                </h2>
+              </div>
             </div>
             <div className="text-right text-[10px] text-slate-600">
               <p suppressHydrationWarning>
@@ -1319,10 +1323,10 @@ export default function ConsolidatedAccountingPage() {
                 <td className="text-right font-bold">{formatBdCurrency(pnlData?.cost_of_goods_sold.total_cogs || 0)}</td>
                 <td className="text-right text-[10px]">ফিড, ডিম, বাচ্চা মুরগি ও ঔষধ ব্যয়</td>
               </tr>
-              <tr className="bg-emerald-50 font-bold">
-                <td className="text-emerald-900">মোট গ্রস মুনাফা (Gross Profit)</td>
-                <td className="text-right text-emerald-900 font-black">{formatBdCurrency(pnlData?.gross_profit || 0)}</td>
-                <td className="text-right font-bold text-emerald-800">
+              <tr className="bg-sky-50 font-bold">
+                <td className="text-[#132642]">মোট গ্রস মুনাফা (Gross Profit)</td>
+                <td className="text-right text-[#132642] font-black">{formatBdCurrency(pnlData?.gross_profit || 0)}</td>
+                <td className="text-right font-bold text-[#1e3a5f]">
                   {pnlData?.revenue.net_sales_revenue
                     ? ((pnlData.gross_profit / pnlData.revenue.net_sales_revenue) * 100).toFixed(2)
                     : 0}%
@@ -1363,7 +1367,7 @@ export default function ConsolidatedAccountingPage() {
                   <td className="font-bold">{bu.unit_name}</td>
                   <td className="text-right">{formatBdCurrency(bu.revenue)}</td>
                   <td className="text-right">{formatBdCurrency(bu.cogs)}</td>
-                  <td className="text-right font-bold text-emerald-800">{formatBdCurrency(bu.gross_profit)}</td>
+                  <td className="text-right font-bold text-[#1e3a5f]">{formatBdCurrency(bu.gross_profit)}</td>
                   <td className="text-right">{bu.margin_percent}%</td>
                 </tr>
               ))}

@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState, useMemo } from "react";
 import Image from "next/image";
@@ -76,6 +77,7 @@ export default function InventoryPage() {
   const [categories, setCategories] = useState<OptionItem[]>([]);
   const [brands, setBrands] = useState<OptionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Filters
   const [search, setSearch] = useState("");
@@ -121,6 +123,7 @@ export default function InventoryPage() {
       console.error("Failed to load inventory data:", err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
@@ -179,7 +182,7 @@ export default function InventoryPage() {
     if (!name) return "";
     const lower = name.toLowerCase();
     if (lower.includes("egg") || lower.includes("ডিম")) return "ডিম (Poultry Eggs)";
-    if (lower.includes("fish") || lower.includes("aqua") || lower.includes("মাছ")) return "মাছ ও অ্যাকোয়া (Fisheries)";
+    if (lower.includes("fish") || lower.includes("aqua") || lower.includes("মাছ")) return "মাছের ফিড (Fish Feed)";
     if (lower.includes("feed") || lower.includes("ফিড")) return "পোল্ট্রি ফিড (Poultry Feed)";
     if (lower.includes("chick") || lower.includes("মুরগি") || lower.includes("বাচ্চা")) return "একদিন বয়সী বাচ্চা (DOC Chicks)";
     if (lower.includes("medicine") || lower.includes("ওষুধ")) return "ভেটেরিনারি ওষুধ (Medicine)";
@@ -253,7 +256,7 @@ export default function InventoryPage() {
     setCurrentPage(1);
   };
 
-  if (loading && items.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -264,7 +267,7 @@ export default function InventoryPage() {
       {/* 1. Header (Screen View) */}
       <div className="no-print flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <Package className="w-5 h-5" />
           </div>
           <div>
@@ -323,7 +326,7 @@ export default function InventoryPage() {
             className="h-[38px] px-3.5 rounded-xl border border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
             title="স্টক শিট প্রিন্ট করুন"
           >
-            <Printer className="w-4 h-4 text-emerald-600" />
+            <Printer className="w-4 h-4 text-[#1e3a5f]" />
             <span>প্রিন্ট শিট</span>
           </button>
         </div>
@@ -336,7 +339,7 @@ export default function InventoryPage() {
           <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
             <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
               <span>মোট পণ্য সংখ্যা (SKUs)</span>
-              <Boxes className="w-4 h-4 text-emerald-600" />
+              <Boxes className="w-4 h-4 text-[#1e3a5f]" />
             </div>
             <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
               {summary.total_products} <span className="text-xs font-normal">আইটেম</span>
@@ -362,9 +365,9 @@ export default function InventoryPage() {
           <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
             <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
               <span>বিক্রয়মূল্য (Retail Value)</span>
-              <Package className="w-4 h-4 text-emerald-600" />
+              <Package className="w-4 h-4 text-[#1e3a5f]" />
             </div>
-            <div className="text-xl font-black text-emerald-700 dark:text-emerald-400 mt-1">
+            <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-1">
               {formatBdCurrency(summary.total_retail_valuation)}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5">বর্তমান বিক্রয়মূল্য অনুযায়ী</div>
@@ -379,7 +382,7 @@ export default function InventoryPage() {
             <div className="text-xl font-black text-purple-700 dark:text-purple-400 mt-1">
               {formatBdCurrency(summary.potential_profit)}
             </div>
-            <div className="text-[11px] text-emerald-600 font-bold mt-0.5">
+            <div className="text-[11px] text-[#1e3a5f] font-bold mt-0.5">
               +{summary.total_cost_valuation > 0
                 ? ((summary.potential_profit / summary.total_cost_valuation) * 100).toFixed(1)
                 : 0}% সম্ভাব্য মার্জিন
@@ -393,7 +396,7 @@ export default function InventoryPage() {
         <div className="flex flex-col xl:flex-row items-center justify-between gap-3">
           <div className="grid grid-cols-1 md:flex md:flex-wrap items-center gap-2 md:gap-2.5 w-full xl:w-auto flex-1">
             {/* Search Bar */}
-            <div className="w-full md:w-64 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border border-[#cbd5e1] dark:border-[#334155] focus-within:border-emerald-600 focus-within:ring-1 focus-within:ring-emerald-600/20 transition-all shadow-xs">
+            <div className="w-full md:w-64 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border border-[#cbd5e1] dark:border-[#334155] focus-within:border-[#1e3a5f] focus-within:ring-1 focus-within:ring-[#1e3a5f]/20 transition-all shadow-xs">
               <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
               <input
                 type="text"
@@ -490,7 +493,7 @@ export default function InventoryPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
                 <th className="text-center w-[50px] p-[10px]">ক্রমিক</th>
                 <th className="p-[10px]">পণ্যের বিবরণ ও কোড</th>
                 <th className="p-[10px]">ক্যাটাগরি ও ব্র্যান্ড</th>
@@ -505,7 +508,7 @@ export default function InventoryPage() {
               {loading ? (
                 <tr>
                   <td colSpan={8} className="text-center text-slate-400 p-[10px]">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                     <span>স্টক তথ্য লোড হচ্ছে...</span>
                   </td>
                 </tr>
@@ -531,7 +534,7 @@ export default function InventoryPage() {
                         ) : item.category.includes("Fish") || item.category.includes("মাছ") ? (
                           <Fish className="w-4 h-4 text-sky-600 shrink-0" />
                         ) : item.category.includes("Feed") || item.category.includes("ফিড") ? (
-                          <Boxes className="w-4 h-4 text-emerald-600 shrink-0" />
+                          <Boxes className="w-4 h-4 text-[#1e3a5f] shrink-0" />
                         ) : (
                           <Package className="w-4 h-4 text-slate-500 shrink-0" />
                         )}
@@ -556,7 +559,7 @@ export default function InventoryPage() {
                             ? "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-400"
                             : item.available_quantity <= 10
                             ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-400"
-                            : "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-400"
+                            : "bg-sky-100 text-[#1e3a5f] dark:bg-sky-950 dark:text-sky-400"
                         }`}
                       >
                         {item.unit_breakdown ? item.unit_breakdown.formatted : `${item.available_quantity} ${item.unit}`}
@@ -575,7 +578,7 @@ export default function InventoryPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenAdjust(item)}
-                        className="px-2.5 py-1.5 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 font-bold text-xs flex items-center justify-center gap-1 mx-auto transition-colors cursor-pointer border border-emerald-200 dark:border-emerald-800"
+                        className="px-2.5 py-1.5 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 dark:hover:bg-[#0f1f38]/60 text-[#1e3a5f] dark:text-sky-300 font-bold text-xs flex items-center justify-center gap-1 mx-auto transition-colors cursor-pointer border border-sky-200 dark:border-[#1e3a5f]"
                         title="স্টক সমন্বয় করুন"
                       >
                         <Edit2 className="w-3.5 h-3.5" />
@@ -630,7 +633,7 @@ export default function InventoryPage() {
                       ? "bg-rose-100 text-rose-700"
                       : item.available_quantity <= 10
                       ? "bg-amber-100 text-amber-700"
-                      : "bg-emerald-100 text-emerald-700"
+                      : "bg-sky-100 text-[#1e3a5f]"
                   }`}
                 >
                   {item.unit_breakdown ? item.unit_breakdown.formatted : `${item.available_quantity} ${item.unit}`}
@@ -662,7 +665,7 @@ export default function InventoryPage() {
                 <button
                   type="button"
                   onClick={() => handleOpenAdjust(item)}
-                  className="px-3 py-1.5 rounded-lg bg-emerald-50 text-emerald-700 font-bold text-xs flex items-center gap-1 border border-emerald-200"
+                  className="px-3 py-1.5 rounded-lg bg-sky-50 text-[#1e3a5f] font-bold text-xs flex items-center gap-1 border border-sky-200"
                 >
                   <Edit2 className="w-3.5 h-3.5" />
                   <span>স্টক সমন্বয়</span>
@@ -692,7 +695,7 @@ export default function InventoryPage() {
       {isAdjustModalOpen && selectedItem && (
         <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -723,7 +726,7 @@ export default function InventoryPage() {
                 </div>
                 <div className="flex justify-between text-slate-500">
                   <span>বর্তমান নিবন্ধিত মজুত:</span>
-                  <strong className="font-bold text-emerald-600">
+                  <strong className="font-bold text-[#1e3a5f]">
                     {selectedItem.unit_breakdown ? selectedItem.unit_breakdown.formatted : `${selectedItem.quantity} ${selectedItem.unit}`}
                   </strong>
                 </div>
@@ -741,7 +744,7 @@ export default function InventoryPage() {
                   required
                   value={newQty}
                   onChange={(e) => setNewQty(e.target.value)}
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-emerald-600 text-base focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] text-base focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -774,7 +777,7 @@ export default function InventoryPage() {
                   value={adjustNote}
                   onChange={(e) => setAdjustNote(e.target.value)}
                   placeholder="যেমন: স্টোর ইনস্পেকশনে প্রাপ্ত ফলাফল..."
-                  className="w-full h-[38px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-emerald-600"
+                  className="w-full h-[38px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-800 dark:text-slate-200 focus:outline-none focus:ring-1 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -793,7 +796,7 @@ export default function InventoryPage() {
                 <button
                   type="submit"
                   disabled={adjusting}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {adjusting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>স্টক আপডেট সংরক্ষণ করুন</span>
@@ -810,10 +813,10 @@ export default function InventoryPage() {
         <div className="border-b-2 border-slate-900 pb-2 mb-3">
           <div className="flex justify-between items-start">
             <div className="flex items-center gap-3">
-              <Image src="/logo1.png" alt="IH Poultry Feeds (মেসার্স ইমাম হাসমী)" width={48} height={48} className="object-contain" />
+              <BrandPrintLogo size="md" />
               <div>
-                <h1 className="text-base font-black tracking-tight text-slate-900 m-0">মেসার্স ইমাম হাসমী (IH Poultry Feeds)</h1>
-                <p className="text-[10px] text-slate-600 m-0">কোয়ালিটি প্রোডাক্টস • বিশ্বস্ত সেবা | কেন্দ্রীয় স্টক অডিট শিট</p>
+                <h1 className="text-base font-black tracking-tight text-[#1e3a5f] m-0">মেসার্স ইমাম হাসমী (IH Poultry Feeds)</h1>
+                <p className="text-[10px] text-slate-600 m-0">মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • কেন্দ্রীয় স্টক অডিট শিট</p>
               </div>
             </div>
             <div className="text-right text-[10px] text-slate-600">

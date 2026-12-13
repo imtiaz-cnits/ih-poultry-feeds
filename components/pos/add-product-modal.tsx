@@ -279,38 +279,21 @@ export function AddProductModal({
         return;
       }
 
-      // Non-chicken categories (Eggs / Fish)
+      // Non-chicken categories (Eggs / Feed / Corn / Medicine)
       let autoImgUrl = "/images/products/egg-large.svg";
       const pNameLower = productName.trim().toLowerCase();
 
-      if (
-        categoryId === "3" ||
-        pNameLower.includes("fish") ||
-        pNameLower.includes("mach") ||
-        pNameLower.includes("মাছ") ||
-        pNameLower.includes("রুই") ||
-        pNameLower.includes("কাতলা") ||
-        pNameLower.includes("তেলাপিয়া") ||
-        pNameLower.includes("পাঙ্গাস") ||
-        pNameLower.includes("শিং")
+      if (pNameLower.includes("ফাটা") || pNameLower.includes("ভাঙা") || pNameLower.includes("crack")) {
+        autoImgUrl = "/images/products/egg-cracked.svg";
+      } else if (
+        pNameLower.includes("medium") ||
+        pNameLower.includes("মাঝারি") ||
+        pNameLower.includes("ছোট") ||
+        pNameLower.includes("কোয়েল")
       ) {
-        autoImgUrl =
-          pNameLower.includes("rui") || pNameLower.includes("রুই") || pNameLower.includes("কাতলা")
-            ? "/images/products/fish-rui.svg"
-            : "/images/products/fish-tilapia.svg";
+        autoImgUrl = "/images/products/egg-medium.svg";
       } else {
-        if (pNameLower.includes("ফাটা") || pNameLower.includes("ভাঙা") || pNameLower.includes("crack")) {
-          autoImgUrl = "/images/products/egg-cracked.svg";
-        } else if (
-          pNameLower.includes("medium") ||
-          pNameLower.includes("মাঝারি") ||
-          pNameLower.includes("ছোট") ||
-          pNameLower.includes("কোয়েল")
-        ) {
-          autoImgUrl = "/images/products/egg-medium.svg";
-        } else {
-          autoImgUrl = "/images/products/egg-large.svg";
-        }
+        autoImgUrl = "/images/products/egg-large.svg";
       }
 
       const payload = {
@@ -353,7 +336,7 @@ export function AddProductModal({
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-lg overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-150">
         {/* MODAL HEADER */}
-        <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
+        <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
               <PackagePlus className="w-4.5 h-4.5 text-white" />
@@ -362,8 +345,8 @@ export function AddProductModal({
               <h2 className="text-sm sm:text-base font-black leading-tight text-white">
                 নতুন পণ্য যুক্ত করুন (Add Product)
               </h2>
-              <p className="text-[11px] text-emerald-100 font-medium">
-                পোল্ট্রি মুরগি, ডিম বা মাছ পণ্য সরাসরি ইনভেন্টরিতে অন্তর্ভুক্ত করুন
+              <p className="text-[11px] text-sky-100 font-medium">
+                ফিড (মুরগি/মাছ), ভুট্টা, ডিম, বাচ্চা বা ঔষধ সরাসরি ইনভেন্টরিতে অন্তর্ভুক্ত করুন
               </p>
             </div>
           </div>
@@ -408,10 +391,10 @@ export function AddProductModal({
 
           {/* CHICKEN STOCK SHED DATA PANEL (Visible when মুরগি category is selected) */}
           {isChickenCategory && (
-            <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/50 dark:bg-emerald-950/20 p-3.5 space-y-3">
+            <div className="rounded-xl border border-sky-200 dark:border-[#1e3a5f]/60 bg-sky-50/50 dark:bg-sky-950/20 p-3.5 space-y-3">
               <div className="flex items-center justify-between">
-                <span className="font-bold text-emerald-900 dark:text-emerald-300 flex items-center gap-1.5">
-                  <Home className="w-3.5 h-3.5 text-emerald-700" />
+                <span className="font-bold text-[#132642] dark:text-sky-300 flex items-center gap-1.5">
+                  <Home className="w-3.5 h-3.5 text-[#1e3a5f]" />
                   <span>মুরগির স্টক ও শেডভিত্তিক হিসাব ({chickenSheds.length} টি শেড)</span>
                 </span>
                 <span className="text-[10px] text-slate-500 font-semibold">
@@ -437,14 +420,14 @@ export function AddProductModal({
                           onClick={() => applyShedSelection(shed)}
                           className={`w-full text-left p-2 rounded-lg border transition-all flex items-center justify-between gap-2 cursor-pointer ${
                             isSelected
-                              ? "bg-white dark:bg-slate-900 border-emerald-600 ring-1 ring-emerald-600 shadow-2xs"
-                              : "bg-white/70 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 hover:border-emerald-400"
+                              ? "bg-white dark:bg-slate-900 border-[#1e3a5f] ring-1 ring-[#1e3a5f] shadow-2xs"
+                              : "bg-white/70 dark:bg-slate-900/50 border-slate-200 dark:border-slate-700 hover:border-sky-400"
                           }`}
                         >
                           <div className="min-w-0">
                             <div className="font-bold text-slate-900 dark:text-white truncate flex items-center gap-1.5">
                               <span>{shed.shed_name}</span>
-                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-emerald-100 dark:bg-emerald-900/60 text-emerald-800 dark:text-emerald-300">
+                              <span className="text-[10px] px-1.5 py-0.2 rounded bg-sky-100 dark:bg-[#0f1f38]/60 text-[#1e3a5f] dark:text-sky-300">
                                 {shed.breed}
                               </span>
                             </div>
@@ -454,7 +437,7 @@ export function AddProductModal({
                             </div>
                           </div>
                           <div className="text-right shrink-0">
-                            <div className="font-black text-emerald-700 dark:text-emerald-400 text-xs">
+                            <div className="font-black text-[#1e3a5f] dark:text-sky-400 text-xs">
                               {shed.current_birds} টি
                             </div>
                             {shed.linked_product && (
@@ -518,7 +501,7 @@ export function AddProductModal({
               placeholder="যেমন: লেয়ার লাল ডিম (গ্রেড এ), বড় মুরগি"
               value={productName}
               onChange={(e) => setProductName(e.target.value)}
-              className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-all text-xs"
+              className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] transition-all text-xs"
             />
           </div>
 
@@ -536,7 +519,7 @@ export function AddProductModal({
                 placeholder="0.00"
                 value={sellPrice}
                 onChange={(e) => setSellPrice(e.target.value)}
-                className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-black text-emerald-700 dark:text-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-all text-xs"
+                className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] dark:text-sky-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] transition-all text-xs"
               />
             </div>
 
@@ -551,7 +534,7 @@ export function AddProductModal({
                 placeholder="0.00"
                 value={costPrice}
                 onChange={(e) => setCostPrice(e.target.value)}
-                className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-all text-xs"
+                className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] transition-all text-xs"
               />
             </div>
           </div>
@@ -572,7 +555,7 @@ export function AddProductModal({
                 placeholder="100"
                 value={quantity}
                 onChange={(e) => setQuantity(e.target.value)}
-                className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-all text-xs"
+                className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] transition-all text-xs"
               />
             </div>
 
@@ -585,7 +568,7 @@ export function AddProductModal({
                 placeholder="খালি রাখলে স্বয়ংক্রিয় তৈরি হবে"
                 value={productCode}
                 onChange={(e) => setProductCode(e.target.value)}
-                className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-emerald-600 transition-all"
+                className="w-full h-[42px] px-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100 font-mono text-xs focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] transition-all"
               />
             </div>
           </div>
@@ -603,7 +586,7 @@ export function AddProductModal({
             <button
               type="submit"
               disabled={loading || (isChickenCategory && chickenSheds.length === 0)}
-              className="h-[40px] px-5 rounded-xl bg-[#166534] hover:bg-[#14532d] text-white font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+              className="h-[40px] px-5 rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold flex items-center gap-1.5 shadow-sm transition-all cursor-pointer active:scale-95 disabled:opacity-50"
             >
               {loading ? (
                 <>

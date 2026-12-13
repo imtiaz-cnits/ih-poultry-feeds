@@ -51,6 +51,7 @@ export default function StaffPage() {
   const [staffList, setStaffList] = useState<StaffMember[]>([]);
   const [expenseTypes, setExpenseTypes] = useState<ExpenseType[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -87,9 +88,9 @@ export default function StaffPage() {
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
-  const loadData = async () => {
+  const loadData = async (silent?: boolean | unknown) => {
     try {
-      setLoading(true);
+      if (silent !== true) setLoading(true);
       const url = search
         ? `/api/staff?search=${encodeURIComponent(search)}`
         : "/api/staff";
@@ -114,11 +115,15 @@ export default function StaffPage() {
       console.error("Failed to load staff list", err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
   useEffect(() => {
-    loadData();
+    const timer = setTimeout(() => {
+      loadData(hasLoaded);
+    }, hasLoaded ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [search]);
 
   // Handle Staff Modal
@@ -295,7 +300,7 @@ export default function StaffPage() {
     0
   );
 
-  if (loading && staffList.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -306,7 +311,7 @@ export default function StaffPage() {
       {/* 1. Page Header & Actions */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <Users className="w-5 h-5" />
           </div>
           <div>
@@ -324,12 +329,12 @@ export default function StaffPage() {
             href="/expenses"
             className="h-[38px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors border border-slate-200 dark:border-slate-700 cursor-pointer shadow-xs"
           >
-            <ArrowLeft className="w-4 h-4 text-emerald-600" />
+            <ArrowLeft className="w-4 h-4 text-[#1e3a5f]" />
             <span>খরচে ফিরে যান</span>
           </Link>
           <button
             onClick={handleOpenAdd}
-            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>নতুন কর্মচারী নিবন্ধন</span>
@@ -342,7 +347,7 @@ export default function StaffPage() {
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
             <span>মোট রেজিস্টার্ড কর্মচারী</span>
-            <Users className="w-4 h-4 text-emerald-600" />
+            <Users className="w-4 h-4 text-[#1e3a5f]" />
           </div>
           <div className="text-xl font-black text-slate-900 dark:text-white mt-1">
             {totalStaff}
@@ -353,9 +358,9 @@ export default function StaffPage() {
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
             <span>অনুমোদিত অ্যাকাউন্ট (Active)</span>
-            <UserCheck className="w-4 h-4 text-emerald-600" />
+            <UserCheck className="w-4 h-4 text-[#1e3a5f]" />
           </div>
-          <div className="text-xl font-black text-emerald-600 mt-1">
+          <div className="text-xl font-black text-[#1e3a5f] mt-1">
             {activeStaff}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
@@ -388,7 +393,7 @@ export default function StaffPage() {
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
@@ -397,12 +402,12 @@ export default function StaffPage() {
         </div>
       </div>
 
-      {/* 4. Desktop Table (Rule 5.3 & 5.4: Solid Emerald Header #15803d) */}
+      {/* 4. Desktop Table (Rule 5.3 & 5.4: Solid Emerald Header #274c77) */}
       <div className="hidden md:block bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
                 <th className="w-12 text-center p-[10px]">ক্র: নং</th>
                 <th className="p-[10px]">কর্মচারীর নাম ও যোগাযোগ</th>
                 <th className="text-center p-[10px]">পদবী / ভূমিকা</th>
@@ -416,7 +421,7 @@ export default function StaffPage() {
               {loading ? (
                 <tr>
                   <td colSpan={7} className="text-center text-slate-400 p-[10px]">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                     <span>Loading staff directory...</span>
                   </td>
                 </tr>
@@ -437,7 +442,7 @@ export default function StaffPage() {
                     </td>
                     <td className="p-[10px]">
                       <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
-                        <div className="w-7 h-7 rounded-lg bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 flex items-center justify-center font-black text-xs shrink-0">
+                        <div className="w-7 h-7 rounded-lg bg-sky-100 dark:bg-sky-950/60 text-[#1e3a5f] dark:text-sky-300 flex items-center justify-center font-black text-xs shrink-0">
                           {item.name.charAt(0).toUpperCase()}
                         </div>
                         <div>
@@ -458,19 +463,19 @@ export default function StaffPage() {
                       </div>
                     </td>
                     <td className="text-center p-[10px]">
-                      <span className="whitespace-nowrap inline-flex items-center shrink-0 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-emerald-50 dark:bg-emerald-950/80 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700">
+                      <span className="whitespace-nowrap inline-flex items-center shrink-0 inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-sky-50 dark:bg-sky-950/80 text-[#1e3a5f] dark:text-sky-300 border border-sky-200 dark:border-[#1e3a5f]">
                         {item.role}
                       </span>
                     </td>
                     <td className="text-center p-[10px]">
                       <span
                         className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${item.status === "approved"
-                          ? "bg-emerald-100 dark:bg-emerald-950/80 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700"
+                          ? "bg-sky-100 dark:bg-sky-950/80 text-[#1e3a5f] dark:text-sky-300 border border-sky-300 dark:border-[#1e3a5f]"
                           : "bg-amber-100 dark:bg-amber-950/80 text-amber-700 dark:text-amber-300 border border-amber-300"
                           }`}
                       >
                         {item.status === "approved" ? (
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                          <CheckCircle2 className="w-3 h-3 text-[#1e3a5f]" />
                         ) : (
                           <XCircle className="w-3 h-3 text-amber-500" />
                         )}
@@ -488,7 +493,7 @@ export default function StaffPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenPayout(item)}
-                          className="h-7 px-2 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
+                          className="h-7 px-2 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/60 text-[#1e3a5f] dark:text-sky-300 border border-sky-200 dark:border-[#1e3a5f] text-[10px] font-bold flex items-center gap-1 transition-colors cursor-pointer"
                           title="বেতন বা অগ্রিম প্রদান করুন (Disburse Salary / Advance)"
                         >
                           <Banknote className="w-3.5 h-3.5" />
@@ -551,7 +556,7 @@ export default function StaffPage() {
                 </h3>
                 <p className="text-[11px] text-slate-500">{item.mobile}</p>
               </div>
-              <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-emerald-100 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300">
+              <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[9px] font-extrabold uppercase bg-sky-100 dark:bg-sky-950 text-[#1e3a5f] dark:text-sky-300">
                 {item.role}
               </span>
             </div>
@@ -567,7 +572,7 @@ export default function StaffPage() {
               <button
                 type="button"
                 onClick={() => handleOpenPayout(item)}
-                className="h-[30px] w-full px-3 rounded-lg bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1"
+                className="h-[30px] w-full px-3 rounded-lg bg-[#1e3a5f] text-white text-xs font-bold flex items-center justify-center gap-1"
               >
                 <Banknote className="w-3.5 h-3.5" />
                 <span>Pay Salary</span>
@@ -614,8 +619,8 @@ export default function StaffPage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            {/* Sticky Header: Solid Emerald #15803d, Circular Red Close #dc2626 */}
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            {/* Sticky Header: Solid Emerald #274c77, Circular Red Close #dc2626 */}
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Users className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -650,7 +655,7 @@ export default function StaffPage() {
                     placeholder="যেমন: মো: কবির হোসেন"
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
@@ -666,7 +671,7 @@ export default function StaffPage() {
                       placeholder="017XXXXXXXX"
                       value={formData.mobile}
                       onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
-                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                     />
                   </div>
 
@@ -680,7 +685,7 @@ export default function StaffPage() {
                       placeholder="optional@gmail.com"
                       value={formData.email}
                       onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] disabled:opacity-60 disabled:cursor-not-allowed"
                     />
                   </div>
                 </div>
@@ -742,11 +747,11 @@ export default function StaffPage() {
                     required={!selectedStaff}
                     value={formData.password}
                     onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
-                {/* Sticky Footer: Cancel Red #dc2626, Save Emerald #15803d */}
+                {/* Sticky Footer: Cancel Red #dc2626, Save Emerald #274c77 */}
               </div>
 
               {/* Sticky Flush Footer */}
@@ -762,7 +767,7 @@ export default function StaffPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{selectedStaff ? "তথ্য আপডেট করুন (Update Staff)" : "স্টাফ সংরক্ষণ করুন (Save Staff Member)"}</span>
@@ -777,7 +782,7 @@ export default function StaffPage() {
       {isPayoutModalOpen && payoutStaff && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Banknote className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -864,7 +869,7 @@ export default function StaffPage() {
                       onChange={(e) =>
                         setPayoutData({ ...payoutData, expense_amount: e.target.value })
                       }
-                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-rose-600 text-base focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-rose-600 text-base focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                     />
                   </div>
 
@@ -892,7 +897,7 @@ export default function StaffPage() {
                     onChange={(e) =>
                       setPayoutData({ ...payoutData, expense_details: e.target.value })
                     }
-                    className="w-full p-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+                    className="w-full p-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
 
@@ -911,7 +916,7 @@ export default function StaffPage() {
                 <button
                   type="submit"
                   disabled={savingPayout}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {savingPayout && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>পরিশোধ নিশ্চিত করুন (Confirm Payout)</span>

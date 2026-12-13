@@ -1,7 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { getAuthUser } from "@/lib/auth";
 import { recordActivity } from "@/lib/audit-service";
+import { BRAND } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -169,6 +171,11 @@ export async function GET(
         nid: customer.nid,
         address_details: customer.address_details,
         previous_due_amount: currentDue,
+        customer_status: customer.customer_status || "ACTIVE",
+        credit_limit: Number(customer.credit_limit || BRAND.DEFAULT_DUE_LIMIT),
+        is_over_limit: currentDue >= Number(customer.credit_limit || BRAND.DEFAULT_DUE_LIMIT) && currentDue > 0,
+        closed_at: customer.closed_at,
+        note: customer.note || "",
         created_at: customer.created_at,
         kpi: {
           total_orders: totalOrders,
@@ -226,7 +233,24 @@ export async function PUT(
     const custId = BigInt(id);
     const body = await req.json();
 
-    const { customer_name, mobile, address_details, email, nid, previous_due_amount } = body;
+    const {
+      customer_name,
+      mobile,
+      address_details,
+      email,
+      nid,
+      previous_due_amount,
+      customer_status,
+      credit_limit,
+      note,
+    } = body;
+
+    const effStatus =
+      customer_status !== undefined
+        ? String(customer_status).toUpperCase() === "CLOSED"
+          ? "CLOSED"
+          : "ACTIVE"
+        : undefined;
 
     const updated = await prisma.customers.update({
       where: { id: custId },
@@ -238,6 +262,14 @@ export async function PUT(
         nid: nid !== undefined ? (nid ? nid.trim() : null) : undefined,
         previous_due_amount:
           previous_due_amount !== undefined ? String(previous_due_amount) : undefined,
+        customer_status: effStatus,
+        closed_at:
+          effStatus === "CLOSED" ? new Date() : effStatus === "ACTIVE" ? null : undefined,
+        credit_limit:
+          credit_limit !== undefined && Number(credit_limit) > 0
+            ? new Prisma.Decimal(Number(credit_limit).toFixed(2))
+            : undefined,
+        note: note !== undefined ? (note ? String(note).trim() : null) : undefined,
       },
     });
 
@@ -261,6 +293,8 @@ export async function PUT(
         id: Number(updated.id),
         user_id: Number(updated.user_id),
         previous_due_amount: parseFloat(updated.previous_due_amount || "0"),
+        customer_status: updated.customer_status || "ACTIVE",
+        credit_limit: Number(updated.credit_limit || BRAND.DEFAULT_DUE_LIMIT),
       },
     });
 

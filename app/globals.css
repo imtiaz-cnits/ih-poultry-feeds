@@ -78,6 +78,7 @@ main,
 }
 
 /* Table Header Standard: Royal Grain Navy Gradient with Subtle Gold Bottom Accent */
+table thead,
 table thead tr,
 .table-header-brand,
 .table-header-emerald {
@@ -87,6 +88,7 @@ table thead tr,
 }
 
 table thead th {
+  background-color: transparent !important;
   color: #ffffff !important;
 }
 
@@ -126,43 +128,30 @@ table thead th {
   background-color: #b45309 !important;
 }
 
-/* Accent Teal Tag Utilities */
+/* Accent Tag Utilities */
 .bg-accent-tag {
-  background-color: #0d9488 !important;
+  background-color: #1e3a5f !important;
   color: #ffffff !important;
 }
 
-/* Harmonize legacy primary button hex tokens across inherited pages to Royal Grain Navy */
-[class*="bg-[#166534]"],
-[class*="from-[#14532d]"],
-[class*="from-[#166534]"],
-[class*="bg-[#15803d]"] {
-  background: linear-gradient(135deg, #132642 0%, #1e3a5f 55%, #274c77 100%) !important;
-  color: #ffffff !important;
+/* Guarantee crisp white text & icons on all solid Royal Grain Navy blue backgrounds in light mode */
+html:not(.dark) .bg-\[\#1e3a5f\],
+html:not(.dark) .bg-\[\#1E3A5F\],
+html:not(.dark) .bg-\[\#132642\],
+html:not(.dark) .bg-\[\#274c77\],
+html:not(.dark) .bg-\[\#1b365d\],
+html:not(.dark) .table-header-brand,
+html:not(.dark) .modal-header-brand {
+  color: #ffffff;
 }
 
-[class*="bg-[#166534]"]:hover,
-[class*="from-[#14532d]"]:hover,
-[class*="from-[#166534]"]:hover,
-[class*="bg-[#15803d]"]:hover {
-  background: linear-gradient(135deg, #0d1b30 0%, #132642 55%, #1e3a5f 100%) !important;
-}
-
-[class*="text-[#166534]"] {
-  color: #1e3a5f !important;
-}
-
-.dark [class*="text-[#166534]"] {
-  color: #93c5fd !important;
-}
-
-/* Brand Tints & Focus Rings */
-[class*="focus:border-emerald-600"]:focus {
-  border-color: #1e3a5f !important;
-}
-
-[class*="focus-within:border-emerald-600"]:focus-within {
-  border-color: #1e3a5f !important;
+html:not(.dark) .modal-header-brand h1,
+html:not(.dark) .modal-header-brand h2,
+html:not(.dark) .modal-header-brand h3,
+html:not(.dark) .modal-header-brand h4,
+html:not(.dark) .modal-header-brand p,
+html:not(.dark) .modal-header-brand span:not([class*="text-amber"]):not([class*="text-rose"]):not([class*="text-red"]) {
+  color: #ffffff;
 }
 
 /* Sleek Modern Dropdown & Panel Scrollbar */
@@ -272,6 +261,12 @@ textarea:focus-visible {
   size: auto;
 }
 
+@media screen {
+  .modal-print-portal {
+    display: none !important;
+  }
+}
+
 @media print {
   @page {
     margin: 10px !important;
@@ -283,8 +278,62 @@ textarea:focus-visible {
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
+  }
+
+  /* When a print modal (Cash Memo, Challan, Driver/Loader Statement) is open,
+     hide EVERY other element on the page so zero overlay, backdrop, or background UI bleeds into print! */
+  body.has-modal-print > *:not(.modal-print-portal) {
+    display: none !important;
+  }
+
+  .modal-print-portal {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 6px !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Clean modal voucher print support (Purchase Voucher, Return Voucher, etc.) */
+  body:has([data-print-modal]):not(.has-modal-print) * {
+    visibility: hidden !important;
+  }
+  body:has([data-print-modal]):not(.has-modal-print) [data-print-modal],
+  body:has([data-print-modal]):not(.has-modal-print) [data-print-modal] * {
+    visibility: visible !important;
+  }
+  body:has([data-print-modal]):not(.has-modal-print) [data-print-modal] {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 8px !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+  }
+  body:has([data-print-modal]):not(.has-modal-print) [data-print-modal] .no-print,
+  body:has([data-print-modal]):not(.has-modal-print) [data-print-modal] .print\:hidden {
+    display: none !important;
+    visibility: hidden !important;
   }
 
   header,
@@ -300,6 +349,26 @@ textarea:focus-visible {
     display: none !important;
   }
 
+  /* Strip sidebar offset, card chrome, shadows, and rounded frames in print */
+  main,
+  [class*="lg:ml-"] {
+    margin-left: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    background: #ffffff !important;
+  }
+
+  .card,
+  .shadow-xs,
+  .shadow-sm,
+  .shadow-md,
+  .shadow-lg,
+  .shadow-xl,
+  .shadow-2xl {
+    box-shadow: none !important;
+  }
+
   .print-only {
     display: block !important;
     width: 100% !important;
@@ -307,6 +376,8 @@ textarea:focus-visible {
     padding: 0 !important;
     background: #ffffff !important;
     color: #000000 !important;
+    border: none !important;
+    box-shadow: none !important;
   }
 
   table {
@@ -317,6 +388,15 @@ textarea:focus-visible {
 
   thead {
     display: table-header-group !important;
+  }
+
+  table thead,
+  table thead tr,
+  table thead th {
+    background: #1e3a5f !important;
+    color: #ffffff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   tfoot {

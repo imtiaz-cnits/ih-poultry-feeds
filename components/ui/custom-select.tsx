@@ -201,14 +201,15 @@ export function CustomSelect({
   // Determine whether search box should be shown (more than searchThreshold items)
   const showSearch = normalizedOptions.length > searchThreshold;
 
-  // Filter options based on search query
+  // Filter options based on search query (matches label, subLabel, or badge)
   const filteredOptions = useMemo(() => {
     if (!showSearch || !searchQuery.trim()) return normalizedOptions;
     const q = searchQuery.toLowerCase().trim();
     return normalizedOptions.filter(
       (opt) =>
         opt.label.toLowerCase().includes(q) ||
-        (opt.subLabel && opt.subLabel.toLowerCase().includes(q))
+        (opt.subLabel && opt.subLabel.toLowerCase().includes(q)) ||
+        (opt.badge && opt.badge.toLowerCase().includes(q))
     );
   }, [normalizedOptions, searchQuery, showSearch]);
 
@@ -272,22 +273,22 @@ export function CustomSelect({
             setSearchQuery("");
           }
         }}
-        className={`w-full border-[1.5px] flex items-center justify-between gap-1.5 transition-all cursor-pointer shadow-2xs select-none text-left ${triggerClassName ? triggerClassName : "min-h-[42px] px-3.5 rounded-xl"} ${
+        className={`w-full border-[1.5px] px-3 rounded-xl flex items-center justify-between gap-2 transition-all cursor-pointer shadow-2xs select-none text-left ${triggerClassName ? triggerClassName : "min-h-[42px]"} ${
           disabled
             ? "opacity-50 cursor-not-allowed bg-slate-100 dark:bg-slate-800 border-[#cbd5e1] dark:border-[#334155]"
             : isOpen
-            ? "border-emerald-600 ring-2 ring-emerald-600/20 bg-emerald-50/20 dark:bg-emerald-950/20"
-            : "border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-[#1e293b] hover:border-emerald-500 hover:bg-slate-50 dark:hover:bg-slate-800/80"
+            ? "border-[#1e3a5f] ring-2 ring-[#1e3a5f]/20 bg-sky-50/40 dark:bg-slate-800"
+            : "border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-[#1e293b] hover:border-[#1e3a5f] hover:bg-slate-50 dark:hover:bg-slate-800/80"
         }`}
       >
-        <div className="flex items-center gap-2 min-w-0 flex-1 truncate">
+        <div className="flex items-center gap-1.5 min-w-0 flex-1 overflow-hidden">
           {selectedOption ? (
-            <div className="truncate">
+            <div className="truncate w-full">
               <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
                 {selectedOption.label}
               </span>
               {selectedOption.subLabel && (
-                <span className="text-[11px] text-slate-400 dark:text-slate-400 ml-1.5">
+                <span className="text-[11px] text-slate-500 dark:text-slate-400 ml-1.5">
                   ({selectedOption.subLabel})
                 </span>
               )}
@@ -301,7 +302,7 @@ export function CustomSelect({
 
         <ChevronDown
           className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-150 ${
-            isOpen ? "rotate-180 text-emerald-600" : ""
+            isOpen ? "rotate-180 text-[#1e3a5f] dark:text-amber-400" : ""
           }`}
         />
       </button>
@@ -372,10 +373,10 @@ export function CustomSelect({
                 <input
                   ref={searchInputRef}
                   type="text"
-                  placeholder="Search..."
+                  placeholder="খুঁজুন (Search)..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full h-[34px] pl-8.5 pr-8 text-xs font-medium rounded-xl border border-[#cbd5e1] dark:border-[#334155] bg-slate-50 dark:bg-[#1e293b] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-emerald-600 focus:ring-1 focus:ring-emerald-600/30 transition-all"
+                  className="w-full h-[34px] pl-8.5 pr-8 text-xs font-medium rounded-xl border border-[#cbd5e1] dark:border-[#334155] bg-slate-50 dark:bg-[#1e293b] text-slate-800 dark:text-slate-100 placeholder:text-slate-400 focus:outline-none focus:border-[#1e3a5f] focus:ring-1 focus:ring-[#1e3a5f]/30 transition-all"
                 />
                 {searchQuery && (
                   <button
@@ -404,8 +405,8 @@ export function CustomSelect({
                       onClick={() => handleSelect(opt.value)}
                       className={`px-3.5 py-2.5 min-h-[38px] rounded-xl text-xs cursor-pointer flex items-center justify-between transition-colors ${
                         isSelected
-                          ? "bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold shadow-xs"
-                          : "hover:bg-emerald-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100"
+                          ? "bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold shadow-xs"
+                          : "hover:bg-sky-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100"
                       }`}
                     >
                       <div className="w-full min-w-0">
@@ -436,7 +437,7 @@ export function CustomSelect({
                                 className={`text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 whitespace-nowrap ${
                                   isSelected
                                     ? "bg-white/20 text-white"
-                                    : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300"
+                                    : "bg-sky-100 text-[#1e3a5f] dark:bg-sky-950 dark:text-sky-300"
                                 }`}
                               >
                                 {opt.badge}

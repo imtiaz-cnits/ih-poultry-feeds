@@ -297,7 +297,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-xs animate-in fade-in duration-150">
       <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-slate-200 dark:border-slate-800 shadow-2xl w-full max-w-2xl md:max-w-3xl lg:max-w-4xl overflow-hidden flex flex-col max-h-[92vh] animate-in zoom-in-95 duration-150">
         {/* MODAL HEADER */}
-        <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
+        <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
           <div className="flex items-center gap-2.5">
             <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center">
               <ArrowRightLeft className="w-4.5 h-4.5 text-white" />
@@ -306,7 +306,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
               <h2 className="text-sm sm:text-base font-black leading-tight text-white">
                 পণ্য বিনিময় ও সমন্বয় <span className="hidden sm:inline">(Feed &amp; Egg Multi-Settlement)</span>
               </h2>
-              <p className="text-[11px] text-emerald-100 font-medium">
+              <p className="text-[11px] text-sky-100 font-medium">
                 ফিড ক্রয়ের বিপরীতে ডিম (খাঁচা/হালি/পিস) ও নগদ টাকা সমন্বয়
               </p>
             </div>
@@ -327,7 +327,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
           <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 space-y-2.5">
             <div className="flex items-center justify-between">
               <label className="text-xs font-bold text-slate-700 dark:text-slate-300 flex items-center gap-1.5">
-                <User className="w-3.5 h-3.5 text-emerald-700" />
+                <User className="w-3.5 h-3.5 text-[#1e3a5f]" />
                 <span>পার্টি নির্বাচন করুন:</span>
               </label>
 
@@ -341,7 +341,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
                   }}
                   className={`px-3 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
                     partyType === "SUPPLIER"
-                      ? "bg-[#166534] text-white shadow-2xs"
+                      ? "bg-[#1e3a5f] text-white shadow-2xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                   }`}
                 >
@@ -356,7 +356,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
                   }}
                   className={`px-3 py-1 rounded-md transition-all cursor-pointer flex items-center gap-1.5 ${
                     partyType === "CUSTOMER"
-                      ? "bg-[#166534] text-white shadow-2xs"
+                      ? "bg-[#1e3a5f] text-white shadow-2xs"
                       : "text-slate-600 dark:text-slate-400 hover:text-slate-900"
                   }`}
                 >
@@ -389,7 +389,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
                 </span>
                 <span>
                   পূর্বের ব্যালেন্স:{" "}
-                  <strong className={selectedParty.dueAmount > 0 ? "text-rose-600 dark:text-rose-400 font-black" : "text-emerald-600 font-bold"}>
+                  <strong className={selectedParty.dueAmount > 0 ? "text-rose-600 dark:text-rose-400 font-black" : "text-[#1e3a5f] font-bold"}>
                     {formatBdCurrency(selectedParty.dueAmount)}
                   </strong>
                 </span>
@@ -481,7 +481,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
             <div
               className={`p-3.5 rounded-xl border transition-all ${
                 eggEnabled
-                  ? "bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-300 dark:border-emerald-800"
+                  ? "bg-sky-50/60 dark:bg-sky-950/20 border-sky-300 dark:border-[#1e3a5f]"
                   : "bg-slate-50 dark:bg-slate-900/40 border-slate-200 dark:border-slate-800 opacity-70"
               }`}
             >
@@ -491,16 +491,16 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
                     type="checkbox"
                     checked={eggEnabled}
                     onChange={(e) => setEggEnabled(e.target.checked)}
-                    className="w-4 h-4 rounded text-emerald-600 accent-[#166534]"
+                    className="w-4 h-4 rounded text-[#1e3a5f] accent-[#1e3a5f]"
                   />
-                  <span className="text-xs font-bold text-emerald-900 dark:text-emerald-200 flex items-center gap-1.5">
-                    <Egg className="w-3.5 h-3.5 text-emerald-600" />
+                  <span className="text-xs font-bold text-[#132642] dark:text-sky-200 flex items-center gap-1.5">
+                    <Egg className="w-3.5 h-3.5 text-[#1e3a5f]" />
                     ১. ডিম বিনিময়
                   </span>
                 </label>
 
                 {eggEnabled && (
-                  <div className="flex items-center gap-1 bg-white dark:bg-slate-800 rounded-lg p-0.5 border border-emerald-200 dark:border-slate-700 text-[10.5px] font-bold">
+                  <div className="flex items-center gap-1 bg-white dark:bg-slate-800 rounded-lg p-0.5 border border-sky-200 dark:border-slate-700 text-[10.5px] font-bold">
                     {[
                       { id: "trays", label: "খাঁচা (৩০)" },
                       { id: "halis", label: "হালি (৪)" },
@@ -512,7 +512,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
                         type="button"
                         onClick={() => setEggUnit(u.id as any)}
                         className={`px-2 py-0.5 rounded cursor-pointer ${
-                          eggUnit === u.id ? "bg-emerald-700 text-white" : "text-slate-600 dark:text-slate-300"
+                          eggUnit === u.id ? "bg-[#1e3a5f] text-white" : "text-slate-600 dark:text-slate-300"
                         }`}
                       >
                         {u.label}
@@ -534,7 +534,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
                       step="any"
                       value={eggQty}
                       onChange={(e) => setEggQty(parseFloat(e.target.value) || 0)}
-                      className="w-full h-[38px] px-3 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
+                      className="w-full h-[38px] px-3 rounded-lg border border-sky-300 dark:border-[#1e3a5f] bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
                     />
                   </div>
 
@@ -548,7 +548,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
                       step="0.1"
                       value={ratePerEgg}
                       onChange={(e) => setRatePerEgg(parseFloat(e.target.value) || 0)}
-                      className="w-full h-[38px] px-3 rounded-lg border border-emerald-300 dark:border-emerald-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
+                      className="w-full h-[38px] px-3 rounded-lg border border-sky-300 dark:border-[#1e3a5f] bg-white dark:bg-slate-800 text-xs font-bold text-slate-800 dark:text-slate-100 focus:outline-none"
                     />
                   </div>
 
@@ -560,7 +560,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
                       type="text"
                       readOnly
                       value={formatBdCurrency(eggTotalValue)}
-                      className="w-full h-[38px] px-3 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-100/60 dark:bg-emerald-900/30 text-xs font-black text-emerald-900 dark:text-emerald-200 focus:outline-none text-right"
+                      className="w-full h-[38px] px-3 rounded-lg border border-sky-200 dark:border-[#1e3a5f] bg-sky-100/60 dark:bg-[#0f1f38]/30 text-xs font-black text-[#132642] dark:text-sky-200 focus:outline-none text-right"
                     />
                   </div>
                 </div>
@@ -732,12 +732,12 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
             </div>
 
             {/* Box 2: Total Deductions */}
-            <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 flex flex-col justify-between">
-              <span className="text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+            <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-sky-950/40 border border-sky-200 dark:border-[#1e3a5f] flex flex-col justify-between">
+              <span className="text-[11px] font-bold text-[#1e3a5f] dark:text-sky-300">
                 মোট সমন্বয় কর্তন
               </span>
-              <span className="font-black text-emerald-700 dark:text-emerald-400 text-sm sm:text-base mt-1 whitespace-nowrap">- {formatBdCurrency(totalSettlementValue)}</span>
-              <div className="text-[10px] text-emerald-600/80 dark:text-emerald-400/80 mt-0.5 truncate">
+              <span className="font-black text-[#1e3a5f] dark:text-sky-400 text-sm sm:text-base mt-1 whitespace-nowrap">- {formatBdCurrency(totalSettlementValue)}</span>
+              <div className="text-[10px] text-[#1e3a5f]/80 dark:text-sky-400/80 mt-0.5 truncate">
                 ডিম {formatBdCurrency(eggTotalValue)} + নগদ {formatBdCurrency(cashTotalValue)}
               </div>
             </div>
@@ -747,7 +747,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
               className={`p-3 rounded-xl border flex flex-col justify-between ${
                 netRemaining > 0
                   ? "bg-amber-50/70 dark:bg-amber-950/40 border-amber-200 dark:border-amber-800"
-                  : "bg-emerald-50/70 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800"
+                  : "bg-sky-50/70 dark:bg-sky-950/40 border-sky-200 dark:border-[#1e3a5f]"
               }`}
             >
               <span className="text-[11px] font-bold text-slate-600 dark:text-slate-400">
@@ -756,7 +756,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
               <div className="flex items-center justify-between gap-1.5 mt-1 flex-wrap">
                 <span
                   className={`font-black text-sm sm:text-base whitespace-nowrap ${
-                    netRemaining > 0 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400"
+                    netRemaining > 0 ? "text-amber-700 dark:text-amber-400" : "text-[#1e3a5f] dark:text-sky-400"
                   }`}
                 >
                   {formatBdCurrency(Math.abs(netRemaining))}
@@ -792,7 +792,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
               type="button"
               onClick={handleSaveAndApply}
               disabled={saving}
-              className="h-[38px] px-5 rounded-xl bg-[#166534] hover:bg-[#14532d] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50"
+              className="h-[38px] px-5 rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white text-xs font-bold flex items-center gap-1.5 shadow-xs transition-all cursor-pointer active:scale-95 disabled:opacity-50"
             >
               {saving ? (
                 <>

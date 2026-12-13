@@ -7,9 +7,9 @@ export const metadata: Metadata = {
   description:
     "মেসার্স ইমাম হাসমী (IH Poultry Feeds) — ডিলার: সিপি বাংলাদেশ কোঃ লিঃ। পোল্ট্রি ও মাছের ফিড, ১ দিনের বাচ্চা, ডিম, ঔষধ এবং নিজস্ব পরিবহন ব্যবস্থাপনা সিস্টেম।",
   icons: {
-    icon: [{ url: "/fav-icon.png", type: "image/png" }],
-    apple: [{ url: "/fav-icon.png", type: "image/png" }],
-    shortcut: ["/fav-icon.png"],
+    icon: [{ url: "/fav-icon.png?v=ih2026", type: "image/png" }],
+    apple: [{ url: "/fav-icon.png?v=ih2026", type: "image/png" }],
+    shortcut: ["/fav-icon.png?v=ih2026"],
   },
 };
 
@@ -21,8 +21,8 @@ export default function RootLayout({
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <link rel="icon" href="/fav-icon.png" type="image/png" />
-        <link rel="apple-touch-icon" href="/fav-icon.png" />
+        <link rel="icon" href="/fav-icon.png?v=ih2026" type="image/png" />
+        <link rel="apple-touch-icon" href="/fav-icon.png?v=ih2026" />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="anonymous" />
         <link

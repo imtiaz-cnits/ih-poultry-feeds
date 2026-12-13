@@ -1,7 +1,10 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
-import { Printer, X, Truck, Calendar, User, MapPin } from "lucide-react";
-import Image from "next/image";
+import { useEffect, useState } from "react";
+import { createPortal } from "react-dom";
+import { Printer, X, Truck, MapPin, User, Phone } from "lucide-react";
+import { BRAND } from "@/lib/brand";
 
 interface ChallanItem {
   id: number;
@@ -28,6 +31,7 @@ export interface ChallanPrintData {
   driver_name?: string;
   driver_phone?: string;
   vehicle_no?: string;
+  loader_names?: string;
   status: string;
   note?: string;
   created_by?: string;
@@ -40,9 +44,15 @@ interface ChallanPrintProps {
 }
 
 export function ChallanPrintReceipt({ challan, onClose }: ChallanPrintProps) {
-  const handlePrint = () => {
-    window.print();
-  };
+  const [mounted, setMounted] = useState(false);
+
+  useEffect(() => {
+    setMounted(true);
+    document.body.classList.add("has-modal-print");
+    return () => {
+      document.body.classList.remove("has-modal-print");
+    };
+  }, []);
 
   let totalQty = 0;
   challan.items.forEach((it) => {
@@ -59,242 +69,197 @@ export function ChallanPrintReceipt({ challan, onClose }: ChallanPrintProps) {
       })
     : "";
 
-  return (
-    <div className="fixed inset-0 z-[90] bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-      {/* Container: Wider modal (max-w-xl) with single unified container */}
-      <div className="bg-white text-slate-900 rounded-2xl shadow-2xl max-w-xl w-full max-h-[95vh] flex flex-col overflow-hidden animate-in fade-in zoom-in-95 duration-200 border border-slate-300 print:border-none print:shadow-none print:max-w-none print:m-0 print:p-0">
-        {/* Modal Top Actions (Hidden on Print) */}
-        <div className="print:hidden h-13 px-4 sm:px-5 bg-gradient-to-r from-[#166534] to-[#15803d] text-white flex items-center justify-between shrink-0 shadow-sm">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
-              <Truck className="w-4 h-4 text-white" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="font-bold text-xs tracking-wide leading-tight truncate">
-                Delivery Challan &bull; {challan.challan_no}
-              </h3>
-              <p className="text-[10px] text-emerald-100/80 leading-none mt-0.5 truncate">
-                Ref Inv: {challan.order_no}
-              </p>
-            </div>
+  const challanSheetContent = (
+    <div className="space-y-3.5 font-sans text-slate-900 bg-white flex flex-col justify-between w-full text-xs">
+      <div className="space-y-3">
+        {/* Official IH Poultry Feeds Letterhead */}
+        <div className="text-center border-b-2 border-[#1e3a5f] pb-2.5">
+          <div className="flex justify-between text-[10px] font-bold text-[#1e3a5f] mb-1">
+            <span>{BRAND.PHONE_HASAN}</span>
+            <span>বিসমিল্লাহির রাহমানির রাহীম</span>
+            <span>{BRAND.PHONE_WASIM}</span>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <button
-              onClick={handlePrint}
-              className="h-8 px-3.5 rounded-lg bg-white text-emerald-900 hover:bg-emerald-50 font-bold text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
-              title="Print Challan Slip"
-            >
-              <Printer className="w-3.5 h-3.5 shrink-0" />
-              <span className="whitespace-nowrap">Print Slip</span>
-            </button>
-            <button
-              onClick={onClose}
-              className="w-7 h-7 rounded-lg bg-red-700 hover:bg-red-800 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
-            >
-              <X className="w-4 h-4" />
-            </button>
+          <div className="flex justify-center mb-1.5">
+            <BrandPrintLogo size="md" />
+          </div>
+          <h2 className="text-lg font-black text-[#1e3a5f] leading-tight">{BRAND.NAME_BN}</h2>
+          <p className="text-[10.5px] text-amber-800 font-bold">
+            {BRAND.PROPRIETOR_BN} • {BRAND.DEALER_BN}
+          </p>
+          <p className="text-[10px] text-slate-600 mt-0.5">{BRAND.ADDRESS_BN}</p>
+          <div className="mt-2 inline-block px-3.5 py-0.5 bg-[#1e3a5f] text-white font-bold text-[10px] tracking-wider uppercase">
+            DELIVERY CHALLAN / ডেলিভারি চালান
           </div>
         </div>
 
-        {/* Printable Document Area */}
-        <div className="flex-1 overflow-y-auto p-4 sm:p-6 font-sans text-xs print:p-0 print:overflow-visible print:m-0 flex flex-col">
-          <style jsx global>{`
-            @media print {
-              @page {
-                size: auto;
-                margin: 10px !important;
-              }
-              html, body {
-                height: 100% !important;
-                background: white !important;
-              }
-              body * {
-                visibility: hidden;
-              }
-              /* Strictly hide invoice receipt when printing challan */
-              .thermal-sheet,
-              #printable-invoice {
-                display: none !important;
-                visibility: hidden !important;
-              }
-              #printable-challan,
-              #printable-challan * {
-                visibility: visible;
-              }
-              #printable-challan {
-                position: absolute !important;
-                left: 0 !important;
-                top: 0 !important;
-                width: 80mm !important;
-                max-width: 80mm !important;
-                min-height: calc(100vh - 20px) !important;
-                display: flex !important;
-                flex-direction: column !important;
-                justify-content: space-between !important;
-                margin: 0 !important;
-                padding: 10px !important;
-                background: white !important;
-                color: black !important;
-                box-sizing: border-box !important;
-                font-size: 11px !important;
-              }
-              .challan-footer-wrapper {
-                margin-top: auto !important;
-                padding-top: 20px !important;
-                break-inside: avoid !important;
-                page-break-inside: avoid !important;
-              }
-            }
-          `}</style>
-
-          <div id="printable-challan" className="space-y-3.5 font-sans text-slate-800 flex-1 flex flex-col justify-between">
-            {/* Top Main Section */}
-            <div className="space-y-3.5 flex-1">
-              {/* Header */}
-              <div className="text-center border-b-2 border-emerald-800 pb-2.5">
-                <div className="flex justify-center mb-2">
-                  <Image
-                    src="/logo1.png"
-                    alt="IH Poultry Feeds (মেসার্স ইমাম হাসমী)"
-                    width={180}
-                    height={55}
-                    className="h-12 w-auto object-contain"
-                    priority
-                  />
-                </div>
-                <p className="text-[10px] text-slate-600 font-medium">
-                  Quality Products. Trusted Service.
-                </p>
-                <p className="text-[9px] text-slate-500 mt-0.5">
-                  পোল্ট্রি ও মাছের ফিড, ১ দিনের বাচ্চা, ডিম ও ঔষধ বিক্রেতা | Wholesale &amp; Retail
-                </p>
-                <div className="mt-2 inline-block px-3 py-0.5 rounded-md bg-[#166534] text-white font-bold text-[10px] tracking-wider uppercase">
-                  DELIVERY CHALLAN / চালান
-                </div>
+        {/* Challan, Customer & Driver Info */}
+        <div className="grid grid-cols-2 gap-3 p-2.5 border border-[#1e3a5f]/30 text-[11px]">
+          <div className="space-y-1">
+            <div className="font-bold text-slate-900 text-xs">{challan.customer_name}</div>
+            {challan.customer_mobile && (
+              <div className="flex items-center gap-1 text-slate-700">
+                <Phone className="w-3 h-3 text-[#1e3a5f]" />
+                <span>{challan.customer_mobile}</span>
               </div>
-
-              {/* Challan & Customer Info */}
-              <div className="bg-slate-50 p-2.5 rounded-xl border border-slate-200 text-[11px] space-y-1">
-                <div className="flex justify-between font-bold">
-                  <span className="text-slate-500">Challan No:</span>
-                  <span className="font-mono text-rose-900">{challan.challan_no}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Invoice Ref:</span>
-                  <span className="font-mono font-medium">{challan.order_no}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500">Date:</span>
-                  <span>{formattedDate}</span>
-                </div>
-                <div className="pt-1 border-t border-slate-200">
-                  <div className="flex justify-between">
-                    <span className="text-slate-500">Customer:</span>
-                    <span className="font-bold text-slate-900 truncate max-w-[240px]">{challan.customer_name}</span>
-                  </div>
-                  {challan.customer_mobile && (
-                    <div className="flex justify-between">
-                      <span className="text-slate-500">Phone:</span>
-                      <span>{challan.customer_mobile}</span>
-                    </div>
-                  )}
-                  <div className="flex items-start gap-1 text-slate-600 pt-0.5">
-                    <MapPin className="w-3 h-3 text-slate-400 shrink-0 mt-0.5" />
-                    <span className="truncate">{challan.delivery_address || challan.customer_address || "Showroom Handover"}</span>
-                  </div>
-                </div>
-
-                {(challan.vehicle_no || challan.driver_name) && (
-                  <div className="pt-1 border-t border-slate-200 text-[10px] text-slate-700">
-                    <span className="font-medium text-slate-500">Vehicle:</span> {challan.vehicle_no || "N/A"} {challan.driver_name ? `(${challan.driver_name})` : ""}
-                  </div>
-                )}
-              </div>
-
-              {/* Tiles Line Items Table */}
-              <div className="overflow-hidden rounded-xl border border-slate-200">
-                <table className="w-full text-left border-collapse text-[11px]">
-                  <thead>
-                    <tr className="bg-[#166534] text-white font-bold text-[10px]">
-                      <th className="py-1.5 px-2 w-7 text-center">#</th>
-                      <th className="py-1.5 px-2">পণ্যের বিবরণ (Description)</th>
-                      <th className="py-1.5 px-2 text-right">পরিমাণ (Qty)</th>
-                      <th className="py-1.5 px-2 text-center">একক (Unit)</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-200 text-slate-800">
-                    {challan.items.map((item, idx) => (
-                      <tr key={item.id || idx} className="hover:bg-slate-50/50">
-                        <td className="py-1.5 px-2 text-center text-slate-500 font-mono text-[10px]">
-                          {idx + 1}
-                        </td>
-                        <td className="py-1.5 px-2 font-semibold text-slate-900 leading-tight">
-                          {item.product_name}
-                        </td>
-                        <td className="py-1.5 px-2 text-right font-bold font-mono text-slate-900 whitespace-nowrap">
-                          {item.quantity}
-                        </td>
-                        <td className="py-1.5 px-2 text-center text-slate-600 text-[10px] whitespace-nowrap">
-                          {item.unit || "একক"}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                  <tfoot>
-                    <tr className="bg-slate-100 border-t-2 border-slate-300 font-bold text-slate-900 text-[11px]">
-                      <td colSpan={2} className="py-1.5 px-2 text-right uppercase text-[10px]">
-                        মোট ডেলিভারি (Total Dispatch):
-                      </td>
-                      <td colSpan={2} className="py-1.5 px-2 text-right font-mono font-black text-rose-900 whitespace-nowrap">
-                        {formattedTotalDispatch}
-                      </td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-
-              {/* Note & Inspection Notice */}
-              <div className="p-2 bg-emerald-50/80 rounded-lg border border-emerald-200 text-[10px] text-emerald-950">
-                <span className="font-bold">ঘোষণা:</span> পণ্য ও খাদ্যসামগ্রী বুঝিয়া পাইলাম। ডেলিভারি গ্রহণের পূর্বে ডিম বা অন্যান্য পণ্যের পরিমাণ ও অবস্থা যাচাই করুন।
-                {challan.note && (
-                  <p className="mt-0.5 text-slate-800 font-medium">
-                    <strong>Note:</strong> {challan.note}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            {/* Signature Protocol & Footer (3 signature areas) */}
-            <div className="challan-footer-wrapper mt-auto pt-6 space-y-2">
-              <div className="grid grid-cols-3 gap-2 text-center text-[9px] font-semibold text-slate-600 uppercase tracking-wider">
-                <div>
-                  <div className="border-t border-slate-400 pt-1 w-full mx-auto font-bold text-slate-800">
-                    প্রস্তুতকারী / ডেলিভারিম্যান
-                    <span className="block text-[8px] text-slate-400 font-normal">Delivered By</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="border-t border-slate-400 pt-1 w-full mx-auto font-bold text-slate-800">
-                    গ্রহণকারীর স্বাক্ষর
-                    <span className="block text-[8px] text-slate-400 font-normal">Customer Received</span>
-                  </div>
-                </div>
-                <div>
-                  <div className="border-t border-slate-400 pt-1 w-full mx-auto font-bold text-slate-800">
-                    অনুমোদনকারীর স্বাক্ষর
-                    <span className="block text-[8px] text-slate-400 font-normal">Authorized By</span>
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer Brand */}
-              <div className="pt-2 text-center text-[9px] text-slate-400 border-t border-slate-200">
-                IH POULTRY FEEDS (মেসার্স ইমাম হাসমী) &bull; Software By CodeNext IT
-              </div>
+            )}
+            <div className="flex items-start gap-1 text-slate-700">
+              <MapPin className="w-3 h-3 text-[#1e3a5f] shrink-0 mt-0.5" />
+              <span>{challan.delivery_address || challan.customer_address || "সরাসরি হস্তান্তর"}</span>
             </div>
           </div>
+
+          <div className="space-y-1 text-right">
+            <div>
+              <span className="text-slate-500">চালান নং: </span>
+              <span className="font-mono font-black text-[#1e3a5f]">{challan.challan_no}</span>
+            </div>
+            <div>
+              <span className="text-slate-500">মেমো নং: </span>
+              <span className="font-mono font-bold">{challan.order_no}</span>
+            </div>
+            <div>
+              <span className="text-slate-500">তারিখ: </span>
+              <span className="font-bold">{formattedDate}</span>
+            </div>
+          </div>
+
+          {(challan.vehicle_no || challan.driver_name || challan.driver_phone || challan.loader_names) && (
+            <div className="col-span-2 pt-1.5 border-t border-slate-200 flex flex-wrap justify-between gap-2 text-[11px]">
+              <span className="font-bold text-[#1e3a5f] flex items-center gap-1">
+                <Truck className="w-3.5 h-3.5" />
+                গাড়ি নং: {challan.vehicle_no || "—"}
+              </span>
+              <span className="font-bold text-slate-800 flex items-center gap-1">
+                <User className="w-3.5 h-3.5 text-[#1e3a5f]" />
+                ড্রাইভার: {challan.driver_name || "—"}
+                {challan.driver_phone ? ` (${challan.driver_phone})` : ""}
+              </span>
+              {challan.loader_names && (
+                <span className="text-slate-700">
+                  <strong>লোডার:</strong> {challan.loader_names}
+                </span>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Items Table */}
+        <table className="w-full text-left border-collapse border border-[#1e3a5f] text-[11px]">
+          <thead>
+            <tr className="bg-[#1e3a5f] text-white font-bold text-[10.5px]">
+              <th className="py-1.5 px-2 w-8 text-center border border-[#1e3a5f]">#</th>
+              <th className="py-1.5 px-2 border border-[#1e3a5f]">পণ্যের বিবরণ</th>
+              <th className="py-1.5 px-2 text-right border border-[#1e3a5f]">পরিমাণ</th>
+              <th className="py-1.5 px-2 text-center border border-[#1e3a5f]">একক</th>
+            </tr>
+          </thead>
+          <tbody>
+            {challan.items.map((item, idx) => (
+              <tr key={item.id || idx}>
+                <td className="py-1.5 px-2 text-center text-slate-600 font-mono border border-slate-300">
+                  {idx + 1}
+                </td>
+                <td className="py-1.5 px-2 font-semibold text-slate-900 border border-slate-300">
+                  {item.product_name}
+                </td>
+                <td className="py-1.5 px-2 text-right font-bold font-mono text-slate-900 whitespace-nowrap border border-slate-300">
+                  {item.quantity}
+                </td>
+                <td className="py-1.5 px-2 text-center text-slate-700 whitespace-nowrap border border-slate-300">
+                  {item.unit || "একক"}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr className="bg-slate-100 border-t-2 border-[#1e3a5f] font-bold text-slate-900 text-[11px]">
+              <td colSpan={2} className="py-1.5 px-2 text-right uppercase border border-slate-300">
+                মোট ডেলিভারি (Total Dispatch):
+              </td>
+              <td colSpan={2} className="py-1.5 px-2 text-right font-mono font-black text-[#1e3a5f] whitespace-nowrap border border-slate-300">
+                {formattedTotalDispatch}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+
+        {/* Inspection Notice */}
+        <div className="p-2 bg-sky-50/60 border border-[#1e3a5f]/30 text-[10.5px] text-slate-800">
+          <span className="font-bold text-[#1e3a5f]">ঘোষণা:</span> পণ্য ও খাদ্যসামগ্রী বুঝিয়া পাইলাম। ডেলিভারি গ্রহণের পূর্বে ফিড, ডিম, বাচ্চা বা ভুট্টার পরিমাণ ও অবস্থা যাচাই করুন।
+          {challan.note && (
+            <p className="mt-0.5 text-slate-800 font-medium">
+              <strong>নোট:</strong> {challan.note}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {/* Signatures & Footer */}
+      <div className="mt-8 pt-6 space-y-2.5">
+        <div className="grid grid-cols-3 gap-3 text-center text-[10px] font-bold text-[#1e3a5f]">
+          <div className="border-t border-slate-500 pt-1">
+            ড্রাইভার / ডেলিভারিম্যান
+          </div>
+          <div className="border-t border-slate-500 pt-1">
+            গ্রহণকারীর স্বাক্ষর
+          </div>
+          <div className="border-t border-slate-500 pt-1">
+            অনুমোদনকারীর স্বাক্ষর
+          </div>
+        </div>
+        <div className="pt-2 text-center text-[9.5px] text-slate-500 border-t border-slate-200">
+          © {new Date().getFullYear()} {BRAND.COPYRIGHT_OWNER} | Software By: {BRAND.SOFTWARE_BY}
         </div>
       </div>
     </div>
+  );
+
+  return (
+    <>
+      <div className="no-print fixed inset-0 z-[90] bg-slate-900/80 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
+        <div className="bg-white text-slate-900 rounded-2xl shadow-2xl max-w-xl w-full max-h-[95vh] flex flex-col overflow-hidden border border-slate-300">
+          <div className="h-13 px-4 sm:px-5 bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white flex items-center justify-between shrink-0 shadow-sm">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-7 h-7 rounded-lg bg-amber-500/20 flex items-center justify-center shrink-0">
+                <Truck className="w-4 h-4 text-amber-300" />
+              </div>
+              <div className="min-w-0">
+                <h3 className="font-bold text-xs tracking-wide leading-tight truncate">
+                  ডেলিভারি চালান &bull; {challan.challan_no}
+                </h3>
+                <p className="text-[10px] text-amber-200 leading-none mt-0.5 truncate">
+                  মেমো নং: {challan.order_no}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="h-8 px-3.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0f1f38] font-black text-xs flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer whitespace-nowrap shrink-0"
+              >
+                <Printer className="w-3.5 h-3.5 shrink-0" />
+                <span>প্রিন্ট চালান</span>
+              </button>
+              <button
+                type="button"
+                onClick={onClose}
+                className="w-7 h-7 rounded-lg bg-red-600 hover:bg-red-700 text-white flex items-center justify-center transition-colors cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-5">{challanSheetContent}</div>
+        </div>
+      </div>
+
+      {mounted &&
+        createPortal(
+          <div className="modal-print-portal">{challanSheetContent}</div>,
+          document.body
+        )}
+    </>
   );
 }

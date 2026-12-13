@@ -53,6 +53,7 @@ export default function UsersPage() {
   const { toast } = useToast();
   const [users, setUsers] = useState<UserItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -105,6 +106,7 @@ export default function UsersPage() {
       // ignore
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }
 
@@ -383,7 +385,7 @@ export default function UsersPage() {
         </p>
         <Link
           href="/dashboard"
-          className="h-[42px] px-6 rounded-xl bg-[#166534] hover:bg-[#14532d] text-white font-bold text-xs flex items-center gap-2 transition-colors shadow-xs"
+          className="h-[42px] px-6 rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold text-xs flex items-center gap-2 transition-colors shadow-xs"
         >
           <span>ড্যাশবোর্ডে ফিরে যান</span>
         </Link>
@@ -391,7 +393,7 @@ export default function UsersPage() {
     );
   }
 
-  if (loading && users.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -402,7 +404,7 @@ export default function UsersPage() {
       {/* 1. Header Section */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <Shield className="w-5 h-5" />
           </div>
           <div>
@@ -418,7 +420,7 @@ export default function UsersPage() {
         {(isDevCurrent || (currentUserRole && currentUserRole.toLowerCase() === "super_admin")) && (
           <button
             onClick={handleOpenAdd}
-            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto shrink-0 w-auto"
+            className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto shrink-0 w-auto"
           >
             <Plus className="w-4 h-4" />
             <span>নতুন ব্যবহারকারী<span className="hidden sm:inline"> (Add User)</span></span>
@@ -459,16 +461,16 @@ export default function UsersPage() {
         </div>
 
         {/* Staff */}
-        <div className="p-4 rounded-2xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/40 shadow-xs hover:-translate-y-0.5 transition-transform">
+        <div className="p-4 rounded-2xl bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200 dark:border-[#132642]/40 shadow-xs hover:-translate-y-0.5 transition-transform">
           <div className="flex items-center justify-between mb-2">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#1e3a5f] dark:text-sky-400">
               স্টাফ (STAFF)
             </span>
-            <div className="w-9 h-9 rounded-xl bg-emerald-100 dark:bg-emerald-900/50 text-emerald-600 dark:text-emerald-300 flex items-center justify-center">
+            <div className="w-9 h-9 rounded-xl bg-sky-100 dark:bg-[#0f1f38]/50 text-[#1e3a5f] dark:text-sky-300 flex items-center justify-center">
               <UserCheck className="w-4 h-4" />
             </div>
           </div>
-          <h2 className="text-2xl sm:text-3xl font-black text-emerald-700 dark:text-emerald-300 m-0">
+          <h2 className="text-2xl sm:text-3xl font-black text-[#1e3a5f] dark:text-sky-300 m-0">
             {staffCount}
           </h2>
         </div>
@@ -494,13 +496,13 @@ export default function UsersPage() {
         {/* Controls Bar */}
         <div className="p-3 sm:p-4 border-b border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-3">
           <div className="flex items-center gap-2">
-            <UsersIcon className="w-5 h-5 text-emerald-600" />
+            <UsersIcon className="w-5 h-5 text-[#1e3a5f]" />
             <h3 className="text-sm font-bold text-slate-800 dark:text-white m-0">
               সিস্টেম ব্যবহারকারী ও পারমিশন তালিকা
             </h3>
           </div>
 
-          <div className="w-full sm:w-80 h-[38px] flex items-center px-3 bg-slate-50 dark:bg-[#1e293b] rounded-xl border border-[#cbd5e1] dark:border-[#334155] focus-within:ring-2 focus-within:ring-emerald-600/30 transition-all">
+          <div className="w-full sm:w-80 h-[38px] flex items-center px-3 bg-slate-50 dark:bg-[#1e293b] rounded-xl border border-[#cbd5e1] dark:border-[#334155] focus-within:ring-2 focus-within:ring-[#1e3a5f]/30 transition-all">
             <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
             <input
               type="text"
@@ -533,7 +535,7 @@ export default function UsersPage() {
               {loading ? (
                 <tr>
                   <td colSpan={7} className="text-center text-slate-400 p-[10px]">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                     <span>ব্যবহারকারী তালিকা লোড হচ্ছে...</span>
                   </td>
                 </tr>
@@ -563,7 +565,7 @@ export default function UsersPage() {
                         ? "bg-sky-100 text-sky-800 dark:bg-sky-950 dark:text-sky-300 border-sky-300"
                         : r === "manager"
                           ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-950 dark:text-indigo-300 border-indigo-300"
-                          : "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border-emerald-300";
+                          : "bg-sky-100 text-[#1e3a5f] dark:bg-sky-950 dark:text-sky-300 border-sky-300";
 
                   const activePermCount = user.permissions
                     ? Object.values(user.permissions).filter(Boolean).length
@@ -621,7 +623,7 @@ export default function UsersPage() {
                       </td>
                       <td className="text-center p-[10px]">
                         {user.status === "approved" ? (
-                          <span className="whitespace-nowrap inline-flex items-center shrink-0 inline-flex items-center gap-1 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-800">
+                          <span className="whitespace-nowrap inline-flex items-center shrink-0 inline-flex items-center gap-1 text-[11px] text-[#1e3a5f] dark:text-sky-400 font-bold bg-sky-50 dark:bg-sky-950/40 px-2 py-0.5 rounded-full border border-sky-200 dark:border-[#1e3a5f]">
                             <CheckCircle2 className="w-3 h-3" />
                             <span>সক্রিয়</span>
                           </span>
@@ -721,7 +723,7 @@ export default function UsersPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-2xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[92vh] flex flex-col">
             {/* Modal Header */}
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Shield className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -758,7 +760,7 @@ export default function UsersPage() {
                     value={formData.name}
                     onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                     placeholder="যেমন: মোঃ রফিকুল ইসলাম"
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
@@ -772,7 +774,7 @@ export default function UsersPage() {
                     value={formData.mobile}
                     onChange={(e) => setFormData({ ...formData, mobile: e.target.value })}
                     placeholder="017XXXXXXXX"
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
@@ -786,7 +788,7 @@ export default function UsersPage() {
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
                     placeholder="user@ihpoultryfeeds.com"
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600 disabled:opacity-60 disabled:cursor-not-allowed"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] disabled:opacity-60 disabled:cursor-not-allowed"
                   />
                 </div>
 
@@ -806,7 +808,7 @@ export default function UsersPage() {
                       value={formData.password}
                       onChange={(e) => setFormData({ ...formData, password: e.target.value })}
                       placeholder="কমপক্ষে ৪ অক্ষরের পাসওয়ার্ড"
-                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                     />
                   </div>
                 ) : (
@@ -931,7 +933,7 @@ export default function UsersPage() {
                         });
                         setFormData((p) => ({ ...p, permissions: allOn }));
                       }}
-                      className="px-2 py-0.5 cursor-pointer rounded text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 hover:bg-emerald-200"
+                      className="px-2 py-0.5 cursor-pointer rounded text-[10px] font-bold bg-sky-100 text-[#1e3a5f] dark:bg-sky-950 dark:text-sky-300 hover:bg-sky-200"
                     >
                       সব নির্বাচন
                     </button>
@@ -965,7 +967,7 @@ export default function UsersPage() {
                         {/* Parent Menu Row */}
                         <div
                           className={`p-2.5 flex items-center justify-between cursor-pointer transition-colors ${isParentChecked
-                            ? "bg-emerald-50/70 dark:bg-emerald-950/30"
+                            ? "bg-sky-50/70 dark:bg-sky-950/30"
                             : "hover:bg-slate-50 dark:hover:bg-slate-800/40"
                             }`}
                           onClick={() => togglePermission(mod.key)}
@@ -973,7 +975,7 @@ export default function UsersPage() {
                           <div className="flex items-center gap-2">
                             <div
                               className={`w-5 h-5 rounded-md flex items-center justify-center transition-colors shrink-0 ${isParentChecked
-                                ? "bg-emerald-600 text-white"
+                                ? "bg-[#1e3a5f] text-white"
                                 : "border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800"
                                 }`}
                             >
@@ -1008,14 +1010,14 @@ export default function UsersPage() {
                                     toggleSubmenu(mod.key, sub.key);
                                   }}
                                   className={`p-2 rounded-lg border flex items-center justify-between cursor-pointer transition-all ${isSubChecked
-                                    ? "bg-white dark:bg-slate-900 border-emerald-300 dark:border-emerald-800 shadow-2xs"
+                                    ? "bg-white dark:bg-slate-900 border-sky-300 dark:border-[#1e3a5f] shadow-2xs"
                                     : "bg-white/60 dark:bg-slate-900/60 border-slate-200 dark:border-slate-800"
                                     }`}
                                 >
                                   <div className="flex items-center gap-2 min-w-0">
                                     <div
                                       className={`w-4 h-4 rounded flex items-center justify-center transition-colors shrink-0 ${isSubChecked
-                                        ? "bg-emerald-600 text-white"
+                                        ? "bg-[#1e3a5f] text-white"
                                         : "border border-slate-300 dark:border-slate-600"
                                         }`}
                                     >
@@ -1057,7 +1059,7 @@ export default function UsersPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{selectedUser ? "হালনাগাদ করুন (Update)" : "সংরক্ষণ করুন (Save)"}</span>

@@ -381,13 +381,10 @@ export function Sidebar({
             }`}
           >
             <div className="w-8 h-8 rounded-lg bg-white/10 ring-1 ring-amber-400/40 flex items-center justify-center shrink-0 shadow-xs overflow-hidden">
-              <Image
+              <img
                 src={BRAND.FAVICON}
                 alt={BRAND.NAME_EN}
-                width={32}
-                height={32}
                 className="w-full h-full object-cover rounded-md"
-                priority
               />
             </div>
             {!isCollapsed && (

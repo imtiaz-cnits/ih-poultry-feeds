@@ -49,7 +49,11 @@ export default function DashboardLayout({
     pathname?.startsWith("/pos/");
 
   return (
-    <div className="min-h-screen flex bg-slate-50 dark:bg-[#0b0f19] transition-colors">
+    <div
+      className={`${
+        isSalesPortal ? "h-[100dvh] overflow-hidden" : "min-h-screen"
+      } flex bg-slate-50 dark:bg-[#0b0f19] transition-colors`}
+    >
       {/* Sidebar: Expanded (195px) or Collapsed (70px) + Mobile Drawer */}
       <Sidebar
         isOpen={sidebarOpen}
@@ -71,6 +75,8 @@ export default function DashboardLayout({
       {/* Main Content Area */}
       <div
         className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${
+          isSalesPortal ? "h-full min-h-0 overflow-hidden" : ""
+        } ${
           isCollapsed ? "lg:ml-[70px]" : "lg:ml-[195px]"
         }`}
       >
@@ -81,7 +87,7 @@ export default function DashboardLayout({
         <main
           className={`flex-1 transition-all ${
             isSalesPortal
-              ? "p-2.5 sm:p-3.5 lg:p-4"
+              ? "min-h-0 flex flex-col overflow-hidden p-2 sm:p-2.5 lg:p-3"
               : "p-2.5 sm:p-4 md:p-6"
           }`}
         >

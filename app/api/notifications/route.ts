@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { BRAND } from "@/lib/brand";
 
 export const dynamic = "force-dynamic";
 
@@ -18,7 +19,22 @@ export async function GET(req: NextRequest) {
   try {
     const today = new Date();
 
-    const [allProducts, recentDueOrders, recentSales, recentLogs] = await Promise.all([
+    const [allCustomers, allProducts, recentDueOrders, recentSales, recentLogs] = await Promise.all([
+      // Check all customers for 15 Lakh (1,500,000) Due Limit Alert!
+      prisma.customers.findMany({
+        select: {
+          id: true,
+          customer_id: true,
+          customer_name: true,
+          mobile: true,
+          previous_due_amount: true,
+          credit_limit: true,
+          customer_status: true,
+          updated_at: true,
+        },
+        orderBy: { id: "desc" },
+      }),
+
       // Products with low or zero stock
       prisma.products.findMany({
         take: 100,
@@ -70,7 +86,29 @@ export async function GET(req: NextRequest) {
 
     const notifications: NotificationItem[] = [];
 
-    // Filter low stock and out-of-stock products
+    // 1. HIGH-PRIORITY: Customer Due Limit Crossed Alert (Default ৳ 15,00,000 / 15 Lakh!)
+    let overLimitCount = 0;
+    for (const c of allCustomers) {
+      const dueAmt = parseFloat(c.previous_due_amount || "0") || 0;
+      const limitAmt = Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
+      if (dueAmt >= limitAmt && dueAmt > 0) {
+        overLimitCount++;
+        const excess = Math.max(0, dueAmt - limitAmt);
+        const closedTag = c.customer_status === "CLOSED" ? " [ক্লোজড]" : "";
+        notifications.push({
+          id: `due-limit-${c.id}`,
+          type: "due",
+          title: `বকেয়া লিমিট ক্রস: ${c.customer_name}${closedTag}`,
+          description: `মোট বকেয়া ৳ ${dueAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })} — লিমিট (৳ ${limitAmt.toLocaleString("en-IN")}) অতিক্রম করেছে${excess > 0 ? ` (+৳ ${excess.toLocaleString("en-IN")})` : ""}! মোবাইল: ${c.mobile}`,
+          badge: "১৫ লক্ষ+ লিমিট",
+          badgeColor: "rose",
+          link: `/customers/${c.id}`,
+          timestamp: c.updated_at ? c.updated_at.toISOString() : new Date().toISOString(),
+        });
+      }
+    }
+
+    // 2. Filter low stock and out-of-stock products
     for (const p of allProducts) {
       const qty = parseFloat(p.quantity || "0");
       if (qty <= 0) {
@@ -175,6 +213,7 @@ export async function GET(req: NextRequest) {
       status: "success",
       data: {
         totalCount: notifications.length,
+        overLimitCount,
         lowStockCount,
         dueCount,
         salesCount,

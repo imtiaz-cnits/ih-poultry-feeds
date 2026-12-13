@@ -366,14 +366,14 @@ export default function DashboardPage() {
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                   নিট লাভ
                 </span>
-                <div className="w-8 h-8 rounded-lg bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-400 flex items-center justify-center">
+                <div className="w-8 h-8 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center">
                   <TrendingUp className="w-4 h-4" />
                 </div>
               </div>
               <div className="text-xl sm:text-2xl font-black text-slate-800 dark:text-white">
                 {formatBdCurrency(summary.profit)}
               </div>
-              <div className="flex items-center gap-1.5 mt-2 text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
+              <div className="flex items-center gap-1.5 mt-2 text-[11px] text-[#1e3a5f] dark:text-sky-400 font-bold">
                 <TrendingUp className="w-3.5 h-3.5" />
                 <span>ব্যবসায়িক নিট লাভ</span>
               </div>
@@ -589,14 +589,14 @@ export default function DashboardPage() {
             <div
               className={`rounded-xl p-3 border ${
                 vehicleSummary.vehicleNetProfit >= 0
-                  ? "bg-emerald-500/20 border-emerald-400/40"
+                  ? "bg-[#274c77]/20 border-sky-400/40"
                   : "bg-rose-500/20 border-rose-400/40"
               }`}
             >
-              <p className="text-[10px] font-bold text-emerald-200 uppercase">গাড়ির নিট লাভ (আলাদা)</p>
+              <p className="text-[10px] font-bold text-sky-200 uppercase">গাড়ির নিট লাভ (আলাদা)</p>
               <p
                 className={`text-base sm:text-lg font-black mt-1 ${
-                  vehicleSummary.vehicleNetProfit >= 0 ? "text-emerald-300" : "text-rose-300"
+                  vehicleSummary.vehicleNetProfit >= 0 ? "text-sky-300" : "text-rose-300"
                 }`}
               >
                 {formatBdCurrency(vehicleSummary.vehicleNetProfit)}
@@ -697,8 +697,8 @@ export default function DashboardPage() {
         {/* Table Header Controls */}
         <div className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800">
           <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-[#1E3A5F]/10 dark:bg-amber-950/50 text-[#1E3A5F] dark:text-amber-400 flex items-center justify-center font-bold">
-              <Receipt className="w-4 h-4" />
+            <div className="w-8 h-8 rounded-lg bg-[#1e3a5f] text-white flex items-center justify-center font-bold shadow-xs">
+              <Receipt className="w-4 h-4 text-white" />
             </div>
             <div>
               <h2 className="text-base font-bold text-slate-800 dark:text-white leading-none m-0">
@@ -764,7 +764,7 @@ export default function DashboardPage() {
                       <td className="p-[10px] text-right font-bold text-slate-800 dark:text-white">
                         {formatBdCurrency(order.sub_total)}
                       </td>
-                      <td className="p-[10px] text-right font-bold text-emerald-600 dark:text-emerald-400">
+                      <td className="p-[10px] text-right font-bold text-[#1e3a5f] dark:text-sky-400">
                         {formatBdCurrency(order.paid_amount)}
                       </td>
                       <td className="p-[10px] text-right font-bold text-rose-600 dark:text-rose-400">
@@ -773,7 +773,7 @@ export default function DashboardPage() {
                       <td className="p-[10px] text-center">
                         <span
                           className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${status === "PAID"
-                              ? "bg-emerald-500 text-white"
+                              ? "bg-[#274c77] text-white"
                               : status === "PARTIAL"
                                 ? "bg-amber-500 text-white"
                                 : "bg-rose-500 text-white"
@@ -816,7 +816,7 @@ export default function DashboardPage() {
                     </span>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[9px] font-bold uppercase ${status === "PAID"
-                          ? "bg-emerald-500 text-white"
+                          ? "bg-[#274c77] text-white"
                           : status === "PARTIAL"
                             ? "bg-amber-500 text-white"
                             : "bg-rose-500 text-white"
@@ -1054,7 +1054,7 @@ export default function DashboardPage() {
                           {activePoint.data.label} ({activePoint.data.date})
                         </p>
                         <div className="flex items-center justify-between gap-3 text-[11px]">
-                          <span className="text-emerald-400 dark:text-emerald-600 font-semibold">Sales:</span>
+                          <span className="text-sky-400 dark:text-[#1e3a5f] font-semibold">Sales:</span>
                           <span className="font-mono font-bold">{formatBdCurrency(activePoint.data.sales)}</span>
                         </div>
                         {canSeeProfit && (

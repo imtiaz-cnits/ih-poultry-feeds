@@ -98,6 +98,7 @@ export default function InvoicesPage() {
   const [isSuperAdmin, setIsSuperAdmin] = useState(false);
   const [selectedDeletedInvoice, setSelectedDeletedInvoice] = useState<DeletedInvoice | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
   const [categoryFilter, setCategoryFilter] = useState("all");
@@ -170,9 +171,11 @@ export default function InvoicesPage() {
   };
 
   useEffect(() => {
-    if (isSuperAdmin) {
+    if (!isSuperAdmin) return;
+    const timer = setTimeout(() => {
       loadDeletedInvoices();
-    }
+    }, hasLoaded ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [isSuperAdmin, search]);
 
   const handleDeleteInvoice = (inv: Invoice) => {
@@ -202,9 +205,9 @@ export default function InvoicesPage() {
     }
   };
 
-  const loadInvoices = async () => {
+  const loadInvoices = async (silent?: boolean | unknown) => {
     try {
-      setLoading(true);
+      if (silent !== true) setLoading(true);
       const res = await fetch(`/api/invoices?search=${encodeURIComponent(search)}`);
       const data = await res.json();
       if (data.status === "success") {
@@ -214,11 +217,15 @@ export default function InvoicesPage() {
       console.error(err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
   useEffect(() => {
-    loadInvoices();
+    const timer = setTimeout(() => {
+      loadInvoices(hasLoaded);
+    }, hasLoaded ? 250 : 0);
+    return () => clearTimeout(timer);
   }, [search]);
 
   // Handle Due Collection Submission
@@ -323,23 +330,28 @@ export default function InvoicesPage() {
           name.includes("egg")
         );
       }
-      if (filter === "FISH") {
+      if (filter === "FEED") {
         return (
-          sf.startsWith("FISH_BATCH:") ||
-          cat.includes("fish") ||
-          cat.includes("মাছ") ||
-          cat.includes("aqua") ||
-          name.includes("মাছ") ||
-          name.includes("fish") ||
-          name.includes("রুই") ||
-          name.includes("কাতলা") ||
-          name.includes("পাঙ্গাস") ||
-          name.includes("পাঙ্গাশ") ||
-          name.includes("তেলাপিয়া") ||
-          name.includes("তেলাপিয়া") ||
-          name.includes("মৃগেল") ||
-          name.includes("পোনা") ||
-          name.includes("কার্প")
+          cat.includes("feed") ||
+          cat.includes("ফিড") ||
+          name.includes("ফিড") ||
+          name.includes("feed")
+        );
+      }
+      if (filter === "CORN") {
+        return (
+          cat.includes("corn") ||
+          cat.includes("ভুট্টা") ||
+          name.includes("ভুট্টা") ||
+          name.includes("corn")
+        );
+      }
+      if (filter === "MEDICINE") {
+        return (
+          cat.includes("medicine") ||
+          cat.includes("ঔষধ") ||
+          name.includes("নেক্রোসিন") ||
+          name.includes("ভিটামিন")
         );
       }
       if (filter === "POULTRY") {
@@ -387,7 +399,7 @@ export default function InvoicesPage() {
   const totalSalesRevenue = invoices.reduce((sum, inv) => sum + inv.net_payable, 0);
   const totalSalesDue = invoices.reduce((sum, inv) => sum + inv.due_amount, 0);
 
-  if (loading && invoices.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -398,7 +410,7 @@ export default function InvoicesPage() {
       {/* 1. Header & Summary Statistics (Strict Marss Corp Rule) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-rose-900/40 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-rose-900/40 flex items-center justify-center shrink-0">
             <Receipt className="w-5 h-5" />
           </div>
           <div>
@@ -413,11 +425,11 @@ export default function InvoicesPage() {
 
         <div className="flex items-center gap-2">
           {/* Revenue */}
-          <div className="h-[38px] px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/40 flex items-center gap-2">
-            <span className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase">
+          <div className="h-[38px] px-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-[#132642]/40 flex items-center gap-2">
+            <span className="text-[11px] font-bold text-[#1e3a5f] dark:text-sky-400 uppercase">
               মোট বিক্রয়:
             </span>
-            <span className="text-xs font-black text-emerald-800 dark:text-emerald-300">
+            <span className="text-xs font-black text-[#1e3a5f] dark:text-sky-300">
               {formatBdCurrency(totalSalesRevenue)}
             </span>
           </div>
@@ -445,7 +457,7 @@ export default function InvoicesPage() {
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
@@ -460,13 +472,15 @@ export default function InvoicesPage() {
                 setCurrentPage(1);
               }}
               options={[
-                { value: "all", label: "সব ইনভয়েস (All)" },
-                { value: "POULTRY", label: "মুরগির ইনভয়েস" },
-                { value: "FISH", label: "মাছের ইনভয়েস" },
-                { value: "EGGS", label: "ডিমের ইনভয়েস" },
+                { value: "all", label: "সব মেমো (All)" },
+                { value: "FEED", label: "ফিড (মুরগি ও মাছ)" },
+                { value: "EGGS", label: "ডিমের মেমো" },
+                { value: "POULTRY", label: "বাচ্চা ও মুরগি" },
+                { value: "CORN", label: "ভুট্টা (Corn)" },
+                { value: "MEDICINE", label: "ঔষধ ও অন্যান্য" },
               ]}
-              placeholder="ইনভয়েস ফিল্টার..."
-              searchThreshold={99}
+              placeholder="মেমো ফিল্টার..."
+              searchThreshold={5}
               triggerClassName="h-[34px] min-h-[34px] px-3 rounded-lg text-xs font-bold"
             />
           </div>
@@ -485,7 +499,7 @@ export default function InvoicesPage() {
                   setCurrentPage(1);
                 }}
                 className={`h-[32px] px-3.5 rounded-lg text-xs font-bold transition-all cursor-pointer whitespace-nowrap ${statusFilter === tab.value
-                  ? "bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white shadow-xs"
+                  ? "bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white shadow-xs"
                   : "bg-slate-100 dark:bg-[#1e293b] text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-800"
                   }`}
               >
@@ -601,7 +615,7 @@ export default function InvoicesPage() {
                       <td className="text-right font-black text-slate-900 dark:text-white p-[10px] whitespace-nowrap">
                         {formatBdCurrency(inv.net_payable)}
                       </td>
-                      <td className="text-right font-bold text-emerald-600 dark:text-emerald-400 p-[10px] whitespace-nowrap">
+                      <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px] whitespace-nowrap">
                         {formatBdCurrency(inv.paid_amount)}
                       </td>
                       <td className="text-right font-black text-rose-600 p-[10px] whitespace-nowrap">
@@ -658,7 +672,7 @@ export default function InvoicesPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
                 <th className="text-center w-[50px] p-[10px]">ক্র: নং</th>
                 <th className="p-[10px]">মেমো নং ও তারিখ</th>
                 <th className="p-[10px]">কাস্টমার</th>
@@ -696,7 +710,7 @@ export default function InvoicesPage() {
                     <td className="p-[10px]">
                       <Link
                         href={`/invoices/${inv.id}`}
-                        className="font-bold text-slate-800 dark:text-slate-100 hover:text-[#166534] dark:hover:text-emerald-400 hover:underline font-mono text-xs inline-block transition-colors"
+                        className="font-bold text-slate-800 dark:text-slate-100 hover:text-[#1e3a5f] dark:hover:text-sky-400 hover:underline font-mono text-xs inline-block transition-colors"
                         title="মেমো বিস্তারিত দেখুন"
                       >
                         {inv.order_no}
@@ -710,7 +724,7 @@ export default function InvoicesPage() {
                       {inv.customer_id ? (
                         <Link
                           href={`/customers/${inv.customer_id}`}
-                          className="font-bold text-slate-800 dark:text-slate-200 hover:text-[#166534] dark:hover:text-emerald-400 hover:underline inline-block transition-colors"
+                          className="font-bold text-slate-800 dark:text-slate-200 hover:text-[#1e3a5f] dark:hover:text-sky-400 hover:underline inline-block transition-colors"
                           title="কাস্টমার প্রোফাইল দেখুন"
                         >
                           {inv.customer_name}
@@ -730,12 +744,12 @@ export default function InvoicesPage() {
                     <td className="text-right font-black text-slate-900 dark:text-white p-[10px]">
                       {formatBdCurrency(inv.net_payable)}
                     </td>
-                    <td className="text-right font-bold text-emerald-600 dark:text-emerald-400 p-[10px]">
+                    <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
                       {formatBdCurrency(inv.paid_amount)}
                     </td>
                     <td className="text-right p-[10px]">
                       <span
-                        className={`font-black ${inv.due_amount > 0 ? "text-rose-600" : "text-emerald-600"
+                        className={`font-black ${inv.due_amount > 0 ? "text-rose-600" : "text-[#1e3a5f]"
                           }`}
                       >
                         {formatBdCurrency(inv.due_amount)}
@@ -744,7 +758,7 @@ export default function InvoicesPage() {
                     <td className="text-center p-[10px]">
                       <span
                         className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider ${inv.payment_status === "Paid"
-                          ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"
+                          ? "bg-sky-100 text-[#1e3a5f] dark:bg-sky-950 dark:text-sky-300"
                           : inv.payment_status === "Partial Paid"
                             ? "bg-amber-100 text-amber-700 dark:bg-amber-950 dark:text-amber-300"
                             : "bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
@@ -768,7 +782,7 @@ export default function InvoicesPage() {
                         <button
                           type="button"
                           onClick={() => triggerThermalReceipt(inv)}
-                          className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-300 flex items-center justify-center transition-colors cursor-pointer"
                           title="Print 80mm Cash Receipt"
                         >
                           <Printer className="w-3.5 h-3.5" />
@@ -782,7 +796,7 @@ export default function InvoicesPage() {
                               setChallanOrderId(inv.id);
                               setIsChallanModalOpen(true);
                             }}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-950 text-emerald-800 dark:text-emerald-300"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center transition-colors cursor-pointer bg-sky-100 hover:bg-sky-200 dark:bg-sky-950 text-[#1e3a5f] dark:text-sky-300"
                             title={`View Challan (${inv.challan_no})`}
                           >
                             <Truck className="w-3.5 h-3.5" />
@@ -884,7 +898,7 @@ export default function InvoicesPage() {
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] text-slate-400 block">পরিশোধিত / বকেয়া:</span>
-                    <span className="font-bold text-emerald-600">{formatBdCurrency(inv.paid_amount)}</span>{" "}
+                    <span className="font-bold text-[#1e3a5f]">{formatBdCurrency(inv.paid_amount)}</span>{" "}
                     / <span className="font-bold text-rose-600">{formatBdCurrency(inv.due_amount)}</span>
                   </div>
                 </div>
@@ -914,26 +928,26 @@ export default function InvoicesPage() {
               <div>
                 <Link
                   href={`/invoices/${inv.id}`}
-                  className="font-mono font-bold text-xs text-slate-900 dark:text-white hover:text-[#166534] hover:underline block"
+                  className="font-mono font-bold text-xs text-slate-900 dark:text-white hover:text-[#1e3a5f] hover:underline block"
                 >
                   {inv.order_no}
                 </Link>
                 {inv.customer_id ? (
                   <Link
                     href={`/customers/${inv.customer_id}`}
-                    className="text-[11px] font-semibold text-emerald-600 hover:underline block"
+                    className="text-[11px] font-semibold text-[#1e3a5f] hover:underline block"
                   >
                     {inv.customer_name} ({inv.customer_mobile})
                   </Link>
                 ) : (
-                  <p className="text-[11px] font-semibold text-emerald-600">
+                  <p className="text-[11px] font-semibold text-[#1e3a5f]">
                     {inv.customer_name} ({inv.customer_mobile})
                   </p>
                 )}
               </div>
               <span
                 className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${inv.payment_status === "Paid"
-                  ? "bg-emerald-100 text-emerald-700"
+                  ? "bg-sky-100 text-[#1e3a5f]"
                   : "bg-rose-100 text-rose-700"
                   }`}
               >
@@ -953,7 +967,7 @@ export default function InvoicesPage() {
                 <span
                   className={`font-black ${inv.due_amount > 0
                     ? "text-rose-600"
-                    : "text-emerald-600"
+                    : "text-[#1e3a5f]"
                     }`}
                 >
                   {formatBdCurrency(inv.due_amount)}
@@ -966,7 +980,7 @@ export default function InvoicesPage() {
               <button
                 type="button"
                 onClick={() => triggerThermalReceipt(inv)}
-                className="h-[30px] w-full px-3 rounded-lg bg-emerald-600 text-white font-bold text-xs flex items-center justify-center gap-1"
+                className="h-[30px] w-full px-3 rounded-lg bg-[#1e3a5f] text-white font-bold text-xs flex items-center justify-center gap-1"
               >
                 <Printer className="w-3.5 h-3.5" />
                 <span>Print</span>
@@ -1016,14 +1030,14 @@ export default function InvoicesPage() {
       {selectedDeletedInvoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-2xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-white" />
                 <div>
                   <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
                     ডিলিটেড ইনভয়েস বিবরণী: {selectedDeletedInvoice.order_no}
                   </h3>
-                  <p className="text-[11px] text-emerald-100 m-0">
+                  <p className="text-[11px] text-sky-100 m-0">
                     ডিলিট করেছেন: {selectedDeletedInvoice.deleted_by_name || "Admin"} •{" "}
                     {selectedDeletedInvoice.deleted_at
                       ? new Date(selectedDeletedInvoice.deleted_at).toLocaleString("en-GB")
@@ -1118,7 +1132,7 @@ export default function InvoicesPage() {
                           <td className="p-[10px] text-right font-mono">
                             {formatBdCurrency(Number(d.selling_price || 0))}
                           </td>
-                          <td className="p-[10px] text-right font-bold text-emerald-700 dark:text-emerald-400 font-mono">
+                          <td className="p-[10px] text-right font-bold text-[#1e3a5f] dark:text-sky-400 font-mono">
                             {formatBdCurrency(Number(d.line_total || 0))}
                           </td>
                         </tr>
@@ -1141,7 +1155,7 @@ export default function InvoicesPage() {
                   </div>
                 )}
                 {selectedDeletedInvoice.discount_amount > 0 && (
-                  <div className="flex justify-between text-emerald-700 font-bold">
+                  <div className="flex justify-between text-[#1e3a5f] font-bold">
                     <span>ডিসকাউন্ট:</span>
                     <span>-{formatBdCurrency(selectedDeletedInvoice.discount_amount)}</span>
                   </div>
@@ -1154,11 +1168,11 @@ export default function InvoicesPage() {
                 )}
                 <div className="flex justify-between font-black pt-1.5 border-t border-slate-200 dark:border-slate-700 text-sm">
                   <span>নেট পরিশোধযোগ্য:</span>
-                  <span className="text-[#166534] dark:text-emerald-400">
+                  <span className="text-[#1e3a5f] dark:text-sky-400">
                     {formatBdCurrency(selectedDeletedInvoice.net_payable)}
                   </span>
                 </div>
-                <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
+                <div className="flex justify-between text-[#1e3a5f] dark:text-sky-400 font-bold">
                   <span>পরিশোধিত ছিল (ফেরত সমন্বয়কৃত):</span>
                   <span>{formatBdCurrency(selectedDeletedInvoice.paid_amount)}</span>
                 </div>
@@ -1193,7 +1207,7 @@ export default function InvoicesPage() {
       {isDetailModalOpen && selectedInvoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-2xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Receipt className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -1205,7 +1219,7 @@ export default function InvoicesPage() {
                 <button
                   type="button"
                   onClick={() => triggerThermalReceipt(selectedInvoice)}
-                  className="h-[30px] p-3 rounded-lg bg-emerald-800 hover:bg-emerald-900 text-white text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
+                  className="h-[30px] p-3 rounded-lg bg-[#132642] hover:bg-[#0f1f38] text-white text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
                 >
                   <Printer className="w-3.5 h-3.5" />
                   <span>Print</span>
@@ -1282,18 +1296,18 @@ export default function InvoicesPage() {
                   </div>
                 )}
                 {selectedInvoice.discount_amount > 0 && (
-                  <div className="flex justify-between text-emerald-700 font-bold">
+                  <div className="flex justify-between text-[#1e3a5f] font-bold">
                     <span>Discount:</span>
                     <span>-{formatBdCurrency(selectedInvoice.discount_amount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between font-black pt-1 border-t border-slate-200 dark:border-slate-800 text-sm">
                   <span>Net Payable:</span>
-                  <span className="text-emerald-700 dark:text-emerald-400">
+                  <span className="text-[#1e3a5f] dark:text-sky-400">
                     {formatBdCurrency(selectedInvoice.net_payable)}
                   </span>
                 </div>
-                <div className="flex justify-between text-emerald-700 font-bold">
+                <div className="flex justify-between text-[#1e3a5f] font-bold">
                   <span>Paid ({selectedInvoice.payment_method}):</span>
                   <span>{formatBdCurrency(selectedInvoice.paid_amount)}</span>
                 </div>
@@ -1311,7 +1325,7 @@ export default function InvoicesPage() {
       {isCollectDueOpen && selectedInvoice && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Wallet className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -1358,7 +1372,7 @@ export default function InvoicesPage() {
                   onChange={(e) =>
                     setDueCollectData({ ...dueCollectData, paid_amount: e.target.value })
                   }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -1374,7 +1388,7 @@ export default function InvoicesPage() {
                   onChange={(e) =>
                     setDueCollectData({ ...dueCollectData, discount_amount: e.target.value })
                   }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -1410,7 +1424,7 @@ export default function InvoicesPage() {
                   onChange={(e) =>
                     setDueCollectData({ ...dueCollectData, transaction_id: e.target.value })
                   }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -1426,7 +1440,7 @@ export default function InvoicesPage() {
                 <button
                   type="submit"
                   disabled={submittingDue}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {submittingDue && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Confirm Collection</span>
@@ -1444,7 +1458,7 @@ export default function InvoicesPage() {
           onClose={() => setInvoiceToDelete(null)}
           onConfirm={confirmDeleteInvoice}
           title="চালান মুছে ফেলা"
-          warningMessage={`আপনি কি নিশ্চিতভাবে ${invoiceToDelete.order_no} (${invoiceToDelete.customer_name}, মোট: ${formatBdCurrency(invoiceToDelete.net_payable)}) মেমোটি মুছে ফেলতে চান? মুছে ফেললে সংশ্লিষ্ট সকল পণ্য স্টক, মুরগি/ডিম/মাছের হিসাব, কাস্টমারের বকেয়া/লেজার এবং ক্যাশ/ব্যাংক ব্যালেন্স স্বয়ংক্রিয়ভাবে ফেরত ও সমন্বয় হয়ে যাবে।`}
+          warningMessage={`আপনি কি নিশ্চিতভাবে ${invoiceToDelete.order_no} (${invoiceToDelete.customer_name}, মোট: ${formatBdCurrency(invoiceToDelete.net_payable)}) মেমোটি মুছে ফেলতে চান? মুছে ফেললে সংশ্লিষ্ট সকল পণ্য স্টক, ফিড/ডিম/বাচ্চা/ভুট্টা/ঔষধের হিসাব, কাস্টমারের বকেয়া/লেজার এবং ক্যাশ/ব্যাংক ব্যালেন্স স্বয়ংক্রিয়ভাবে ফেরত ও সমন্বয় হয়ে যাবে।`}
           isLoading={isDeletingInvoice}
         />
       )}

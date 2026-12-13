@@ -56,8 +56,12 @@ export async function GET(req: NextRequest) {
     const latestPayment = order.order_payment_details?.[0];
     const trip = order.vehicle_trips?.[0] || null;
 
+    const usedMovementIds = new Set<bigint>();
     const details = order.order_details.map((d: any) => {
-      const mv = movements.find((m) => Number(m.product_id) === Number(d.product_id));
+      const mv = movements.find(
+        (m) => !usedMovementIds.has(m.id) && Number(m.product_id) === Number(d.product_id)
+      );
+      if (mv) usedMovementIds.add(mv.id);
       const noteStr = mv?.note || "";
       const unitMatch = noteStr.match(/\[UNIT:([^\]]+)\]/);
       const gradeMatch = noteStr.match(/\[EGG_GRADE:([^\]]+)\]/);
@@ -99,7 +103,9 @@ export async function GET(req: NextRequest) {
         ? {
             trip_no: trip.trip_no,
             vehicle_no: trip.vehicles?.vehicle_no || "—",
+            vehicle_name: trip.vehicles?.vehicle_name || "—",
             driver_name: trip.driver?.name || trip.driver_name || "—",
+            driver_mobile: trip.driver?.mobile || trip.driver_mobile || "",
             loader_names: trip.loader_names || "—",
             destination: trip.destination,
             delivery_charge: Number(trip.delivery_charge || 0),

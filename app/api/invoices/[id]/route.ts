@@ -106,7 +106,7 @@ export async function GET(
               vehicle_no: trip.vehicles?.vehicle_no || "—",
               vehicle_name: trip.vehicles?.vehicle_name || "—",
               driver_name: trip.driver?.name || trip.driver_name || "—",
-              driver_mobile: trip.driver?.mobile || "",
+              driver_mobile: trip.driver?.mobile || trip.driver_mobile || "",
               loader_names: trip.loader_names || "—",
               destination: trip.destination,
               delivery_charge: Number(trip.delivery_charge || 0),
@@ -133,8 +133,13 @@ export async function GET(
               previous_due_amount: parseFloat(order.customers.previous_due_amount || "0"),
             }
           : null,
-        details: order.order_details.map((d) => {
-          const mv = movements.find((m) => Number(m.product_id) === Number(d.product_id));
+        details: (() => {
+          const usedMovementIds = new Set<bigint>();
+          return order.order_details.map((d) => {
+          const mv = movements.find(
+            (m) => !usedMovementIds.has(m.id) && Number(m.product_id) === Number(d.product_id)
+          );
+          if (mv) usedMovementIds.add(mv.id);
           const noteStr = mv?.note || "";
           const unitMatch = noteStr.match(/\[UNIT:([^\]]+)\]/);
           const gradeMatch = noteStr.match(/\[EGG_GRADE:([^\]]+)\]/);
@@ -162,7 +167,8 @@ export async function GET(
             unit,
             line_total: sellPrice * qty,
           };
-        }),
+          });
+        })(),
         payments: order.order_payment_details.map((pm) => ({
           id: Number(pm.id),
           paid_amount: Number(pm.paid_amount || 0),

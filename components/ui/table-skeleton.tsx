@@ -136,7 +136,7 @@ export function PosFullSkeleton() {
             ))}
           </div>
           <div className="h-28 bg-slate-100 dark:bg-slate-800 rounded-xl w-full pt-2" />
-          <div className="h-11 bg-emerald-100 dark:bg-emerald-950/40 rounded-xl w-full" />
+          <div className="h-11 bg-sky-100 dark:bg-sky-950/40 rounded-xl w-full" />
         </div>
       </div>
     </div>
@@ -217,7 +217,7 @@ export function PageSkeleton({ title = "তথ্য লোড হচ্ছে..
           <div className="h-5 bg-slate-200 dark:bg-slate-700 rounded w-3/4" />
           <div className="h-3 bg-slate-100 dark:bg-slate-800 rounded w-1/2" />
         </div>
-        <div className="h-9.5 w-32 bg-emerald-100 dark:bg-emerald-950/40 rounded-xl" />
+        <div className="h-9.5 w-32 bg-sky-100 dark:bg-sky-950/40 rounded-xl" />
       </div>
       <div className="h-11 bg-white dark:bg-[#0f172a] rounded-xl border border-slate-200 dark:border-slate-800" />
       <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-slate-200 dark:border-slate-800 overflow-hidden shadow-xs">

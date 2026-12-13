@@ -27,6 +27,7 @@ export interface CartItem {
   category?: string | null;
   line_discount?: number;
   manual_line_total?: number | null;
+  is_cash_only?: boolean;
   stock_source?: StockSourceMeta | null;
 }
 
@@ -37,6 +38,8 @@ export interface Customer {
   mobile: string;
   address_details?: string | null;
   previous_due_amount: number;
+  customer_status?: "ACTIVE" | "CLOSED" | string;
+  credit_limit?: number;
 }
 
 function getItemKey(item: { cart_key?: string; product_id: number }): string {

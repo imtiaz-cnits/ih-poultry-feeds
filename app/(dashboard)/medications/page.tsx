@@ -10,7 +10,6 @@ import {
   Loader2,
   Clock,
   Egg,
-  Fish,
   Sun,
   Moon,
   Sunrise,
@@ -35,7 +34,7 @@ import {
 interface MedicationItem {
   id: number;
   medicine_name: string;
-  target_type: "POULTRY" | "FISH";
+  target_type: "POULTRY";
   target_name: string;
   disease: string;
   dosage: string;
@@ -52,7 +51,7 @@ interface MedicationApplication {
   id: number;
   schedule_id: number;
   medicine_name: string;
-  target_type: "POULTRY" | "FISH";
+  target_type: "POULTRY";
   target_name: string;
   disease: string;
   dosage: string;
@@ -117,9 +116,10 @@ function isScheduleDueToday(item: MedicationItem, todayStr: string, appliedToday
 export default function MedicationsPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [items, setItems] = useState<MedicationItem[]>([]);
   const [applications, setApplications] = useState<MedicationApplication[]>([]);
-  const [activeTab, setActiveTab] = useState<"ALL" | "POULTRY" | "FISH" | "TODAY">("ALL");
+  const [activeTab, setActiveTab] = useState<"ALL" | "POULTRY" | "TODAY">("ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -148,7 +148,7 @@ export default function MedicationsPage() {
 
   const [formData, setFormData] = useState({
     medicine_name: "",
-    target_type: "POULTRY" as "POULTRY" | "FISH",
+    target_type: "POULTRY" as "POULTRY",
     target_name: "",
     disease: "নিয়মিত রোগ প্রতিরোধ ও ভিটামিন",
     dosage: "১ মিলি প্রতি ২ লিটার পানিতে",
@@ -159,9 +159,8 @@ export default function MedicationsPage() {
     note: "",
   });
 
-  // Dynamic Shed List strictly from DB (no fish ponds in IH Poultry Feeds)
+  // Dynamic Shed List strictly from DB
   const [flocksList, setFlocksList] = useState<any[]>([]);
-  const pondsList: any[] = [];
 
   const handleOpenEdit = (item: MedicationItem) => {
     setEditingItem(item);
@@ -212,6 +211,7 @@ export default function MedicationsPage() {
       toast.error("ওষুধের শিডিউল লোড করতে ব্যর্থ হয়েছে", "ত্রুটি");
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
@@ -231,36 +231,18 @@ export default function MedicationsPage() {
     return list;
   }, [flocksList]);
 
-  // Strictly real project ponds from DB
-  const pondOptions = useMemo(() => {
-    const list: { value: string; label: string; subLabel?: string }[] = [];
-    pondsList.forEach((p) => {
-      const name = String(p.pond_name || p.name || p.pond_code || "").trim();
-      if (name && !list.some((opt) => opt.value === name)) {
-        list.push({
-          value: name,
-          label: name,
-          subLabel: `${p.pond_code ? `কোড: ${p.pond_code}` : "পুকুর"}${p.location ? ` • ${p.location}` : ""}`,
-        });
-      }
-    });
-    return list;
-  }, [pondsList]);
-
-  // Strictly show only project sheds for POULTRY and only project ponds for FISH
+  // Strictly show only project poultry sheds
   const targetLocationOptions = useMemo(() => {
-    const base = formData.target_type === "FISH" ? [...pondOptions] : [...shedOptions];
-    // Preserve existing target only when editing the same category of a legacy record
+    const base = [...shedOptions];
     if (
       editingItem &&
-      editingItem.target_type === formData.target_type &&
       formData.target_name &&
       !base.some((o) => o.value === formData.target_name)
     ) {
       base.unshift({ value: formData.target_name, label: formData.target_name });
     }
     return base;
-  }, [formData.target_type, formData.target_name, shedOptions, pondOptions, editingItem]);
+  }, [formData.target_name, shedOptions, editingItem]);
 
   useEffect(() => {
     loadData();
@@ -289,13 +271,9 @@ export default function MedicationsPage() {
     return items.filter((item) => isScheduleDueToday(item, todayStr, isAppliedToday(item)));
   }, [items, todayStr, appliedTodayScheduleIds]);
 
-  // Applied logs separated by Poultry & Fish
+  // Applied logs for Poultry
   const poultryApplications = useMemo(
-    () => applications.filter((a) => a.target_type === "POULTRY"),
-    [applications]
-  );
-  const fishApplications = useMemo(
-    () => applications.filter((a) => a.target_type === "FISH"),
+    () => applications.filter((a) => a.target_type === "POULTRY" || !a.target_type),
     [applications]
   );
 
@@ -323,11 +301,8 @@ export default function MedicationsPage() {
     if (activeTab === "TODAY") {
       return todaySchedules.filter(matchesSearch);
     }
-    if (activeTab === "POULTRY") {
-      return poultryApplications.filter(matchesSearch);
-    }
-    return fishApplications.filter(matchesSearch);
-  }, [activeTab, items, todaySchedules, poultryApplications, fishApplications, searchTerm]);
+    return poultryApplications.filter(matchesSearch);
+  }, [activeTab, items, todaySchedules, poultryApplications, searchTerm]);
 
   const displayedRows = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -338,16 +313,16 @@ export default function MedicationsPage() {
   const totalCount = items.length;
   const dueTodayCount = todaySchedules.length;
   const poultryCount = poultryApplications.length;
-  const fishCount = fishApplications.length;
+  const activeShedCount = shedOptions.length;
 
-  const isAppliedHistoryTab = activeTab === "POULTRY" || activeTab === "FISH";
+  const isAppliedHistoryTab = activeTab === "POULTRY";
   const showCategoryColumn = activeTab === "ALL" || activeTab === "TODAY";
 
   // Handle Form Submit
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.medicine_name || !formData.target_name || !formData.dosage) {
-      toast.error("ওষুধের নাম, শেড/পুকুর এবং সঠিক ডোজ উল্লেখ করুন", "ত্রুটি");
+      toast.error("ওষুধের নাম, শেডের নাম এবং সঠিক ডোজ উল্লেখ করুন", "ত্রুটি");
       return;
     }
 
@@ -409,9 +384,7 @@ export default function MedicationsPage() {
       const json = await res.json();
       if (res.ok && json.status === "success") {
         toast.success(
-          `"${applyingItem.medicine_name}" সফলভাবে প্রয়োগ হয়েছে এবং ${
-            applyingItem.target_type === "FISH" ? "মাছ / মৎস্য" : "মুরগি / পোল্ট্রি"
-          } তালিকায় যুক্ত হয়েছে!`,
+          `"${applyingItem.medicine_name}" সফলভাবে প্রয়োগ হয়েছে এবং মুরগি / পোল্ট্রি তালিকায় যুক্ত হয়েছে!`,
           "সফল"
         );
         setApplyingItem(null);
@@ -471,15 +444,7 @@ export default function MedicationsPage() {
     }
   };
 
-  const getCategoryBadge = (targetType: string) => {
-    if (targetType === "FISH") {
-      return (
-        <span className="whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
-          <Fish className="w-3.5 h-3.5 text-sky-600" />
-          <span>মাছ / মৎস্য</span>
-        </span>
-      );
-    }
+  const getCategoryBadge = (_targetType: string) => {
     return (
       <span className="whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-orange-50 text-orange-700 dark:bg-orange-950/60 dark:text-orange-300 border border-orange-200 dark:border-orange-800">
         <Egg className="w-3.5 h-3.5 text-orange-600" />
@@ -523,7 +488,7 @@ export default function MedicationsPage() {
     }
   };
 
-  if (loading && items.length === 0) {
+  if (loading && !hasLoaded) {
     return <PageSkeleton />;
   }
 
@@ -532,15 +497,15 @@ export default function MedicationsPage() {
       {/* 1. Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800 flex items-center justify-center shrink-0">
-            <HeartPulse className="w-6 h-6 text-[#166534]" />
+          <div className="w-10 h-10 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-400 border border-sky-200 dark:border-[#1e3a5f] flex items-center justify-center shrink-0">
+            <HeartPulse className="w-6 h-6 text-[#1e3a5f]" />
           </div>
           <div>
             <h1 className="text-base sm:text-lg font-bold text-slate-800 dark:text-white m-0 leading-tight">
               ওষুধ ও ভ্যাকসিন প্রয়োগ রেজিস্টার
             </h1>
             <p className="text-xs text-slate-500 dark:text-slate-400 m-0">
-              মাছ ও মুরগির ওষুধ, সঠিক ডোজ, প্রয়োগের সময়সূচি ও স্বাস্থ্য ব্যবস্থাপনা
+              নিজস্ব লেয়ার খামার ও বাচ্চার ওষুধ, ভ্যাকসিন, সঠিক ডোজ ও স্বাস্থ্য ব্যবস্থাপনা
             </p>
           </div>
         </div>
@@ -562,7 +527,7 @@ export default function MedicationsPage() {
             });
             setIsModalOpen(true);
           }}
-          className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto"
+          className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>নতুন ওষুধ / ভ্যাকসিন শিডিউল</span>
@@ -575,9 +540,9 @@ export default function MedicationsPage() {
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
             <span>মোট শিডিউল</span>
-            <Activity className="w-4 h-4 text-emerald-700" />
+            <Activity className="w-4 h-4 text-[#1e3a5f]" />
           </div>
-          <div className="text-xl font-black text-[#166534] dark:text-emerald-400 mt-1">
+          <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-1">
             {totalCount} টি
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">খামারের সক্রিয় স্বাস্থ্য কর্মসূচি</div>
@@ -592,7 +557,7 @@ export default function MedicationsPage() {
           <div className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1">
             {dueTodayCount} টি ওষুধ
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">আজকে শেড ও পুকুরে প্রয়োগ করতে হবে</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">আজকে নিজস্ব লেয়ার শেডে প্রয়োগ করতে হবে</div>
         </div>
 
         {/* Poultry Applied Medicines */}
@@ -607,16 +572,16 @@ export default function MedicationsPage() {
           <div className="text-[11px] text-slate-400 mt-0.5">প্রয়োগকৃত পোল্ট্রি ওষুধ ও ভ্যাকসিন</div>
         </div>
 
-        {/* Fish Applied Medicines */}
+        {/* Active Poultry Sheds */}
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
-            <span>মাছের ওষুধ ও শোধন</span>
-            <Fish className="w-4 h-4 text-sky-600" />
+            <span>নিজস্ব লেয়ার শেড</span>
+            <CheckCircle2 className="w-4 h-4 text-[#1e3a5f]" />
           </div>
-          <div className="text-xl font-black text-sky-700 dark:text-sky-400 mt-1">
-            {fishCount} টি
+          <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-1">
+            {activeShedCount} টি শেড
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">প্রয়োগকৃত চুন, জিওলাইট ও মাছের ওষুধ</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">সক্রিয় লেয়ার ও বাচ্চা শেড</div>
         </div>
       </div>
 
@@ -627,7 +592,7 @@ export default function MedicationsPage() {
             onClick={() => setActiveTab("ALL")}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "ALL"
-                ? "bg-[#166534] text-white shadow-xs"
+                ? "bg-[#1e3a5f] text-white shadow-xs"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
             }`}
           >
@@ -647,31 +612,21 @@ export default function MedicationsPage() {
             onClick={() => setActiveTab("POULTRY")}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "POULTRY"
-                ? "bg-[#166534] text-white shadow-xs"
+                ? "bg-[#1e3a5f] text-white shadow-xs"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
             }`}
           >
-            মুরগি / পোল্ট্রি ({poultryCount})
-          </button>
-          <button
-            onClick={() => setActiveTab("FISH")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === "FISH"
-                ? "bg-[#166534] text-white shadow-xs"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
-            }`}
-          >
-            মাছ / মৎস্য ({fishCount})
+            প্রয়োগকৃত ইতিহাস ({poultryCount})
           </button>
         </div>
 
         <div className="relative w-full sm:w-64">
           <input
             type="text"
-            placeholder="ওষুধ, শেড বা পুকুর দিয়ে খুঁজুন..."
+            placeholder="ওষুধ বা শেডের নাম দিয়ে খুঁজুন..."
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
@@ -683,7 +638,7 @@ export default function MedicationsPage() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
                 <th className="text-center w-12 p-[10px]">ক্র: নং</th>
                 <th className="p-[10px]">ওষুধ / ভ্যাকসিনের নাম ও লক্ষ্য</th>
                 {showCategoryColumn && <th className="text-center p-[10px]">খাত / প্রজাতি</th>}
@@ -704,7 +659,7 @@ export default function MedicationsPage() {
                     colSpan={showCategoryColumn ? 9 : 8}
                     className="text-center text-slate-400 p-[10px]"
                   >
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                     <span>ওষুধ ও ভ্যাকসিন শিডিউল লোড হচ্ছে...</span>
                   </td>
                 </tr>
@@ -737,7 +692,7 @@ export default function MedicationsPage() {
                       </td>
                       <td className="p-[10px]">
                         <div className="font-bold text-slate-900 dark:text-slate-100 text-xs flex items-center gap-1.5">
-                          <HeartPulse className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                          <HeartPulse className="w-3.5 h-3.5 text-[#1e3a5f] shrink-0" />
                           <span>{row.medicine_name}</span>
                         </div>
                         <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
@@ -756,15 +711,11 @@ export default function MedicationsPage() {
                       )}
                       <td className="font-semibold p-[10px]">
                         <div className="flex items-center gap-1.5">
-                          {row.target_type === "POULTRY" ? (
-                            <Egg className="w-3.5 h-3.5 text-orange-600 shrink-0" />
-                          ) : (
-                            <Fish className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                          )}
+                          <Egg className="w-3.5 h-3.5 text-orange-600 shrink-0" />
                           <span className="text-slate-800 dark:text-slate-200">{row.target_name}</span>
                         </div>
                       </td>
-                      <td className="font-bold text-emerald-800 dark:text-emerald-400 p-[10px]">
+                      <td className="font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
                         {row.dosage}
                       </td>
                       <td className="text-center font-bold text-slate-700 dark:text-slate-300 p-[10px]">
@@ -775,7 +726,7 @@ export default function MedicationsPage() {
                           {getTimeOfDayBadge(row.time_of_day)}
                           {activeTab === "TODAY" && (
                             appliedToday ? (
-                              <span className="whitespace-nowrap inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                              <span className="whitespace-nowrap inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-[#1e3a5f] dark:bg-sky-950/70 dark:text-sky-300 border border-sky-200 dark:border-[#1e3a5f]">
                                 <CheckCircle2 className="w-3 h-3" />
                                 <span>প্রয়োগ হয়েছে</span>
                               </span>
@@ -787,7 +738,7 @@ export default function MedicationsPage() {
                             )
                           )}
                           {isAppliedHistoryTab && (
-                            <span className="whitespace-nowrap inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                            <span className="whitespace-nowrap inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-[#1e3a5f] dark:bg-sky-950/70 dark:text-sky-300 border border-sky-200 dark:border-[#1e3a5f]">
                               <CheckCircle2 className="w-3 h-3" />
                               <span>প্রয়োগ হয়েছে</span>
                             </span>
@@ -811,7 +762,7 @@ export default function MedicationsPage() {
                             <button
                               type="button"
                               onClick={() => handleOpenEdit(row)}
-                              className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 flex items-center justify-center transition-colors cursor-pointer"
+                              className="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center transition-colors cursor-pointer"
                               title="শিডিউল সম্পাদনা করুন"
                             >
                               <Edit2 className="w-3.5 h-3.5" />
@@ -823,8 +774,8 @@ export default function MedicationsPage() {
                               onClick={() => handleOpenApplyModal(row)}
                               className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs whitespace-nowrap ${
                                 appliedToday
-                                  ? "bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-700"
-                                  : "bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white"
+                                  ? "bg-sky-50 hover:bg-sky-100 text-[#1e3a5f] border border-sky-300 dark:bg-sky-950/50 dark:text-sky-300 dark:border-[#1e3a5f]"
+                                  : "bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white"
                               }`}
                               title="ওষুধ প্রয়োগ করুন"
                             >
@@ -860,7 +811,7 @@ export default function MedicationsPage() {
         <div className="md:hidden space-y-2.5 p-3">
           {loading ? (
             <div className="p-8 text-center text-slate-400">
-              <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+              <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
               <span>ওষুধ ও ভ্যাকসিন শিডিউল লোড হচ্ছে...</span>
             </div>
           ) : filteredRows.length === 0 ? (
@@ -884,7 +835,7 @@ export default function MedicationsPage() {
                   <div className="flex items-start justify-between gap-2 border-b border-slate-200/60 dark:border-slate-700/60 pb-2">
                     <div className="min-w-0 flex-1">
                       <div className="font-bold text-slate-900 dark:text-slate-100 text-xs flex items-center gap-1.5">
-                        <HeartPulse className="w-3.5 h-3.5 text-emerald-700 shrink-0" />
+                        <HeartPulse className="w-3.5 h-3.5 text-[#1e3a5f] shrink-0" />
                         <span className="truncate">{row.medicine_name}</span>
                       </div>
                       <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
@@ -899,7 +850,7 @@ export default function MedicationsPage() {
                         <button
                           type="button"
                           onClick={() => handleOpenEdit(row)}
-                          className="w-7 h-7 rounded-lg bg-emerald-50 hover:bg-emerald-100 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 flex items-center justify-center transition-colors cursor-pointer"
+                          className="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center transition-colors cursor-pointer"
                           title="শিডিউল সম্পাদনা করুন"
                         >
                           <Edit2 className="w-3.5 h-3.5" />
@@ -911,8 +862,8 @@ export default function MedicationsPage() {
                           onClick={() => handleOpenApplyModal(row)}
                           className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs ${
                             appliedToday
-                              ? "bg-emerald-50 text-emerald-800 border border-emerald-300"
-                              : "bg-[#166534] text-white"
+                              ? "bg-sky-50 text-[#1e3a5f] border border-sky-300"
+                              : "bg-[#1e3a5f] text-white"
                           }`}
                         >
                           <Syringe className="w-3 h-3" />
@@ -941,18 +892,14 @@ export default function MedicationsPage() {
                     <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70">
                       <span className="text-[10px] text-slate-400 block">প্রয়োগের স্থান</span>
                       <div className="flex items-center gap-1 mt-0.5 font-bold text-slate-800 dark:text-slate-200 text-xs truncate">
-                        {row.target_type === "POULTRY" ? (
-                          <Egg className="w-3.5 h-3.5 text-orange-600 shrink-0" />
-                        ) : (
-                          <Fish className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                        )}
+                        <Egg className="w-3.5 h-3.5 text-orange-600 shrink-0" />
                         <span className="truncate">{row.target_name}</span>
                       </div>
                     </div>
 
-                    <div className="p-2 rounded-lg bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/70">
-                      <span className="text-[10px] text-emerald-700 dark:text-emerald-400 block font-bold">ডোজ</span>
-                      <span className="font-black text-emerald-800 dark:text-emerald-300 text-xs truncate block mt-0.5">
+                    <div className="p-2 rounded-lg bg-sky-50/60 dark:bg-sky-950/30 border border-sky-200/70 dark:border-[#1e3a5f]/70">
+                      <span className="text-[10px] text-[#1e3a5f] dark:text-sky-400 block font-bold">ডোজ</span>
+                      <span className="font-black text-[#1e3a5f] dark:text-sky-300 text-xs truncate block mt-0.5">
                         {row.dosage}
                       </span>
                     </div>
@@ -967,7 +914,7 @@ export default function MedicationsPage() {
                         {(activeTab === "TODAY" || isAppliedHistoryTab) && (
                           <div>
                             {isAppliedHistoryTab || appliedToday ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-[#1e3a5f] border border-sky-200">
                                 <CheckCircle2 className="w-3 h-3" />
                                 প্রয়োগ হয়েছে
                               </span>
@@ -1022,7 +969,7 @@ export default function MedicationsPage() {
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[92vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <HeartPulse className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -1050,10 +997,10 @@ export default function MedicationsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="যেমন: রানিখেত ভ্যাকসিন, চুন ও জিওলাইট, ভিটামিন বি কমপ্লেক্স"
+                    placeholder="যেমন: রানিখেত ভ্যাকসিন, ভিটামিন এডি৩ই, নেক্রোসিন-ভেট, ক্যালসিয়াম"
                     value={formData.medicine_name}
                     onChange={(e) => setFormData({ ...formData, medicine_name: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-bold focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
@@ -1065,20 +1012,14 @@ export default function MedicationsPage() {
                     </label>
                     <CustomSelect
                       options={[
-                        { value: "POULTRY", label: "মুরগি / পোল্ট্রি (Poultry)" },
-                        { value: "FISH", label: "মাছ / মৎস্য (Fisheries)" },
+                        { value: "POULTRY", label: "মুরগি / নিজস্ব লেয়ার খামার (Poultry)" },
                       ]}
                       value={formData.target_type}
-                      onChange={(val) => {
-                        const nextType = String(val) as "POULTRY" | "FISH";
-                        const defaultTarget =
-                          nextType === "FISH"
-                            ? pondOptions[0]?.value || ""
-                            : shedOptions[0]?.value || "";
+                      onChange={() => {
                         setFormData({
                           ...formData,
-                          target_type: nextType,
-                          target_name: defaultTarget,
+                          target_type: "POULTRY",
+                          target_name: shedOptions[0]?.value || formData.target_name,
                         });
                       }}
                       placeholder="খাত নির্বাচন করুন..."
@@ -1087,23 +1028,18 @@ export default function MedicationsPage() {
 
                   <div className="space-y-1">
                     <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                      {formData.target_type === "FISH" ? "পুকুরের নাম" : "শেডের নাম"}{" "}
-                      <span className="text-red-500">*</span>
+                      শেডের নাম <span className="text-red-500">*</span>
                     </label>
                     <CustomSelect
                       options={targetLocationOptions}
                       value={formData.target_name}
                       onChange={(val) => setFormData({ ...formData, target_name: String(val) })}
                       placeholder={
-                        formData.target_type === "FISH"
-                          ? pondOptions.length === 0
-                            ? "কোনো পুকুর পাওয়া যায়নি"
-                            : "পুকুর নির্বাচন করুন..."
-                          : shedOptions.length === 0
+                        shedOptions.length === 0
                           ? "কোনো শেড পাওয়া যায়নি"
                           : "শেড নির্বাচন করুন..."
                       }
-                      searchThreshold={0}
+                      searchThreshold={5}
                     />
                   </div>
                 </div>
@@ -1116,10 +1052,10 @@ export default function MedicationsPage() {
                   <input
                     type="text"
                     required
-                    placeholder="যেমন: ১ মিলি প্রতি ২ লিটার পানিতে, ১ কেজি প্রতি শতাংশে, ১ ফোঁটা চোখে"
+                    placeholder="যেমন: ১ মিলি প্রতি ২ লিটার পানিতে, ১ ফোঁটা চোখে"
                     value={formData.dosage}
                     onChange={(e) => setFormData({ ...formData, dosage: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-emerald-800 dark:text-emerald-400 font-black focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-[#1e3a5f] dark:text-sky-400 font-black focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
 
@@ -1180,10 +1116,10 @@ export default function MedicationsPage() {
                     </label>
                     <input
                       type="text"
-                      placeholder="যেমন: রানিখেত দমন, গ্যাস শোধন"
+                      placeholder="যেমন: রানিখেত দমন, ভিটামিন ও ক্যালসিয়াম ঘাটতি পূরণ"
                       value={formData.disease}
                       onChange={(e) => setFormData({ ...formData, disease: e.target.value })}
-                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                     />
                   </div>
                 </div>
@@ -1198,7 +1134,7 @@ export default function MedicationsPage() {
                     placeholder="যেমন: খালি পেটে দিতে হবে, ভ্যাকসিন তৈরির ২ ঘণ্টার মধ্যে পানি শেষ করতে হবে"
                     value={formData.note}
                     onChange={(e) => setFormData({ ...formData, note: e.target.value })}
-                    className="w-full p-2.5 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                    className="w-full p-2.5 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                   />
                 </div>
               </div>
@@ -1216,7 +1152,7 @@ export default function MedicationsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>{editingItem ? "শিডিউল আপডেট করুন" : "শিডিউল সংরক্ষণ"}</span>
@@ -1231,7 +1167,7 @@ export default function MedicationsPage() {
       {applyingItem && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[92vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Syringe className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide m-0 text-white">
@@ -1249,10 +1185,10 @@ export default function MedicationsPage() {
 
             <div className="p-5 space-y-3.5 flex-1 min-h-0 overflow-y-auto text-xs">
               {/* Top Summary Card */}
-              <div className="p-3.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 space-y-1.5">
+              <div className="p-3.5 rounded-xl bg-sky-50/70 dark:bg-sky-950/30 border border-sky-200 dark:border-[#1e3a5f] space-y-1.5">
                 <div className="flex items-center justify-between gap-2 flex-wrap">
                   <div className="font-black text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                    <HeartPulse className="w-4 h-4 text-emerald-700 shrink-0" />
+                    <HeartPulse className="w-4 h-4 text-[#1e3a5f] shrink-0" />
                     <span>{applyingItem.medicine_name}</span>
                   </div>
                   {getCategoryBadge(applyingItem.target_type)}
@@ -1269,18 +1205,14 @@ export default function MedicationsPage() {
                     প্রয়োগের স্থান
                   </span>
                   <div className="font-bold text-slate-800 dark:text-slate-100 flex items-center gap-1.5">
-                    {applyingItem.target_type === "POULTRY" ? (
-                      <Egg className="w-3.5 h-3.5 text-orange-600 shrink-0" />
-                    ) : (
-                      <Fish className="w-3.5 h-3.5 text-sky-600 shrink-0" />
-                    )}
+                    <Egg className="w-3.5 h-3.5 text-orange-600 shrink-0" />
                     <span>{applyingItem.target_name}</span>
                   </div>
                 </div>
 
                 <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
                   <span className="text-[10px] font-bold text-slate-400 block mb-0.5">ডোজ</span>
-                  <div className="font-black text-emerald-800 dark:text-emerald-400">
+                  <div className="font-black text-[#1e3a5f] dark:text-sky-400">
                     {applyingItem.dosage}
                   </div>
                 </div>
@@ -1301,7 +1233,7 @@ export default function MedicationsPage() {
                   <div className="flex items-center gap-1.5 flex-wrap mt-0.5">
                     {getTimeOfDayBadge(applyingItem.time_of_day)}
                     {isAppliedToday(applyingItem) ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-[#1e3a5f] border border-sky-200">
                         <CheckCircle2 className="w-3 h-3" />
                         প্রয়োগ হয়েছে
                       </span>
@@ -1323,10 +1255,8 @@ export default function MedicationsPage() {
                   </div>
                   <div className="text-right">
                     <span className="text-[10px] font-bold text-slate-400 block">জমা হবে</span>
-                    <span className="font-bold text-emerald-700 dark:text-emerald-400">
-                      {applyingItem.target_type === "FISH"
-                        ? "মাছ / মৎস্য ট্যাবে"
-                        : "মুরগি / পোল্ট্রি ট্যাবে"}
+                    <span className="font-bold text-[#1e3a5f] dark:text-sky-400">
+                      প্রয়োগকৃত ইতিহাস ট্যাবে
                     </span>
                   </div>
                 </div>
@@ -1342,7 +1272,7 @@ export default function MedicationsPage() {
                   value={applyNote}
                   onChange={(e) => setApplyNote(e.target.value)}
                   placeholder="প্রয়োগের সময় কোনো মন্তব্য থাকলে লিখুন..."
-                  className="w-full p-2.5 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full p-2.5 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
             </div>
@@ -1361,7 +1291,7 @@ export default function MedicationsPage() {
                 type="button"
                 onClick={handleConfirmApply}
                 disabled={applyingSubmitting}
-                className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-60"
+                className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm disabled:opacity-60"
               >
                 {applyingSubmitting ? (
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />

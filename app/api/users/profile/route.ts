@@ -79,11 +79,11 @@ export async function PUT(req: NextRequest) {
       updateData.img_url = img_url;
     }
 
-    // Password change workflow (Only super_admin can change password)
+    // Password change workflow (super_admin & admin can change password)
     if (new_password && new_password.trim() !== "") {
-      if (userInDb.role !== "super_admin") {
+      if (userInDb.role !== "super_admin" && userInDb.role !== "admin") {
         return NextResponse.json(
-          { status: "fail", message: "পাসওয়ার্ড পরিবর্তনের অনুমতি শুধুমাত্র সুপার অ্যাডমিনের রয়েছে।" },
+          { status: "fail", message: "পাসওয়ার্ড পরিবর্তনের অনুমতি শুধুমাত্র অ্যাডমিন ও সুপার অ্যাডমিনের রয়েছে।" },
           { status: 403 }
         );
       }

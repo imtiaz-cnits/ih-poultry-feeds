@@ -36,7 +36,7 @@ export function generateChallanNumber(): string {
 
 /**
  * Legacy helper retained for API compatibility.
- * IH Poultry Feeds (মেসার্স ইমাম হাসমী) is strictly Poultry & Fisheries (no tiles workflow).
+ * IH Poultry Feeds (মেসার্স ইমাম হাসমী) is strictly Poultry/Fish Feed, Eggs, Chicks, Corn & Medicine (no tiles workflow).
  */
 export function isTilesCategoryName(_categoryName?: string | null): boolean {
   return false;

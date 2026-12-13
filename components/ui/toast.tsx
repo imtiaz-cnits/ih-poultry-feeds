@@ -65,7 +65,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={t.id}
             className={`pointer-events-auto flex items-center gap-3 py-2.5 px-4 min-h-[46px] rounded-2xl bg-[#090d16]/95 text-white shadow-2xl shadow-black/70 border backdrop-blur-md transition-all duration-300 animate-in fade-in slide-in-from-bottom-5 ${
               t.type === "success"
-                ? "border-emerald-500/40 border-l-4 border-l-emerald-500 shadow-emerald-950/20"
+                ? "border-sky-500/40 border-l-4 border-l-[#1e3a5f] shadow-sky-950/20"
                 : t.type === "error"
                 ? "border-rose-500/40 border-l-4 border-l-rose-500 shadow-rose-950/20"
                 : "border-sky-500/40 border-l-4 border-l-sky-500 shadow-sky-950/20"
@@ -75,7 +75,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             <div
               className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
                 t.type === "success"
-                  ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30"
+                  ? "bg-[#274c77]/20 text-sky-400 border border-sky-500/30"
                   : t.type === "error"
                   ? "bg-rose-500/20 text-rose-400 border border-rose-500/30"
                   : "bg-sky-500/20 text-sky-400 border border-sky-500/30"

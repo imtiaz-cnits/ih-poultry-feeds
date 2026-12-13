@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState, use } from "react";
 import Link from "next/link";
@@ -271,13 +272,13 @@ export default function SupplierProfilePage({
             className="h-[38px] px-3.5 rounded-xl border border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-[#0f172a] hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
             title="Print Supplier Statement"
           >
-            <Printer className="w-4 h-4 text-emerald-700" />
+            <Printer className="w-4 h-4 text-[#1e3a5f]" />
             <span>প্রিন্ট স্টেটমেন্ট</span>
           </button>
           <button
             type="button"
             onClick={handleOpenPayModal}
-            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
           >
             <Wallet className="w-4 h-4" />
             <span>Pay Due</span>
@@ -373,11 +374,11 @@ export default function SupplierProfilePage({
             <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
               সরবরাহকারীকে মোট পরিশোধ
             </div>
-            <div className="text-xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
+            <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-0.5">
               {formatBdCurrency(supplier.kpi.total_paid_amount)}
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400 flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center font-bold">
             ৳
           </div>
         </div>
@@ -391,7 +392,7 @@ export default function SupplierProfilePage({
               {formatBdCurrency(supplier.kpi.current_payable)}
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 flex items-center justify-center font-bold">
+          <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center font-bold">
             <Wallet className="w-5 h-5" />
           </div>
         </div>
@@ -404,7 +405,7 @@ export default function SupplierProfilePage({
           onClick={() => setActiveTab("purchases")}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === "purchases"
-              ? "bg-[#166534] text-white shadow-xs"
+              ? "bg-[#1e3a5f] text-white shadow-xs"
               : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
           }`}
         >
@@ -417,7 +418,7 @@ export default function SupplierProfilePage({
           onClick={() => setActiveTab("payments")}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === "payments"
-              ? "bg-[#166534] text-white shadow-xs"
+              ? "bg-[#1e3a5f] text-white shadow-xs"
               : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
           }`}
         >
@@ -430,7 +431,7 @@ export default function SupplierProfilePage({
           onClick={() => setActiveTab("ledger")}
           className={`px-4 py-2 rounded-xl text-xs font-bold transition-all cursor-pointer flex items-center gap-1.5 ${
             activeTab === "ledger"
-              ? "bg-[#166534] text-white shadow-xs"
+              ? "bg-[#1e3a5f] text-white shadow-xs"
               : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
           }`}
         >
@@ -447,7 +448,7 @@ export default function SupplierProfilePage({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
                   <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
                   <th className="p-[10px]">ক্রয় মেমো</th>
                   <th className="p-[10px]">রেফারেন্স নং</th>
@@ -494,7 +495,7 @@ export default function SupplierProfilePage({
                       <td className="text-right font-bold text-slate-800 dark:text-white p-[10px]">
                         {formatBdCurrency(p.grand_subtotal)}
                       </td>
-                      <td className="text-right font-bold text-emerald-600 dark:text-emerald-400 p-[10px]">
+                      <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
                         {formatBdCurrency(p.paid_amount)}
                       </td>
                       <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
@@ -532,7 +533,7 @@ export default function SupplierProfilePage({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
                   <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
                   <th className="p-[10px]">পরিশোধের তারিখ</th>
                   <th className="text-right p-[10px]">পূর্বের দেনা</th>
@@ -571,7 +572,7 @@ export default function SupplierProfilePage({
                       <td className="text-right font-medium text-slate-600 dark:text-slate-400 p-[10px]">
                         {formatBdCurrency(p.purchase_payable_amount)}
                       </td>
-                      <td className="text-right font-black text-emerald-600 dark:text-emerald-400 p-[10px]">
+                      <td className="text-right font-black text-[#1e3a5f] dark:text-sky-400 p-[10px]">
                         {formatBdCurrency(p.paid_amount)}
                       </td>
                       <td className="text-right text-amber-600 dark:text-amber-400 p-[10px]">
@@ -589,7 +590,7 @@ export default function SupplierProfilePage({
                         {p.transaction_id || "-"}
                       </td>
                       <td className="text-center p-[10px]">
-                        <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+                        <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300">
                           {p.payment_status || "Paid"}
                         </span>
                       </td>
@@ -605,7 +606,7 @@ export default function SupplierProfilePage({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
                   <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
                   <th className="p-[10px]">ফেরতের তারিখ</th>
                   <th className="p-[10px]">ক্রয় আইডি</th>
@@ -655,7 +656,7 @@ export default function SupplierProfilePage({
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
                   <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
                   <th className="p-[10px]">তারিখ</th>
                   <th className="p-[10px]">ভাউচার / রেফারেন্স নং</th>
@@ -736,7 +737,7 @@ export default function SupplierProfilePage({
                               🥚 ডিম বিনিময় (Egg Barter)
                             </span>
                           ) : isEggSettlement ? (
-                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-100 text-emerald-800 dark:bg-emerald-950/70 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/60 gap-1">
+                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-[#1e3a5f] dark:bg-sky-950/70 dark:text-sky-300 border border-sky-300 dark:border-[#1e3a5f]/60 gap-1">
                               💵 অতিরিক্ত পাওনা শোধ
                             </span>
                           ) : isEggCarryover ? (
@@ -744,7 +745,7 @@ export default function SupplierProfilePage({
                               🔁 পরবর্তী ফিডে সমন্বয়
                             </span>
                           ) : isFeedPurchase ? (
-                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-emerald-50 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 gap-1">
+                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-[#1e3a5f] gap-1">
                               📦 ফিড ক্রয়
                             </span>
                           ) : ple.reference_no?.startsWith("EXC-") || ple.note?.includes("বিনিময়") ? (
@@ -767,7 +768,7 @@ export default function SupplierProfilePage({
                                   দর: ৳{Number(eexMeta.rate || 0).toFixed(2)}/{unitBn}
                                 </span>
                                 <span className="text-slate-300 dark:text-slate-600">•</span>
-                                <span className="text-emerald-700 dark:text-emerald-400">
+                                <span className="text-[#1e3a5f] dark:text-sky-400">
                                   মোট: {formatBdCurrency(Number(eexMeta.total_value || ple.debit || 0))}
                                 </span>
                               </div>
@@ -778,7 +779,7 @@ export default function SupplierProfilePage({
                                   </span>
                                 )}
                                 {eexMeta.deducted_stock && (
-                                  <span className="px-1.5 py-0.2 rounded bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 font-semibold">
+                                  <span className="px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-950/50 text-[#1e3a5f] dark:text-sky-300 font-semibold">
                                     ডিম স্টক থেকে সমন্বয়
                                   </span>
                                 )}
@@ -802,7 +803,7 @@ export default function SupplierProfilePage({
                             cleanRawNote || "-"
                           )}
                         </td>
-                        <td className="text-right font-bold text-emerald-600 dark:text-emerald-400 p-[10px] whitespace-nowrap">
+                        <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px] whitespace-nowrap">
                           {ple.debit > 0 ? formatBdCurrency(ple.debit) : "-"}
                         </td>
                         <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px] whitespace-nowrap">
@@ -830,7 +831,7 @@ export default function SupplierProfilePage({
           <div className="flex justify-between items-start pb-3 border-b-2 border-black">
             <div className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src="/logo1.png" alt="IH Poultry Feeds (মেসার্স ইমাম হাসমী)" className="h-12 w-auto object-contain" />
+              <BrandPrintLogo size="md" />
               <div>
                 <h2 className="text-base font-black text-black leading-tight">মেসার্স ইমাম হাসমী (IH Poultry Feeds)</h2>
                 <p className="text-[10px] text-slate-700">গুণগত মানসম্মত পণ্য ও বিশ্বস্ত সেবা | পাইকারি ও খুচরা বিক্রেতা</p>
@@ -838,7 +839,7 @@ export default function SupplierProfilePage({
               </div>
             </div>
             <div className="text-right">
-              <span className="inline-block px-3 py-1 bg-[#166534] text-white font-bold text-xs rounded">
+              <span className="inline-block px-3 py-1 bg-[#1e3a5f] text-white font-bold text-xs rounded">
                 সরবরাহকারী লেজার স্টেটমেন্ট
               </span>
               <p className="text-[10px] text-slate-600 mt-1">প্রিন্ট তারিখ: {new Date().toLocaleDateString("en-GB")}</p>
@@ -888,7 +889,7 @@ export default function SupplierProfilePage({
                       <td className="border border-black p-1.5 font-mono">{p.referance_no || "—"}</td>
                       <td className="border border-black p-1.5 text-center">{p.date || new Date(p.created_at).toLocaleDateString("en-GB")}</td>
                       <td className="border border-black p-1.5 text-right font-mono">{formatBdCurrency(p.grand_subtotal)}</td>
-                      <td className="border border-black p-1.5 text-right font-mono text-emerald-800">{formatBdCurrency(p.paid_amount)}</td>
+                      <td className="border border-black p-1.5 text-right font-mono text-[#1e3a5f]">{formatBdCurrency(p.paid_amount)}</td>
                       <td className="border border-black p-1.5 text-right font-mono text-rose-800 font-bold">{formatBdCurrency(p.due_amount)}</td>
                     </tr>
                   ))
@@ -899,7 +900,7 @@ export default function SupplierProfilePage({
                   <tr className="bg-slate-100 font-black border-t-2 border-black">
                     <td colSpan={4} className="border border-black p-1.5 text-right">মোট (Total):</td>
                     <td className="border border-black p-1.5 text-right font-mono">{formatBdCurrency(supplier.kpi.total_purchase_amount)}</td>
-                    <td className="border border-black p-1.5 text-right font-mono text-emerald-800">{formatBdCurrency(supplier.kpi.total_paid_amount)}</td>
+                    <td className="border border-black p-1.5 text-right font-mono text-[#1e3a5f]">{formatBdCurrency(supplier.kpi.total_paid_amount)}</td>
                     <td className="border border-black p-1.5 text-right font-mono text-rose-800">{formatBdCurrency(supplier.kpi.total_purchase_due)}</td>
                   </tr>
                 </tfoot>
@@ -966,7 +967,7 @@ export default function SupplierProfilePage({
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200">
           <div className="bg-white dark:bg-[#0f172a] w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden">
             {/* Header */}
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center">
                   <Wallet className="w-4 h-4 text-white" />
@@ -1024,7 +1025,7 @@ export default function SupplierProfilePage({
                     value={paidAmount}
                     onChange={(e) => setPaidAmount(e.target.value)}
                     placeholder="টাকার পরিমাণ লিখুন..."
-                    className="w-full h-[42px] px-3 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800/90 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-emerald-600"
+                    className="w-full h-[42px] px-3 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800/90 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-[#1e3a5f]"
                   />
                 </div>
 
@@ -1038,7 +1039,7 @@ export default function SupplierProfilePage({
                     value={discountAmount}
                     onChange={(e) => setDiscountAmount(e.target.value)}
                     placeholder="0"
-                    className="w-full h-[42px] px-3 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800/90 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-emerald-600"
+                    className="w-full h-[42px] px-3 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800/90 text-xs font-bold text-slate-800 dark:text-white outline-none focus:border-[#1e3a5f]"
                   />
                 </div>
               </div>
@@ -1070,7 +1071,7 @@ export default function SupplierProfilePage({
                     value={transactionId}
                     onChange={(e) => setTransactionId(e.target.value)}
                     placeholder="ঐচ্ছিক ট্রানজেকশন আইডি..."
-                    className="w-full h-[42px] px-3 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white outline-none focus:border-emerald-600"
+                    className="w-full h-[42px] px-3 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white outline-none focus:border-[#1e3a5f]"
                   />
                 </div>
               </div>
@@ -1094,7 +1095,7 @@ export default function SupplierProfilePage({
                     {formatBdCurrency(currentPayable)}
                   </span>
                 </div>
-                <div className="flex justify-between text-emerald-600 dark:text-emerald-400 font-bold">
+                <div className="flex justify-between text-[#1e3a5f] dark:text-sky-400 font-bold">
                   <span>মোট কর্তন (পরিশোধ + ছাড়):</span>
                   <span>- {formatBdCurrency(numPaid + numDisc)}</span>
                 </div>
@@ -1118,7 +1119,7 @@ export default function SupplierProfilePage({
                 <button
                   type="submit"
                   disabled={submittingPayment}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {submittingPayment ? (
                     <Loader2 className="w-4 h-4 animate-spin" />

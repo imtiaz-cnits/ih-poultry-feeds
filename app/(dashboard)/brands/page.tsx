@@ -24,6 +24,7 @@ export default function BrandsPage() {
   const { toast } = useToast();
   const [brands, setBrands] = useState<BrandItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -49,6 +50,7 @@ export default function BrandsPage() {
       // ignore
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }
 
@@ -135,7 +137,7 @@ export default function BrandsPage() {
   const startIndex = (currentPage - 1) * pageSize;
   const displayedBrands = filtered.slice(startIndex, startIndex + pageSize);
 
-  if (loading && brands.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -157,7 +159,7 @@ export default function BrandsPage() {
 
         <button
           onClick={handleOpenCreate}
-          className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer self-start md:self-auto"
+          className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-all cursor-pointer self-start md:self-auto"
         >
           <Plus className="w-4 h-4" />
           <span>নতুন ব্র্যান্ড<span className="hidden sm:inline"> (Add Brand)</span></span>
@@ -175,7 +177,7 @@ export default function BrandsPage() {
               setCurrentPage(1);
             }}
             placeholder="Search brand name..."
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
@@ -189,7 +191,7 @@ export default function BrandsPage() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
                 <th className="p-[10px] text-center w-[45px] rounded-tl-xl">ক্র: নং</th>
                 <th className="p-[10px]">ব্র্যান্ডের নাম</th>
                 <th className="p-[10px] text-center">স্ট্যাটাস (Status)</th>
@@ -200,7 +202,7 @@ export default function BrandsPage() {
               {loading ? (
                 <tr>
                   <td colSpan={4} className="text-center text-slate-400 font-medium p-[10px]">
-                    <Loader2 className="w-5 h-5 animate-spin inline mr-2 text-emerald-600" />
+                    <Loader2 className="w-5 h-5 animate-spin inline mr-2 text-[#1e3a5f]" />
                     Loading brands...
                   </td>
                 </tr>
@@ -322,7 +324,7 @@ export default function BrandsPage() {
       {modalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3">
           <div className="w-full max-w-md bg-white dark:bg-slate-900 rounded-[16px] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
-            <div className="sticky top-0 z-20 modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between shrink-0">
+            <div className="sticky top-0 z-20 modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shrink-0">
               <h3 className="text-base font-bold text-white tracking-tight m-0">
                 {editingItem ? "ব্র্যান্ড সংশোধন (Edit Brand)" : "নতুন ব্র্যান্ড যোগ (Add Brand)"}
               </h3>
@@ -353,7 +355,7 @@ export default function BrandsPage() {
                   value={formData.name}
                   onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="e.g. Akij, Neo, NM"
-                  className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                  className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                 />
               </div>
 
@@ -386,7 +388,7 @@ export default function BrandsPage() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-70"
+                  className="px-5 py-2 rounded-lg bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-70"
                 >
                   {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>Save</span>

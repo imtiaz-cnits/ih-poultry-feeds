@@ -32,6 +32,7 @@ function getUnitMultiplier(unit?: string, bagWeightKg = 50): number {
   if (u === "dozen" || u === "dorjon" || u === "ডজন") return 12;
   if (u === "tray" || u === "khacha" || u === "খাঁচা" || u === "ট্রে") return 30;
   if (u === "gram" || u === "গ্রাম") return 0.001;
+  if (u === "maund" || u === "mon" || u === "মণ") return bagWeightKg > 0 ? 40 / bagWeightKg : 0.8;
   if (u === "kg_from_bag") return bagWeightKg > 0 ? 1 / bagWeightKg : 0.02;
   return 1;
 }
@@ -307,7 +308,7 @@ export async function POST(req: NextRequest) {
           });
           sourceSyncedIndices.add(i);
         } else if (src.source_type === "FEED" && item.product_id > 0) {
-          // Handle Feed sales in either Bag or Kg cleanly!
+          // Handle Feed sales in Bag, Kg, or Maund (1 মণ = 40 Kg) cleanly!
           const prod = await tx.products.findUnique({
             where: { id: BigInt(item.product_id) },
             include: { feed_products: true },
@@ -315,7 +316,9 @@ export async function POST(req: NextRequest) {
           if (!prod) throw new Error(`ফিড পণ্য #${item.product_id} পাওয়া যায়নি`);
           const bagWeight = Number(prod.feed_products?.bag_weight_kg || src.bag_weight_kg || 50);
           const bagsToDeduct =
-            u === "kg" || u === "কেজি"
+            u === "maund" || u === "mon" || u === "মণ"
+              ? Number(((rawQty * 40) / bagWeight).toFixed(3))
+              : u === "kg" || u === "কেজি"
               ? Number((rawQty / bagWeight).toFixed(3))
               : u === "gram" || u === "গ্রাম"
               ? Number((rawQty / 1000 / bagWeight).toFixed(3))
@@ -405,6 +408,7 @@ export async function POST(req: NextRequest) {
       const feedBu = await tx.business_units.findUnique({ where: { code: "FEED" } });
       const eggBu = await tx.business_units.findUnique({ where: { code: "EGG" } });
       const poultryBu = await tx.business_units.findUnique({ where: { code: "POULTRY" } });
+      const cornBu = await tx.business_units.findUnique({ where: { code: "CORN" } });
 
       for (let i = 0; i < validItems.length; i++) {
         const item: any = validItems[i];
@@ -415,6 +419,11 @@ export async function POST(req: NextRequest) {
             : rawQty * getUnitMultiplier(item.unit);
 
         const srcMeta = lineSourceMeta.get(i);
+        const itemLabelLower = `${item.product_name || ""} ${item.category || ""}`.toLowerCase();
+        const isCornItem =
+          itemLabelLower.includes("ভুট্টা") ||
+          itemLabelLower.includes("corn") ||
+          itemLabelLower.includes("maize");
         const buId =
           srcMeta?.sourceType === "FEED"
             ? feedBu?.id
@@ -422,6 +431,8 @@ export async function POST(req: NextRequest) {
             ? eggBu?.id
             : srcMeta?.sourceType === "CHICKEN"
             ? poultryBu?.id
+            : isCornItem
+            ? cornBu?.id
             : undefined;
 
         await tx.order_details.create({
@@ -528,9 +539,11 @@ export async function POST(req: NextRequest) {
         const cargoTypes = new Set(
           validItems.map((it: any) => {
             const st = it.stock_source?.source_type;
+            const nm = String(it.product_name || "").toLowerCase();
             if (st === "FEED") return "FEED";
             if (st === "EGG") return "EGG";
             if (st === "CHICKEN") return "CHICKS";
+            if (nm.includes("ভুট্টা") || nm.includes("corn")) return "CORN";
             return "OTHER";
           })
         );
@@ -545,6 +558,8 @@ export async function POST(req: NextRequest) {
           vehicleId: Number(vehicle_dispatch.vehicle_id),
           driverId: vehicle_dispatch.driver_id ? Number(vehicle_dispatch.driver_id) : null,
           driverName: vehicle_dispatch.driver_name || null,
+          driverMobile: vehicle_dispatch.driver_mobile || null,
+          loaderId: vehicle_dispatch.loader_id ? Number(vehicle_dispatch.loader_id) : null,
           loaderNames: vehicle_dispatch.loader_names || null,
           cargoType: inferredCargo,
           cargoSummary,

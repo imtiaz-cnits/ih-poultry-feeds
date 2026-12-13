@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -108,6 +109,7 @@ function ReturnsManagementContent() {
   const [returnsList, setReturnsList] = useState<ReturnItem[]>([]);
   const [summary, setSummary] = useState<SummaryData | null>(null);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
 
   // Search & Filters
   const [historySearch, setHistorySearch] = useState("");
@@ -151,6 +153,7 @@ function ReturnsManagementContent() {
       toast.error("Failed to load return history");
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
@@ -411,7 +414,7 @@ function ReturnsManagementContent() {
   const startIndex = (currentPage - 1) * pageSize;
   const displayedHistory = filteredHistory.slice(startIndex, startIndex + pageSize);
 
-  if (loading && returnsList.length === 0) {
+  if (loading && !hasLoaded) {
     return <PageSkeleton />;
   }
 
@@ -445,7 +448,7 @@ function ReturnsManagementContent() {
           <button
             type="button"
             onClick={() => openModalForRecord("")}
-            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
+            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] active:scale-[0.98] text-white font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>নতুন পণ্য ফেরত</span>
@@ -455,11 +458,11 @@ function ReturnsManagementContent() {
 
       {/* 3. Quick Search Box (Fixed 38px layout with Deep Forest Green brand border) */}
       <div
-        className="rounded-2xl border border-[#cbd5e1] dark:border-[#334155] bg-emerald-50/40 dark:bg-slate-900/40 p-4 shadow-xs"
-        style={{ borderLeft: "4.5px solid #166534" }}
+        className="rounded-2xl border border-[#cbd5e1] dark:border-[#334155] bg-sky-50/40 dark:bg-slate-900/40 p-4 shadow-xs"
+        style={{ borderLeft: "4.5px solid #1e3a5f" }}
       >
         <h4 className="text-sm font-bold text-slate-800 dark:text-white mb-1 flex items-center gap-2">
-          <Search className="w-4 h-4 text-emerald-700" />
+          <Search className="w-4 h-4 text-[#1e3a5f]" />
           <span>
             {activeTab === "purchase"
               ? "ক্রয় মেমো খুঁজুন ও ফেরত প্রক্রিয়া করুন"
@@ -473,7 +476,7 @@ function ReturnsManagementContent() {
         </p>
 
         <form onSubmit={handleQuickSearchSubmit} className="flex flex-row items-stretch gap-2.5">
-          <div className="flex-1 min-w-0 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20 shadow-xs transition-all">
+          <div className="flex-1 min-w-0 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-[#1e3a5f] focus-within:ring-2 focus-within:ring-[#1e3a5f]/20 shadow-xs transition-all">
             <input
               type="text"
               value={quickSearchInput}
@@ -489,7 +492,7 @@ function ReturnsManagementContent() {
 
           <button
             type="submit"
-            className="inline-flex items-center justify-center gap-1.5 px-4 h-[38px] rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-all shrink-0 cursor-pointer"
+            className="inline-flex items-center justify-center gap-1.5 px-4 h-[38px] rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] active:scale-[0.98] text-white text-xs font-bold shadow-xs transition-all shrink-0 cursor-pointer"
           >
             <ArrowRight className="w-3.5 h-3.5" />
             <span>খুঁজুন ও ফেরত দিন</span>
@@ -514,7 +517,7 @@ function ReturnsManagementContent() {
           {/* Search Bar + Show Entries */}
           <div className="flex items-center gap-2.5 w-full md:w-auto">
             {/* Filter Search */}
-            <div className="flex-1 md:w-64 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20 shadow-xs transition-all">
+            <div className="flex-1 md:w-64 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-[#1e3a5f] focus-within:ring-2 focus-within:ring-[#1e3a5f]/20 shadow-xs transition-all">
               <Search className="w-4 h-4 text-slate-400 mr-2 shrink-0" />
               <input
                 type="text"
@@ -564,7 +567,7 @@ function ReturnsManagementContent() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
                 <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
                 <th className="w-[120px] whitespace-nowrap p-[10px]">ফেরতের তারিখ</th>
                 <th className="min-w-[170px] whitespace-nowrap p-[10px]">
@@ -694,7 +697,7 @@ function ReturnsManagementContent() {
                           <button
                             type="button"
                             onClick={() => setSelectedReturnForQuickView(item)}
-                            className="w-7 h-7 rounded-lg flex items-center justify-center bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-800/60 hover:bg-emerald-600 hover:text-white transition-all shadow-2xs cursor-pointer"
+                            className="w-7 h-7 rounded-lg flex items-center justify-center bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-200 dark:border-[#1e3a5f]/60 hover:bg-[#1e3a5f] hover:text-white transition-all shadow-2xs cursor-pointer"
                             title="Quick View Summary"
                             aria-label="Quick View"
                           >
@@ -850,7 +853,7 @@ function ReturnsManagementContent() {
                     <button
                       type="button"
                       onClick={() => setSelectedReturnForQuickView(item)}
-                      className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-300 border border-emerald-200 dark:border-slate-700 hover:bg-emerald-600 hover:text-white flex items-center gap-1 transition-all cursor-pointer"
+                      className="px-2.5 py-1 text-xs font-semibold rounded-lg bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-slate-700 hover:bg-[#1e3a5f] hover:text-white flex items-center gap-1 transition-all cursor-pointer"
                     >
                       <Eye className="w-3 h-3" />
                       <span>Quick View</span>
@@ -901,7 +904,7 @@ function ReturnsManagementContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
           <div className="w-full max-w-3xl sm:max-w-4xl bg-white dark:bg-slate-900 rounded-[16px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
             {/* Header: Brand Gradient & Circular Close Button */}
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
               <div className="flex items-center gap-2.5">
                 <div className="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
                   <RotateCcw className="w-4 h-4" />
@@ -927,7 +930,7 @@ function ReturnsManagementContent() {
                   {activeTab === "purchase" ? "ক্রয় মেমো নম্বর দিয়ে খুঁজুন" : "ইনভয়েস নম্বর দিয়ে খুঁজুন"}
                 </label>
                 <div className="flex items-center gap-2">
-                  <div className="flex-1 h-[38px] flex items-center px-3 bg-white dark:bg-slate-700/60 rounded-xl border border-[#cbd5e1] dark:border-[#334155] focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20 shadow-xs">
+                  <div className="flex-1 h-[38px] flex items-center px-3 bg-white dark:bg-slate-700/60 rounded-xl border border-[#cbd5e1] dark:border-[#334155] focus-within:border-[#1e3a5f] focus-within:ring-2 focus-within:ring-[#1e3a5f]/20 shadow-xs">
                     <input
                       type="text"
                       value={modalSearchQuery}
@@ -950,7 +953,7 @@ function ReturnsManagementContent() {
                     type="button"
                     onClick={() => searchRecordForReturn(modalSearchQuery)}
                     disabled={modalSearching}
-                    className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
+                    className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs disabled:opacity-50"
                   >
                     {modalSearching ? (
                       <Loader2 className="w-3.5 h-3.5 animate-spin" />
@@ -1004,7 +1007,7 @@ function ReturnsManagementContent() {
                       </div>
                       <div className="text-slate-500 dark:text-slate-400">
                         Paid:{" "}
-                        <strong className="text-emerald-600">
+                        <strong className="text-[#1e3a5f]">
                           {formatBdCurrency(loadedRecord.paid_amount || 0)}
                         </strong>{" "}
                         | Due:{" "}
@@ -1033,13 +1036,13 @@ function ReturnsManagementContent() {
                   <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-2xs">
                     <table className="w-full text-left text-xs border-collapse">
                       <thead>
-                        <tr className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white text-[11px] font-semibold uppercase tracking-wider">
+                        <tr className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white text-[11px] font-semibold uppercase tracking-wider">
                           <th className="text-center w-[40px] p-[10px]">
                             <input
                               type="checkbox"
                               checked={Boolean(isAllEligibleSelected)}
                               onChange={(e) => toggleSelectAll(e.target.checked)}
-                              className="rounded text-rose-600 focus:ring-emerald-600 cursor-pointer"
+                              className="rounded text-rose-600 focus:ring-[#1e3a5f] cursor-pointer"
                               title="Select All Eligible Items"
                             />
                           </th>
@@ -1076,7 +1079,7 @@ function ReturnsManagementContent() {
                                   onChange={() =>
                                     toggleItemCheckbox(item.detail_id, item.returnable_quantity)
                                   }
-                                  className="rounded text-rose-600 focus:ring-emerald-600 cursor-pointer disabled:cursor-not-allowed"
+                                  className="rounded text-rose-600 focus:ring-[#1e3a5f] cursor-pointer disabled:cursor-not-allowed"
                                 />
                               </td>
                               <td className="p-[10px]">
@@ -1102,7 +1105,7 @@ function ReturnsManagementContent() {
                               <td className="text-center font-bold text-slate-700 dark:text-slate-300 p-[10px]">
                                 <div className="whitespace-nowrap">{formatTileOrItemQty(item.purchased_quantity, item)}</div>
                                 {item.returnable_quantity < item.purchased_quantity && (
-                                  <div className="text-[10px] text-emerald-600 whitespace-nowrap">
+                                  <div className="text-[10px] text-[#1e3a5f] whitespace-nowrap">
                                     Eligible: {formatTileOrItemQty(item.returnable_quantity, item)}
                                   </div>
                                 )}
@@ -1124,7 +1127,7 @@ function ReturnsManagementContent() {
                                       item.returnable_quantity
                                     )
                                   }
-                                  className="w-20 h-[34px] px-2 text-center font-bold text-slate-800 dark:text-white bg-white dark:bg-slate-800 rounded-lg border border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600 disabled:opacity-40 disabled:cursor-not-allowed"
+                                  className="w-20 h-[34px] px-2 text-center font-bold text-slate-800 dark:text-white bg-white dark:bg-slate-800 rounded-lg border border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f] disabled:opacity-40 disabled:cursor-not-allowed"
                                 />
                               </td>
                               <td className="text-right pr-4 font-bold text-rose-700 dark:text-rose-400 p-[10px]">
@@ -1171,7 +1174,7 @@ function ReturnsManagementContent() {
                         value={modalReturnNote}
                         onChange={(e) => setModalReturnNote(e.target.value)}
                         placeholder="যেমন: কাস্টমার অতিরিক্ত বা ক্ষতিগ্রস্ত পণ্য ফেরত দিয়েছে..."
-                        className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                        className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                       />
                     </div>
                   </div>
@@ -1193,7 +1196,7 @@ function ReturnsManagementContent() {
                   type="button"
                   onClick={handleSubmitReturn}
                   disabled={submittingReturn || grandRefundTotal <= 0}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] text-white font-bold text-xs flex items-center gap-1.5 transition-all cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {submittingReturn ? (
                     <>
@@ -1218,7 +1221,7 @@ function ReturnsManagementContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
           <div className="w-full max-w-3xl sm:max-w-4xl bg-white dark:bg-slate-900 rounded-[16px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
             {/* Header: Brand Gradient & Circular Close Button */}
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
               <div className="flex items-center gap-2.5 flex-wrap">
                 <div className="w-8 h-8 rounded-lg bg-white/20 text-white flex items-center justify-center shrink-0">
                   <Eye className="w-4 h-4" />
@@ -1233,7 +1236,7 @@ function ReturnsManagementContent() {
                     <span className="whitespace-nowrap inline-flex items-center shrink-0 bg-white/20 text-white font-mono text-[10px] font-bold px-2.5 py-0.5 rounded-full border border-white/30">
                       {`#RET${String(selectedReturnForQuickView.id).padStart(5, "0")}`}
                     </span>
-                    <span className="whitespace-nowrap inline-flex items-center shrink-0 bg-emerald-500/30 text-emerald-100 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-emerald-400/30">
+                    <span className="whitespace-nowrap inline-flex items-center shrink-0 bg-[#274c77]/30 text-sky-100 text-[10px] font-semibold px-2.5 py-0.5 rounded-full border border-sky-400/30">
                       {selectedReturnForQuickView.type === "purchase" ? "Supplier Return" : "Customer Return"}
                     </span>
                   </div>
@@ -1281,11 +1284,11 @@ function ReturnsManagementContent() {
                   </span>
                 </div>
 
-                <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900/50 text-center">
-                  <span className="block text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider mb-1">
+                <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-[#132642]/50 text-center">
+                  <span className="block text-[10px] font-semibold text-[#1e3a5f] dark:text-sky-400 uppercase tracking-wider mb-1">
                     Due Adjustment
                   </span>
-                  <span className="text-xs sm:text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                  <span className="text-xs sm:text-sm font-bold text-[#1e3a5f] dark:text-sky-300">
                     {formatBdCurrency(selectedReturnForQuickView.due_amount)}
                   </span>
                 </div>
@@ -1409,7 +1412,7 @@ function ReturnsManagementContent() {
                   </div>
                   <div className="grid grid-cols-3 px-5 py-2.5 bg-slate-50 dark:bg-slate-800/50">
                     <span className="font-semibold text-slate-500 dark:text-slate-400">বকেয়া সমন্বয়:</span>
-                    <span className="col-span-2 font-bold text-emerald-600 dark:text-emerald-400">
+                    <span className="col-span-2 font-bold text-[#1e3a5f] dark:text-sky-400">
                       {formatBdCurrency(selectedReturnForQuickView.due_amount)}
                     </span>
                   </div>
@@ -1561,7 +1564,7 @@ function ReturnsManagementContent() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto print:p-0 print:bg-white print:static print:inset-auto">
           <div className="bg-white text-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] print:max-h-none print:border-none print:shadow-none print:w-full">
             {/* Top Bar - Hidden in Print */}
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white px-5 py-3.5 flex items-center justify-between shrink-0 print:hidden">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shrink-0 print:hidden">
               <div className="flex items-center gap-2">
                 <Printer className="w-4 h-4 text-white" />
                 <h3 className="text-sm font-bold tracking-tight text-white m-0 uppercase">
@@ -1588,29 +1591,22 @@ function ReturnsManagementContent() {
             </div>
 
             {/* Printable Voucher Body */}
-            <div className="p-6 sm:p-8 overflow-y-auto flex-1 space-y-5 print:p-0 print:overflow-visible">
+            <div data-print-modal="true" className="p-6 sm:p-8 overflow-y-auto flex-1 space-y-5 print:p-0 print:overflow-visible">
               {/* Company Header */}
-              <div className="text-center pb-3 border-b-2 border-slate-800">
+              <div className="text-center pb-3 border-b-2 border-[#1e3a5f]">
                 <div className="flex justify-center mb-1.5">
-                  <Image
-                    src="/logo1.png"
-                    alt="IH Poultry Feeds (মেসার্স ইমাম হাসমী)"
-                    width={44}
-                    height={44}
-                    className="w-11 h-11 object-contain"
-                    priority
-                  />
+                  <BrandPrintLogo size="md" />
                 </div>
-                <h1 className="text-2xl font-black tracking-wider uppercase text-emerald-900">
+                <h1 className="text-2xl font-black tracking-wider uppercase text-[#1e3a5f]">
                   IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
                 </h1>
                 <p className="text-xs font-semibold text-slate-600 mt-0.5">
-                  গুণগত মানসম্মত পণ্য ও বিশ্বস্ত সেবা
+                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা
                 </p>
                 <p className="text-[11px] text-slate-500">
-                  পোল্ট্রি ও মাছের ফিড, ১ দিনের বাচ্চা, ডিম ও ঔষধ বিক্রেতা | Mobile: ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান)
+                  পোল্ট্রি ও মাছের ফিড, ১ দিনের বাচ্চা, ডিম, ভুট্টা ও ঔষধ বিক্রেতা | Mobile: ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান)
                 </p>
-                <div className="inline-block mt-2 px-3 py-0.5 bg-emerald-100 text-emerald-900 border border-emerald-300 font-bold text-xs uppercase tracking-wider rounded">
+                <div className="inline-block mt-2 px-3 py-0.5 bg-sky-100 text-[#1e3a5f] border border-[#1e3a5f]/30 font-bold text-xs uppercase tracking-wider rounded">
                   {selectedReturnForPrint.type === "purchase"
                     ? "সরবরাহকারী ক্রয় ফেরত ভাউচার"
                     : "কাস্টমার বিক্রয় ফেরত ভাউচার"}
@@ -1715,10 +1711,10 @@ function ReturnsManagementContent() {
                     </tr>
                     {selectedReturnForPrint.due_amount > 0 && (
                       <tr>
-                        <td colSpan={4} className="text-right text-emerald-700 text-[11px] p-[10px]">
+                        <td colSpan={4} className="text-right text-[#1e3a5f] text-[11px] p-[10px]">
                           বকেয়া সমন্বয়:
                         </td>
-                        <td className="text-right pr-3 text-emerald-700 font-bold p-[10px]">
+                        <td className="text-right pr-3 text-[#1e3a5f] font-bold p-[10px]">
                           {formatBdCurrency(selectedReturnForPrint.due_amount)}
                         </td>
                       </tr>

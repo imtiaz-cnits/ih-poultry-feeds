@@ -33,6 +33,7 @@ export default function SupplierDuesPage() {
   const { toast } = useToast();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -61,6 +62,7 @@ export default function SupplierDuesPage() {
       console.error(err);
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   };
 
@@ -125,7 +127,7 @@ export default function SupplierDuesPage() {
 
   const totalDueAmount = suppliers.reduce((sum, s) => sum + s.purchase_payable_amount, 0);
 
-  if (loading && suppliers.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -136,7 +138,7 @@ export default function SupplierDuesPage() {
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-4 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
         <div className="flex items-center gap-3">
-          <div className="w-9 h-9 rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400 border border-emerald-100 dark:border-slate-800 flex items-center justify-center shrink-0">
+          <div className="w-9 h-9 rounded-xl bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-400 border border-sky-100 dark:border-slate-800 flex items-center justify-center shrink-0">
             <Wallet className="w-5 h-5" />
           </div>
           <div>
@@ -170,7 +172,7 @@ export default function SupplierDuesPage() {
               setSearch(e.target.value);
               setCurrentPage(1);
             }}
-            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-emerald-600 font-medium"
+            className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
           />
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
@@ -184,7 +186,7 @@ export default function SupplierDuesPage() {
         <div className="overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white font-bold whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
                 <th className="text-center w-[50px] p-[10px]">SL</th>
                 <th className="p-[10px]">Supplier / ID</th>
                 <th className="p-[10px]">কোম্পানি</th>
@@ -198,14 +200,14 @@ export default function SupplierDuesPage() {
               {loading ? (
                 <tr>
                   <td colSpan={7} className="text-center text-slate-400 p-[10px]">
-                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+                    <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                     <span>Loading due records...</span>
                   </td>
                 </tr>
               ) : filteredSuppliers.length === 0 ? (
                 <tr>
                   <td colSpan={7} className="text-center text-slate-400 font-bold p-[10px]">
-                    <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-80" />
+                    <CheckCircle className="w-8 h-8 text-sky-500 mx-auto mb-2 opacity-80" />
                     <span>All supplier dues are currently cleared!</span>
                   </td>
                 </tr>
@@ -254,7 +256,7 @@ export default function SupplierDuesPage() {
                       <button
                         type="button"
                         onClick={() => handleOpenPay(s)}
-                        className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs mx-auto"
+                        className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white font-bold text-xs flex items-center justify-center gap-1.5 transition-colors cursor-pointer shadow-xs mx-auto"
                       >
                         <Wallet className="w-3.5 h-3.5" />
                         <span className="whitespace-nowrap">বকেয়া পরিশোধ</span>
@@ -284,12 +286,12 @@ export default function SupplierDuesPage() {
       <div className="block md:hidden space-y-2.5">
         {loading ? (
           <div className="py-10 text-center text-slate-400">
-            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-emerald-600" />
+            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
             <span>Loading due records...</span>
           </div>
         ) : filteredSuppliers.length === 0 ? (
           <div className="p-6 text-center text-slate-400 font-bold bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155]">
-            <CheckCircle className="w-8 h-8 text-emerald-500 mx-auto mb-2 opacity-80" />
+            <CheckCircle className="w-8 h-8 text-sky-500 mx-auto mb-2 opacity-80" />
             <span>All supplier dues are currently cleared!</span>
           </div>
         ) : (
@@ -308,7 +310,7 @@ export default function SupplierDuesPage() {
                       {s.name}
                     </Link>
                   </h3>
-                  <p className="text-[11px] font-semibold text-emerald-600">{s.company}</p>
+                  <p className="text-[11px] font-semibold text-[#1e3a5f]">{s.company}</p>
                 </div>
                 <Link
                   href={`/suppliers/${s.id}`}
@@ -343,7 +345,7 @@ export default function SupplierDuesPage() {
                 <button
                   type="button"
                   onClick={() => handleOpenPay(s)}
-                  className="h-[32px] w-full text-center px-3 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
+                  className="h-[32px] w-full text-center px-3 rounded-lg bg-[#1e3a5f] hover:bg-[#1e3a5f] text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer shadow-xs transition-colors"
                 >
                   <Wallet className="w-3.5 h-3.5" />
                   <span>বকেয়া পরিশোধ</span>
@@ -373,7 +375,7 @@ export default function SupplierDuesPage() {
       {isPayModalOpen && selectedSupplier && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
           <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Wallet className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
@@ -417,7 +419,7 @@ export default function SupplierDuesPage() {
                   step="any"
                   value={paymentData.paid_amount}
                   onChange={(e) => setPaymentData({ ...paymentData, paid_amount: e.target.value })}
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-emerald-600 focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -433,7 +435,7 @@ export default function SupplierDuesPage() {
                   onChange={(e) =>
                     setPaymentData({ ...paymentData, discount_amount: e.target.value })
                   }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -469,7 +471,7 @@ export default function SupplierDuesPage() {
                   onChange={(e) =>
                     setPaymentData({ ...paymentData, transaction_id: e.target.value })
                   }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-emerald-600"
+                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
                 />
               </div>
 
@@ -488,7 +490,7 @@ export default function SupplierDuesPage() {
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold transition-colors flex items-center gap-1.5 cursor-pointer shadow-sm"
                 >
                   {saving && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                   <span>পরিশোধ সম্পন্ন করুন</span>

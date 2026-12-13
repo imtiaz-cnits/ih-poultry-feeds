@@ -78,13 +78,10 @@ export default function LoginPage() {
           {/* Top Brand Logo */}
           <div className="relative z-10 flex items-center gap-3.5">
             <div className="w-16 h-16 rounded-2xl bg-white p-1.5 shadow-lg flex items-center justify-center ring-2 ring-amber-400/60">
-              <Image
+              <img
                 src={BRAND.LOGO_AUTH}
                 alt={BRAND.NAME_EN}
-                width={56}
-                height={56}
-                priority
-                className="object-contain"
+                className="w-14 h-14 object-contain"
               />
             </div>
             <div>
@@ -141,13 +138,10 @@ export default function LoginPage() {
         <div className="p-8 sm:p-12 flex flex-col justify-center">
           <div className="lg:hidden flex items-center gap-3 mb-8">
             <div className="w-12 h-12 rounded-xl bg-white border border-[#d6d0c4] p-1 shadow-sm flex items-center justify-center">
-              <Image
+              <img
                 src={BRAND.LOGO_AUTH}
                 alt={BRAND.NAME_EN}
-                width={42}
-                height={42}
-                priority
-                className="object-contain"
+                className="w-10 h-10 object-contain"
               />
             </div>
             <div>
@@ -181,8 +175,8 @@ export default function LoginPage() {
           )}
 
           {success && (
-            <div className="mb-5 p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 text-xs font-semibold flex items-center gap-2">
-              <CheckCircle className="w-4 h-4 text-emerald-600" />
+            <div className="mb-5 p-3.5 rounded-xl bg-sky-50 dark:bg-sky-950/50 border border-sky-200 dark:border-[#132642] text-[#1e3a5f] dark:text-sky-300 text-xs font-semibold flex items-center gap-2">
+              <CheckCircle className="w-4 h-4 text-[#1e3a5f]" />
               লগইন সফল হয়েছে! ড্যাশবোর্ডে নিয়ে যাওয়া হচ্ছে...
             </div>
           )}

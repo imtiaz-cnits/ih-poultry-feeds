@@ -110,7 +110,7 @@ export function CameraScannerModal({ isOpen, onClose, onScanSuccess }: CameraSca
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 backdrop-blur-xs p-4 animate-in fade-in duration-200">
       <div className="relative w-full max-w-md bg-white dark:bg-slate-900 rounded-2xl shadow-2xl overflow-hidden border border-slate-200 dark:border-slate-800">
         {/* Sticky Header */}
-        <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-4 py-3 flex items-center justify-between text-white shrink-0">
+        <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-4 py-3 flex items-center justify-between text-white shrink-0">
           <div className="flex items-center gap-2">
             <Camera className="w-5 h-5 text-white" />
             <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">

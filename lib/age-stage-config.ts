@@ -1,17 +1,17 @@
 import prisma from "@/lib/prisma";
 
-export type StageAgeDomain = "POULTRY" | "FISH";
+export type StageAgeDomain = "POULTRY";
 
 export interface StageAgeConfig {
-  /** 1st stage (বাচ্চা / পোনা): 0 to stage1MaxDays (inclusive) */
+  /** 1st stage (বাচ্চা মুরগি): 0 to stage1MaxDays (inclusive) */
   stage1MaxDays: number;
-  /** 2nd stage (মাঝারি): (stage1MaxDays + 1) to stage2MaxDays (inclusive); 3rd stage (বড়): >= stage2MaxDays + 1 */
+  /** 2nd stage (মাঝারি মুরগি): (stage1MaxDays + 1) to stage2MaxDays (inclusive); 3rd stage (বড় মুরগি): >= stage2MaxDays + 1 */
   stage2MaxDays: number;
-  /** Average weight in grams for Stage 1 (বাচ্চা / পোনা) */
+  /** Average weight in grams for Stage 1 (বাচ্চা মুরগি) */
   stage1WeightG: number;
-  /** Average weight in grams for Stage 2 (মাঝারি) */
+  /** Average weight in grams for Stage 2 (মাঝারি মুরগি) */
   stage2WeightG: number;
-  /** Average weight in grams for Stage 3 (বড়) */
+  /** Average weight in grams for Stage 3 (বড় মুরগি) */
   stage3WeightG: number;
   /** Whether custom 3-stage weights have been explicitly saved */
   customWeightsEnabled?: boolean;
@@ -26,25 +26,14 @@ export const DEFAULT_POULTRY_STAGE_CONFIG: StageAgeConfig = {
   customWeightsEnabled: false,
 };
 
-export const DEFAULT_FISH_STAGE_CONFIG: StageAgeConfig = {
-  stage1MaxDays: 44,
-  stage2MaxDays: 119,
-  stage1WeightG: 20,
-  stage2WeightG: 500,
-  stage3WeightG: 1500,
-  customWeightsEnabled: false,
-};
-
 export const DEFAULT_STAGE_AGE_CONFIG: StageAgeConfig = DEFAULT_POULTRY_STAGE_CONFIG;
 
-export function getDefaultStageAgeConfig(domain: StageAgeDomain): StageAgeConfig {
-  return domain === "FISH"
-    ? { ...DEFAULT_FISH_STAGE_CONFIG }
-    : { ...DEFAULT_POULTRY_STAGE_CONFIG };
+export function getDefaultStageAgeConfig(_domain?: StageAgeDomain): StageAgeConfig {
+  return { ...DEFAULT_POULTRY_STAGE_CONFIG };
 }
 
-function getCacheKey(domain: StageAgeDomain): string {
-  return domain === "POULTRY" ? "STAGE_AGE_CONFIG_POULTRY" : "STAGE_AGE_CONFIG_FISH";
+function getCacheKey(_domain?: StageAgeDomain): string {
+  return "STAGE_AGE_CONFIG_POULTRY";
 }
 
 export function normalizeStageAgeConfig(

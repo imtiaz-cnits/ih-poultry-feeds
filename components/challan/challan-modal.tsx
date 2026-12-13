@@ -153,7 +153,7 @@ export function ChallanModal({
       <div className="fixed inset-0 z-[70] bg-slate-900/75 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
         <div className="bg-white dark:bg-[#0f172a] text-slate-800 dark:text-slate-100 rounded-2xl shadow-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden border border-[#cbd5e1] dark:border-[#334155]/60 animate-in fade-in zoom-in-95 duration-150">
           {/* Sticky Header: Red Project Theme */}
-          <div className="h-[52px] px-5 bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white flex items-center justify-between shrink-0 shadow-xs">
+          <div className="h-[52px] px-5 bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white flex items-center justify-between shrink-0 shadow-xs">
             <div className="flex items-center gap-2.5">
               <div className="w-8 h-8 rounded-xl bg-white/15 flex items-center justify-center text-white">
                 <Truck className="w-4 h-4" />
@@ -162,7 +162,7 @@ export function ChallanModal({
                 <h3 className="font-bold text-sm tracking-wide leading-none text-white">
                   ডেলিভারি চালান ব্যবস্থাপনা (Delivery Challan)
                 </h3>
-                <p className="text-[10px] text-emerald-100/90 mt-0.5">
+                <p className="text-[10px] text-sky-100/90 mt-0.5">
                   পণ্য ডেলিভারি ও গুদাম স্টক ডিসপ্যাচ
                 </p>
               </div>
@@ -178,7 +178,7 @@ export function ChallanModal({
           {/* Body Content */}
           {loading ? (
             <div className="flex-1 overflow-y-auto p-5 flex flex-col items-center justify-center gap-3 text-slate-400">
-              <Loader2 className="w-8 h-8 animate-spin text-emerald-600" />
+              <Loader2 className="w-8 h-8 animate-spin text-[#1e3a5f]" />
               <p className="text-xs font-medium">ইনভয়েস তথ্য যাচাই করা হচ্ছে (Checking invoice)...</p>
             </div>
           ) : error ? (
@@ -209,7 +209,7 @@ export function ChallanModal({
                       স্ট্যাটাস (Status)
                     </span>
                     <div className="mt-0.5">
-                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900">
+                      <span className="inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-sky-100 text-[#1e3a5f] dark:bg-sky-950 dark:text-sky-300 border border-sky-200 dark:border-[#132642]">
                         ডেলিভার্ড ({invoiceData.existing_challan?.challan_no})
                       </span>
                     </div>
@@ -228,13 +228,13 @@ export function ChallanModal({
               </div>
 
               {/* Already Issued Notice */}
-              <div className="p-4 rounded-xl bg-emerald-50/50 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/50 space-y-3 text-center">
-                <CheckCircle2 className="w-10 h-10 text-emerald-600 mx-auto" />
+              <div className="p-4 rounded-xl bg-sky-50/50 dark:bg-sky-950/20 border border-sky-200 dark:border-[#132642]/50 space-y-3 text-center">
+                <CheckCircle2 className="w-10 h-10 text-[#1e3a5f] mx-auto" />
                 <div>
-                  <h4 className="font-bold text-sm text-emerald-950 dark:text-emerald-200">
+                  <h4 className="font-bold text-sm text-sky-950 dark:text-sky-200">
                     ডেলিভারি চালান তৈরি সম্পন্ন হয়েছে (Challan Issued)
                   </h4>
-                  <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-1">
+                  <p className="text-xs text-[#1e3a5f] dark:text-sky-400 mt-1">
                     চালান নং (Challan No): <span className="font-mono font-bold">{invoiceData.existing_challan?.challan_no}</span>
                   </p>
                   <p className="text-[11px] text-slate-500 mt-0.5">
@@ -243,7 +243,7 @@ export function ChallanModal({
                 </div>
                 <button
                   onClick={handleViewExistingChallan}
-                  className="h-10 px-5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-bold text-xs inline-flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
+                  className="h-10 px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white font-bold text-xs inline-flex items-center gap-2 shadow-xs cursor-pointer transition-colors"
                 >
                   <Printer className="w-4 h-4" />
                   <span>চালান দেখুন ও প্রিন্ট করুন (View & Print)</span>
@@ -380,7 +380,7 @@ export function ChallanModal({
                                   [item.order_detail_id]: e.target.value,
                                 }))
                               }
-                              className="w-16 h-[32px] px-1 text-center font-mono font-bold text-xs text-rose-700 dark:text-rose-400 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-emerald-600"
+                              className="w-16 h-[32px] px-1 text-center font-mono font-bold text-xs text-rose-700 dark:text-rose-400 bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg focus:outline-hidden focus:ring-1 focus:ring-[#1e3a5f]"
                             />
                           </div>
                         </div>
@@ -400,7 +400,7 @@ export function ChallanModal({
                       value={deliveryAddress}
                       onChange={(e) => setDeliveryAddress(e.target.value)}
                       placeholder="e.g. ফার্ম বা ডেলিভারি স্পট, পাবনা"
-                      className="h-[42px] w-full px-3 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
+                      className="h-[42px] w-full px-3 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#1e3a5f] focus:border-[#1e3a5f]"
                     />
                   </div>
 
@@ -414,7 +414,7 @@ export function ChallanModal({
                         value={driverName}
                         onChange={(e) => setDriverName(e.target.value)}
                         placeholder="e.g. মোঃ করিম"
-                        className="h-[42px] w-full px-3 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
+                        className="h-[42px] w-full px-3 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#1e3a5f] focus:border-[#1e3a5f]"
                       />
                     </div>
                     <div>
@@ -426,7 +426,7 @@ export function ChallanModal({
                         value={driverPhone}
                         onChange={(e) => setDriverPhone(e.target.value)}
                         placeholder="e.g. 01700-123456"
-                        className="h-[42px] w-full px-3 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
+                        className="h-[42px] w-full px-3 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#1e3a5f] focus:border-[#1e3a5f]"
                       />
                     </div>
                   </div>
@@ -440,7 +440,7 @@ export function ChallanModal({
                       value={note}
                       onChange={(e) => setNote(e.target.value)}
                       placeholder="e.g. সাবধানে আনলোড করতে হবে"
-                      className="h-[42px] w-full px-3 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-emerald-600 focus:border-emerald-600"
+                      className="h-[42px] w-full px-3 text-xs rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-[#1e293b] text-slate-900 dark:text-white focus:outline-hidden focus:ring-2 focus:ring-[#1e3a5f] focus:border-[#1e3a5f]"
                     />
                   </div>
                 </div>
@@ -466,7 +466,7 @@ export function ChallanModal({
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="h-[38px] px-6 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] disabled:opacity-50 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
+                  className="h-[38px] px-6 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] disabled:opacity-50 text-white font-bold text-xs flex items-center gap-2 shadow-xs transition-colors cursor-pointer"
                 >
                   {submitting ? (
                     <>

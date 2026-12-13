@@ -6,7 +6,7 @@ import { ChevronDown, Clock, Loader2, RotateCcw, CheckCircle2, X, Scale } from "
 import { useToast } from "@/components/ui";
 
 interface StageAgeDropdownProps {
-  domain: "POULTRY" | "FISH";
+  domain?: "POULTRY";
   onUpdated: () => void;
   triggerClassName?: string;
 }
@@ -27,15 +27,14 @@ function toGrams(valStr: string, unit: WeightUnit): number {
 }
 
 export function StageAgeDropdown({
-  domain,
+  domain = "POULTRY",
   onUpdated,
   triggerClassName = "h-[38px]",
 }: StageAgeDropdownProps) {
   const { toast } = useToast();
-  const isPoultry = domain === "POULTRY";
-  const defaultW1 = isPoultry ? 45 : 20;
-  const defaultW2 = isPoultry ? 850 : 500;
-  const defaultW3 = isPoultry ? 1600 : 1500;
+  const defaultW1 = 45;
+  const defaultW2 = 850;
+  const defaultW3 = 1600;
 
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -70,9 +69,9 @@ export function StageAgeDropdown({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
 
-  const stage1Label = isPoultry ? "বাচ্চা মুরগি" : "পোনা মাছ";
-  const stage2Label = isPoultry ? "মাঝারি মুরগি" : "মাঝারি মাছ";
-  const stage3Label = isPoultry ? "বড় মুরগি" : "বড় মাছ";
+  const stage1Label = "বাচ্চা মুরগি";
+  const stage2Label = "মাঝারি মুরগি";
+  const stage3Label = "বড় মুরগি";
 
   const applyConfigToState = (cfg: {
     stage1MaxDays: number;
@@ -319,21 +318,21 @@ export function StageAgeDropdown({
         ref={triggerRef}
         type="button"
         onClick={handleToggle}
-        className={`inline-flex items-center justify-between gap-2 px-3 rounded-xl border border-[#cbd5e1] dark:border-[#334155] bg-slate-50 dark:bg-[#1e293b] hover:border-emerald-600 dark:hover:border-emerald-500 text-xs font-bold text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
-          open ? "ring-2 ring-emerald-600/30 border-emerald-600" : ""
+        className={`inline-flex items-center justify-between gap-2 px-3 rounded-xl border border-[#cbd5e1] dark:border-[#334155] bg-slate-50 dark:bg-[#1e293b] hover:border-[#1e3a5f] dark:hover:border-sky-500 text-xs font-bold text-slate-700 dark:text-slate-200 transition-all cursor-pointer shadow-2xs whitespace-nowrap ${
+          open ? "ring-2 ring-[#1e3a5f]/30 border-[#1e3a5f]" : ""
         } ${triggerClassName}`}
         title="৩ ধাপ অনুযায়ী বয়স ও ওজন নির্ধারণ করুন"
       >
         <span className="flex items-center gap-1.5">
-          <Clock className="w-3.5 h-3.5 text-[#166534] dark:text-emerald-400 shrink-0" />
+          <Clock className="w-3.5 h-3.5 text-[#1e3a5f] dark:text-sky-400 shrink-0" />
           <span>বয়স নির্ধারণ</span>
-          <span className="px-1.5 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-[#166534] dark:text-emerald-400 border border-emerald-200/80 dark:border-emerald-800/70 text-[10px] font-extrabold leading-none">
+          <span className="px-1.5 py-0.5 rounded-md bg-sky-50 dark:bg-sky-950/60 text-[#1e3a5f] dark:text-sky-400 border border-sky-200/80 dark:border-[#1e3a5f]/70 text-[10px] font-extrabold leading-none">
             {loading ? "..." : `${stage1Max}/${stage2Max} দিন`}
           </span>
         </span>
         <ChevronDown
           className={`w-3.5 h-3.5 text-slate-400 transition-transform duration-150 shrink-0 ${
-            open ? "rotate-180 text-[#166534]" : ""
+            open ? "rotate-180 text-[#1e3a5f]" : ""
           }`}
         />
       </button>
@@ -352,11 +351,11 @@ export function StageAgeDropdown({
             className="w-[335px] max-w-[calc(100vw-24px)] rounded-2xl bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] shadow-2xl z-[9999] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
           >
             {/* Header */}
-            <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white flex items-center justify-between">
+            <div className="px-3.5 py-2.5 bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white flex items-center justify-between">
               <div className="flex items-center gap-1.5">
-                <Clock className="w-3.5 h-3.5 text-emerald-200" />
+                <Clock className="w-3.5 h-3.5 text-sky-200" />
                 <span className="text-xs font-bold">
-                  বয়স ও ওজন নির্ধারণ ({isPoultry ? "মুরগি" : "মাছ"})
+                  বয়স ও ওজন নির্ধারণ (মুরগি ও বাচ্চা)
                 </span>
               </div>
               <button
@@ -389,7 +388,7 @@ export function StageAgeDropdown({
                       required
                       value={draft1}
                       onChange={(e) => handleDraft1Change(e.target.value)}
-                      className="w-14 h-7 px-1.5 text-center font-black text-xs rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
+                      className="w-14 h-7 px-1.5 text-center font-black text-xs rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#1e3a5f]"
                     />
                     <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300 w-7">দিন</span>
                   </div>
@@ -407,7 +406,7 @@ export function StageAgeDropdown({
                       required
                       value={w1Val}
                       onChange={(e) => setW1Val(e.target.value)}
-                      className="w-16 h-6.5 px-1.5 text-center font-bold text-[11px] rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
+                      className="w-16 h-6.5 px-1.5 text-center font-bold text-[11px] rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#1e3a5f]"
                     />
                     <button
                       type="button"
@@ -441,7 +440,7 @@ export function StageAgeDropdown({
                       required
                       value={draft2}
                       onChange={(e) => handleDraft2Change(e.target.value)}
-                      className="w-14 h-7 px-1.5 text-center font-black text-xs rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
+                      className="w-14 h-7 px-1.5 text-center font-black text-xs rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#1e3a5f]"
                     />
                     <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300 w-7">দিন</span>
                   </div>
@@ -459,7 +458,7 @@ export function StageAgeDropdown({
                       required
                       value={w2Val}
                       onChange={(e) => setW2Val(e.target.value)}
-                      className="w-16 h-6.5 px-1.5 text-center font-bold text-[11px] rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
+                      className="w-16 h-6.5 px-1.5 text-center font-bold text-[11px] rounded-lg border border-sky-300 dark:border-sky-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#1e3a5f]"
                     />
                     <button
                       type="button"
@@ -492,7 +491,7 @@ export function StageAgeDropdown({
                       required
                       value={draft3Min}
                       onChange={(e) => handleDraft3MinChange(e.target.value)}
-                      className="w-14 h-7 px-1.5 text-center font-black text-xs rounded-lg border border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
+                      className="w-14 h-7 px-1.5 text-center font-black text-xs rounded-lg border border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#1e3a5f]"
                     />
                     <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300 w-7">+ দিন</span>
                   </div>
@@ -510,7 +509,7 @@ export function StageAgeDropdown({
                       required
                       value={w3Val}
                       onChange={(e) => setW3Val(e.target.value)}
-                      className="w-16 h-6.5 px-1.5 text-center font-bold text-[11px] rounded-lg border border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-emerald-600"
+                      className="w-16 h-6.5 px-1.5 text-center font-bold text-[11px] rounded-lg border border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:border-[#1e3a5f]"
                     />
                     <button
                       type="button"
@@ -538,7 +537,7 @@ export function StageAgeDropdown({
                 <button
                   type="submit"
                   disabled={saving}
-                  className="h-8 px-3.5 rounded-lg bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-xs transition-all"
+                  className="h-8 px-3.5 rounded-lg bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer shadow-xs transition-all"
                 >
                   {saving ? (
                     <Loader2 className="w-3.5 h-3.5 animate-spin" />

@@ -14,7 +14,7 @@
 4. **Authorized Dealership**: `ডিলার: সিপি বাংলাদেশ কোঃ লিঃ (CP Bangladesh Co. Ltd.)`
 5. **Contact Phones**: `০১৭৮৭-২২২৫৯৪ (ওয়াসিম)` | `০১৭২১-৭৯০০৮৮ (হাসান)`
 6. **Address**: `মেরিল রোড, সরদারপাড়া, প্রাইমারী স্কুল সংলগ্ন, পাবনা সদর, পাবনা।`
-7. **Core Scope**: `১ দিনের মুরগির বাচ্চা, মুরগি ও মাছের খাদ্য (৯০% পোল্ট্রি / ১০% ফিশ ফিড), সকল প্রকার দেশী-বিদেশী ঔষধ ও ডিম পাইকারী ও খুচরা বিক্রয় — এবং নিজস্ব গাড়ি ও পরিবহন ব্যবস্থাপনা।`
+7. **Core Scope**: `১ দিনের মুরগির বাচ্চা, মুরগি ও মাছের খাদ্য (৯০% পোল্ট্রি / ১০% ফিশ ফিড), ভুট্টা (Corn), সকল প্রকার দেশী-বিদেশী ঔষধ ও ডিম পাইকারী ও খুচরা বিক্রয় — এবং নিজস্ব গাড়ি ও পরিবহন ব্যবস্থাপনা।`
 8. **Project Structure (NO `src` FOLDER)**:
    - The project root directly contains `app/`, `components/`, `lib/`, `prisma/`, `public/`, etc.
    - Under no circumstances should a `src/` directory be created or used.
@@ -80,14 +80,15 @@ All brand image assets reside directly in `public/`:
 | **Text** | Deep Slate Navy | `#1E293B` | `--foreground: #1E293B`, `slate-800` |
 
 #### Styling Guidelines:
-1. **Dominant Palette**:
-   - **Royal Grain Navy (`#1E3A5F` / `#132642`)** is the primary brand color for the sidebar, table headers, primary action buttons, active tabs, and modal headers.
+1. **Dominant Palette (ZERO GREEN POLICY)**:
+   - **Royal Grain Navy (`#1E3A5F` / `#132642` / `#274C77`)** is the primary brand color for the sidebar, table headers, primary action buttons, active tabs, and modal headers.
+   - **No Green (`green-*`, `emerald-*`, `#14532d`, `#166534`, `#15803d`, `#16a34a`)** is allowed anywhere in headings, modals, buttons, badges, or text; always use Royal Grain Navy (`#1E3A5F` / `sky-*`) instead.
    - **Harvest Feed Gold (`#D97706` / `#F59E0B`)** is the signature feed-industry accent for highlights, active nav indicators, vehicle/delivery callouts, and key badges.
-   - **Teal (`#0D9488`)** is used for secondary badges, fish-feed tags, and cash-inflow indicators.
+   - **Teal (`#0D9488`)** may only be used sparingly for secondary badges if needed, never green.
 2. **Preserve Semantic Status Colors**:
-   - Danger / Delete / Due: Red (`#DC2626`)
-   - Success / Paid / Profit: Emerald (`#16A34A`)
-   - Warning / Partial / Pending: Amber (`#D97706`)
+   - Danger / Delete / Due / Limit Cross: Red / Rose (`#DC2626`)
+   - Paid / Positive / Active: Royal Grain Navy (`#1E3A5F`) / Sky (`sky-600`)
+   - Warning / Partial / Pending / Closed Customer: Amber (`#D97706`)
 3. **Dark Mode Tokens**:
    - Background: `#090E1A`
    - Card / Modal Surface: `#0F172A` (`slate-900`)
@@ -101,11 +102,20 @@ All brand image assets reside directly in `public/`:
 
 ### 4. Core Business Operations & Accounting Rules [CRITICAL]
 
-#### A. Poultry & Fish Feed Trading (90% Poultry Feed / 10% Fish Feed)
-- Manage feed stock by **bag** and **kilogram** (`feed_products`, `products`, `feed_stock_logs`, `internal_feed_issues`).
-- Supports both **Poultry Feed** (Starter, Grower, Layer, Broiler, Sonali — ~90% of volume) and **Fish Feed** (Floating/Sinking — ~10% of volume).
-- **Important**: Live fish pond farming (`fish_ponds`, `fish_batches`, `fish_harvests`) is **NOT** part of this project and must not be re-introduced. Fish Feed is traded as a feed product only.
+#### A. Six Core Sectors & Cash-Only vs Exchange Rules
+- **Sectors**:
+  1. **ডিম (Egg)** — Own 3,000+ layer farm eggs + customer barter eggs sold from `EGG_UNIFIED`; egg loading always prompts for Driver & Egg Loader entry.
+  2. **ফিড (Feed)** — 90% Poultry Feed (prioritized first) & 10% Fish Feed (`feed_products`, `products`, `feed_stock_logs`, `internal_feed_issues`).
+  3. **বাচ্চা (Chicks)** — Day-old chicks (`১ দিনের বাচ্চা`), **Cash-Only (No Egg Exchange)**.
+  4. **ভুট্টা (Corn)** — Dedicated Corn sector (`CORN` business unit & `ভুট্টা (Corn)` category), **Cash-Only (No Egg Exchange)**.
+  5. **মেডিসিন (Medicine)** — Poultry medicine & vaccines.
+  6. **ভেহিক্যাল ম্যানেজমেন্ট (Vehicle Management)** — Own vehicles, dynamic per-Driver & per-Loader bill/expense tracking, and separate Vehicle P&L.
+- **Important**: Live fish pond farming (`fish_ponds`, `fish_batches`, `fish_harvests`, live fish selling) is **NOT** part of this project and must never be re-introduced. Fish Feed (10%) is traded as a feed product only.
 - Internal feed issued to our own 3,000+ layer farm (`internal_feed_issues`) transfers cost to own flock cost and NEVER generates external sales revenue.
+
+#### F. Closed Customers & ৳ 15,00,000 Due Limit Notifications
+- `customers.customer_status` (`ACTIVE` | `CLOSED`) tracks previous closed customers (`আগের ক্লোজড কাস্টমার`) separately so old dues can be recorded and collected without appearing in active new-sales customer lists.
+- `customers.credit_limit` defaults to **`৳ 15,00,000`** (`1500000.00`). Whenever a customer's due crosses their limit, high-priority notifications appear in `/api/notifications` + Topbar Notification bell, plus inline alerts in `/sales-portal`, `/customers`, `/customer-dues`, and `/customers/[id]`.
 
 #### B. Day-Old Chicks Trading & Own 3,000+ Layer Farm (`/chicken`, `/eggs`)
 - `poultry_flocks` tracks two distinct purposes via `flock_purpose`:
@@ -150,9 +160,13 @@ All brand image assets reside directly in `public/`:
 ---
 
 ### 5. POS / Sales Portal & Layout Standards [STRICT]
-1. **100vh Full Screen Sales Portal (`/sales-portal`)**:
-   - Must fill `100vh` without outer page scrolling.
-   - Product grid and cart list scroll independently (`overflow-y-auto`); totals, payment controls, delivery payer toggle (`কাস্টমার দিবে` vs `অফিস দিবে`), vehicle dispatch selector, and checkout actions stay pinned at bottom.
+1. **100vh Full Screen Sales Portal (`/sales-portal`) & Mobile Floating Cart Navbar**:
+   - Desktop must fill `100vh` (`100dvh`) without outer page scrolling. Product grid and cart list scroll independently (`overflow-y-auto`); totals, payment controls, delivery payer toggle (`কাস্টমার দিবে` vs `অফিস দিবে`), vehicle/driver/loader dispatch selector, and checkout actions stay pinned at bottom.
+   - Mobile (`< lg`) pins a floating bottom bar (`বিক্রয় কার্ট`) to switch cleanly between the Sales Portal product view and Cart view.
+2. **Custom Form Controls & Clean Prints**:
+   - **Zero native `<select>`**: Always use `CustomSelect` (auto-enables search filter whenever options > 5).
+   - **Zero native `<input type="date">`**: Always use `CustomDatePicker` so every date field opens the interactive calendar.
+   - **Clean Print Views**: All print receipts & statements use plain `<img src={BRAND.LOGO_MAIN} />` (`/logo1.png?v=ih2026`), portal/flat print wrappers (`data-print-modal="true"` / `.modal-print-portal`) with zero modal overlay or card chrome, and include Driver name/mobile & Loader details on invoices.
 2. **Data Ordering Standards**:
    - All list queries and APIs sort descending: `orderBy: { id: 'desc' }`.
    - Reset pagination to page 1 after creating a new record.

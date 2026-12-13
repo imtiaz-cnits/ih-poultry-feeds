@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 
 import { useState, useEffect } from "react";
 import { formatBdCurrency } from "@/lib/utils";
@@ -69,6 +70,7 @@ export default function ProductsPage() {
   const [brands, setBrands] = useState<OptionItem[]>([]);
   const [units, setUnits] = useState<OptionItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
   const [selectedBrand, setSelectedBrand] = useState<string>("all");
@@ -141,6 +143,7 @@ export default function ProductsPage() {
       // ignore
     } finally {
       setLoading(false);
+      setHasLoaded(true);
     }
   }
 
@@ -520,7 +523,7 @@ export default function ProductsPage() {
   const startIndex = (currentPage - 1) * pageSize;
   const displayedProducts = filteredProducts.slice(startIndex, startIndex + pageSize);
 
-  if (loading && products.length === 0) {
+  if (loading && !hasLoaded) {
 
     return <PageSkeleton />;
 
@@ -608,7 +611,7 @@ export default function ProductsPage() {
           {/* Add Product Button */}
           <button
             onClick={handleOpenCreate}
-            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer"
+            className="h-[38px] px-4 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] text-white font-bold text-xs flex items-center gap-2 shadow-sm transition-all cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>নতুন পণ্য<span className="hidden sm:inline"> (Add Product)</span></span>
@@ -621,7 +624,7 @@ export default function ProductsPage() {
         {/* Left Side: Search Bar + Category, Brand, Stock Status & Unit Filters */}
           <div className="grid grid-cols-2 md:flex md:flex-wrap items-center gap-2 md:gap-2.5 w-full xl:w-auto flex-1">
             {/* Search Bar - 2 cols on mobile */}
-            <div className="col-span-2 md:w-64 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-emerald-600 focus-within:ring-2 focus-within:ring-emerald-600/20 transition-all shadow-xs">
+            <div className="col-span-2 md:w-64 h-[38px] flex items-center px-3 bg-white dark:bg-slate-800/90 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus-within:border-[#1e3a5f] focus-within:ring-2 focus-within:ring-[#1e3a5f]/20 transition-all shadow-xs">
               <Search className="w-4 h-4 text-slate-400 mr-2.5 shrink-0" />
               <input
                 type="text"
@@ -794,7 +797,7 @@ export default function ProductsPage() {
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="table-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] text-white text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
+              <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white text-xs font-semibold uppercase tracking-wider whitespace-nowrap">
                 <th className="p-[10px] text-center w-[45px] rounded-tl-xl">ক্র: নং</th>
                 <th className="p-[10px]">পণ্যের নাম</th>
                 <th className="p-[10px]">ক্যাটাগরি</th>
@@ -846,7 +849,7 @@ export default function ProductsPage() {
                             </span>
                           )}
                           {p.grade && (
-                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                            <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-[#1e3a5f] dark:text-sky-300">
                               ★ {p.grade}
                             </span>
                           )}
@@ -963,7 +966,7 @@ export default function ProductsPage() {
                       </span>
                     )}
                     {p.grade && (
-                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300">
+                      <span className="px-1.5 py-0.5 rounded text-[10px] font-bold bg-sky-50 dark:bg-sky-950/60 text-[#1e3a5f] dark:text-sky-300">
                         ★ {p.grade}
                       </span>
                     )}
@@ -1036,7 +1039,7 @@ export default function ProductsPage() {
             {/* Unified Container: border-radius: 16px, max-height 92vh, max-w-4xl for spacious view */}
             <div className="w-full max-w-3xl sm:max-w-4xl bg-white dark:bg-slate-900 rounded-[16px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
               {/* Sticky Header: Cool Crimson / Ruby Red Gradient, Circular Red Close #dc2626 */}
-              <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
+              <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
                 <h3 className="text-base font-bold text-white tracking-tight m-0">
                   {editingProduct ? "Edit Product Details" : "Add New Product Item"}
                 </h3>
@@ -1069,8 +1072,8 @@ export default function ProductsPage() {
                       required
                       value={formData.product_name}
                       onChange={(e) => setFormData({ ...formData, product_name: e.target.value })}
-                      placeholder="যেমন: লেয়ার ফিড ৫০ কেজি / তাজা ডিম / রুই মাছ"
-                      className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                      placeholder="যেমন: লেয়ার ফিড ৫০ কেজি / ভুট্টা ৫০ কেজি / তাজা ডিম"
+                      className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                     />
                   </div>
 
@@ -1134,7 +1137,7 @@ export default function ProductsPage() {
                         value={formData.cost_price}
                         onChange={(e) => setFormData({ ...formData, cost_price: e.target.value })}
                         placeholder="0.00"
-                        className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                        className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                       />
                     </div>
 
@@ -1148,7 +1151,7 @@ export default function ProductsPage() {
                         value={formData.sell_price}
                         onChange={(e) => setFormData({ ...formData, sell_price: e.target.value })}
                         placeholder="0.00"
-                        className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                        className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                       />
                     </div>
 
@@ -1161,7 +1164,7 @@ export default function ProductsPage() {
                         value={formData.quantity}
                         onChange={(e) => setFormData({ ...formData, quantity: e.target.value })}
                         placeholder="0"
-                        className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                        className="w-full h-[42px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                       />
                     </div>
                   </div>
@@ -1191,7 +1194,7 @@ export default function ProductsPage() {
                           value={formData.product_code}
                           onChange={(e) => setFormData({ ...formData, product_code: e.target.value })}
                           placeholder="e.g. PRD-0001, 8934521093"
-                          className="w-full h-[42px] pl-9 pr-3 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                          className="w-full h-[42px] pl-9 pr-3 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                         />
                       </div>
                       <p className="text-[10px] text-slate-400 mt-0.5">
@@ -1244,7 +1247,7 @@ export default function ProductsPage() {
                               }}
                               className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${formData.tile_size === size.value
                                   ? "bg-rose-600 text-white border-rose-700 shadow-xs"
-                                  : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-[#cbd5e1] dark:border-[#334155] hover:border-emerald-500"
+                                  : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-[#cbd5e1] dark:border-[#334155] hover:border-sky-500"
                                 }`}
                             >
                               {size.label}
@@ -1266,7 +1269,7 @@ export default function ProductsPage() {
                             });
                           }}
                           placeholder="Or enter custom size (e.g. 8/12, 12x24, 10.5/24)"
-                          className="w-full h-[38px] px-3 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600 font-medium"
+                          className="w-full h-[38px] px-3 rounded-xl bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f] font-medium"
                         />
                       </div>
 
@@ -1283,7 +1286,7 @@ export default function ProductsPage() {
                             value={formData.sqft_per_box}
                             onChange={(e) => setFormData({ ...formData, sqft_per_box: e.target.value })}
                             placeholder="e.g. 16.66 or 16.0"
-                            className="w-full h-[40px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs font-bold text-rose-700 dark:text-rose-400 border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                            className="w-full h-[40px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs font-bold text-rose-700 dark:text-rose-400 border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                           />
                           <p className="text-[10px] text-slate-400 mt-0.5">
                             Required for live POS Box ⇄ Sq.Ft billing conversion.
@@ -1309,7 +1312,7 @@ export default function ProductsPage() {
                               });
                             }}
                             placeholder="e.g. 25, 11, 10, 8, 4"
-                            className="w-full h-[40px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs font-bold text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                            className="w-full h-[40px] px-3.5 rounded-xl bg-white dark:bg-slate-800/90 text-xs font-bold text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                           />
                           <p className="text-[10px] text-slate-400 mt-0.5">
                             Useful for loose piece calculations.
@@ -1330,8 +1333,8 @@ export default function ProductsPage() {
                                 type="button"
                                 onClick={() => setFormData({ ...formData, grade: formData.grade === g.value ? "" : g.value })}
                                 className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all cursor-pointer border ${formData.grade === g.value
-                                    ? "bg-emerald-600 text-white border-emerald-700 shadow-xs"
-                                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-[#cbd5e1] dark:border-[#334155] hover:border-emerald-400"
+                                    ? "bg-[#1e3a5f] text-white border-[#1e3a5f] shadow-xs"
+                                    : "bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-[#cbd5e1] dark:border-[#334155] hover:border-sky-400"
                                   }`}
                               >
                                 {g.label}
@@ -1355,7 +1358,7 @@ export default function ProductsPage() {
 
                       {/* Live Packaging Badge */}
                       {formData.sqft_per_box && (
-                        <div className="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold flex items-center justify-between">
+                        <div className="p-2.5 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-[#132642]/60 text-[#1e3a5f] dark:text-sky-300 text-xs font-bold flex items-center justify-between">
                           <span>📦 1 Box = {formData.sqft_per_box} Sq.Ft {formData.pcs_per_box ? `(${formData.pcs_per_box} Pcs)` : ""}</span>
                           {formData.sell_price && Number(formData.sqft_per_box) > 0 && (
                             <span className="text-[11px] font-black">
@@ -1380,7 +1383,7 @@ export default function ProductsPage() {
                   <button
                     type="submit"
                     disabled={submitting}
-                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-70 shadow-sm"
+                    className="px-6 py-2.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-70 shadow-sm"
                   >
                     {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
                     <span>{editingProduct ? "Update Product" : "Save Product"}</span>
@@ -1397,7 +1400,7 @@ export default function ProductsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4 animate-in fade-in duration-150">
           <div className="w-full max-w-lg bg-white dark:bg-slate-900 rounded-[16px] shadow-2xl overflow-hidden max-h-[90vh] flex flex-col border border-slate-200 dark:border-slate-800 animate-in zoom-in-95 duration-150">
             {/* Sticky Header: Ruby Red / Crimson Gradient */}
-            <div className="modal-header-brand bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-5 py-3.5 flex items-center justify-between shrink-0 shadow-xs">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shrink-0 shadow-xs">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="w-8 h-8 rounded-lg bg-white/15 flex items-center justify-center shrink-0">
                   <Package className="w-4 h-4 text-white" />
@@ -1444,7 +1447,7 @@ export default function ProductsPage() {
                   <span
                     className={`shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase ${viewingProduct.status?.toLowerCase() === "inactive"
                         ? "bg-rose-500 text-white"
-                        : "bg-emerald-600 text-white"
+                        : "bg-[#1e3a5f] text-white"
                       }`}
                   >
                     {viewingProduct.status || "Active"}
@@ -1501,7 +1504,7 @@ export default function ProductsPage() {
                         ? "text-rose-600"
                         : viewingProduct.quantity <= 5
                           ? "text-amber-600"
-                          : "text-emerald-600"
+                          : "text-[#1e3a5f]"
                       }`}
                   >
                     {`${viewingProduct.quantity} ${viewingProduct.unit}`}
@@ -1527,7 +1530,7 @@ export default function ProductsPage() {
                   setViewingProduct(null);
                   handleOpenEdit(toEdit);
                 }}
-                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
+                className="px-4 py-2 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] text-white font-bold text-xs flex items-center gap-1.5 transition-colors cursor-pointer shadow-xs"
               >
                 <Edit2 className="w-3.5 h-3.5" />
                 <span>Edit Product</span>
@@ -1558,7 +1561,7 @@ export default function ProductsPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-3 sm:p-4">
           <div className="w-full max-w-3xl bg-white dark:bg-slate-900 rounded-[16px] shadow-2xl overflow-hidden max-h-[92vh] flex flex-col border border-slate-200 dark:border-slate-800 animate-in fade-in zoom-in-95 duration-150">
             {/* Header */}
-            <div className="bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
               <div className="flex items-center gap-2 text-white">
                 <Percent className="w-5 h-5 text-rose-200" />
                 <h3 className="text-base font-bold text-white tracking-tight m-0">
@@ -1653,7 +1656,7 @@ export default function ProductsPage() {
                         value={bulkPercentage}
                         onChange={(e) => setBulkPercentage(e.target.value)}
                         placeholder="e.g. 5 or -5"
-                        className="w-full h-[42px] px-3.5 pr-8 rounded-xl bg-white dark:bg-slate-800/90 text-xs font-bold text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-emerald-600"
+                        className="w-full h-[42px] px-3.5 pr-8 rounded-xl bg-white dark:bg-slate-800/90 text-xs font-bold text-slate-800 dark:text-white border-[1.5px] border-[#cbd5e1] dark:border-[#334155] focus:outline-none focus:border-[#1e3a5f]"
                       />
                       <span className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 font-bold text-xs">%</span>
                     </div>
@@ -1664,7 +1667,7 @@ export default function ProductsPage() {
                           key={quick}
                           type="button"
                           onClick={() => setBulkPercentage(String(quick))}
-                          className="px-2.5 h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-emerald-500 hover:text-rose-600 transition-colors cursor-pointer"
+                          className="px-2.5 h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-slate-200 hover:border-sky-500 hover:text-rose-600 transition-colors cursor-pointer"
                         >
                           {quick > 0 ? `+${quick}%` : `${quick}%`}
                         </button>
@@ -1688,7 +1691,7 @@ export default function ProductsPage() {
                             setBulkSelectedIds(new Set());
                           }
                         }}
-                        className="w-4 h-4 rounded text-rose-600 focus:ring-emerald-600 cursor-pointer"
+                        className="w-4 h-4 rounded text-rose-600 focus:ring-[#1e3a5f] cursor-pointer"
                       />
                       <label htmlFor="bulkSelectAll" className="text-xs font-bold text-slate-700 dark:text-slate-300 cursor-pointer">
                         Select All Matching ({bulkSelectedIds.size} / {bulkMatchingProducts.length} Selected)
@@ -1731,7 +1734,7 @@ export default function ProductsPage() {
                                 type="checkbox"
                                 checked={isChecked}
                                 onChange={() => { }} // handled by parent div
-                                className="w-4 h-4 rounded text-rose-600 focus:ring-emerald-600 shrink-0"
+                                className="w-4 h-4 rounded text-rose-600 focus:ring-[#1e3a5f] shrink-0"
                               />
                               <div className="min-w-0">
                                 <div className="font-bold text-slate-800 dark:text-white truncate">
@@ -1792,7 +1795,7 @@ export default function ProductsPage() {
                 <button
                   type="submit"
                   disabled={bulkSubmitting || bulkSelectedIds.size === 0 || !bulkPercentage}
-                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#14532d] via-[#166534] to-[#15803d] hover:from-[#0f3d21] hover:to-[#14532d] text-white font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50"
+                  className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white hover:from-[#0c1b30] hover:to-[#132642] text-white font-bold text-xs flex items-center gap-2 transition-all cursor-pointer shadow-xs disabled:opacity-50"
                 >
                   {bulkSubmitting ? (
                     <>
@@ -1814,16 +1817,19 @@ export default function ProductsPage() {
 
       {/* 5. Dedicated Print-Only Report Template */}
       <div className="print-only p-0 text-black bg-white">
-        <div className="border-b-2 border-slate-900 pb-2 mb-3">
-          <div className="flex justify-between items-start">
-            <div>
-              <h1 className="text-xl font-black tracking-tight text-slate-900 m-0">IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)</h1>
-              <p className="text-xs text-slate-600 font-medium m-0">
-                Quality Products. Trusted Service.
-              </p>
-              <h2 className="text-sm font-bold text-slate-800 mt-1 uppercase tracking-wider">
-                Product Inventory Price &amp; Stock List
-              </h2>
+        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3">
+          <div className="flex justify-between items-start gap-3">
+            <div className="flex items-center gap-3">
+              <BrandPrintLogo size="md" />
+              <div>
+                <h1 className="text-xl font-black tracking-tight text-[#1e3a5f] m-0">IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)</h1>
+                <p className="text-[10.5px] text-slate-600 font-medium m-0">
+                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
+                </p>
+                <h2 className="text-sm font-bold text-slate-800 mt-1 uppercase tracking-wider">
+                  Product Inventory Price &amp; Stock List
+                </h2>
+              </div>
             </div>
             <div className="text-right text-xs text-slate-600">
               <p suppressHydrationWarning>Printed: {new Date().toLocaleDateString("en-GB")} {new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</p>

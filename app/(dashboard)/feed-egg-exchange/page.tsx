@@ -303,6 +303,13 @@ export default function CustomerEggExchangePage() {
         </div>
       </div>
 
+      {/* Exchange Policy Notice (Chicks & Corn are strictly Cash-Only!) */}
+      <div className="px-4 py-2.5 rounded-2xl bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800/60 text-xs font-bold text-amber-950 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+        <span>
+          বিঃদ্রঃ ডিম বিনিময় (Exchange) শুধুমাত্র <strong className="text-[#1e3a5f] dark:text-amber-300">ফিড (মুরগি/মাছ) ও সাধারণ বকেয়া</strong> সমন্বয়ের জন্য প্রযোজ্য। <strong className="text-rose-700 dark:text-rose-300">১ দিনের বাচ্চা (Chicks) এবং ভুট্টা (Corn) ক্যাশ/নগদ বিক্রয় হয় — এক্সচেঞ্জ হয় না।</strong>
+        </span>
+      </div>
+
       {/* 2. KPI Summary Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 sm:gap-3">
         <div className="bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-[#d6d0c4] dark:border-[#263449]">
@@ -321,9 +328,9 @@ export default function CustomerEggExchangePage() {
         <div className="bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-[#d6d0c4] dark:border-[#263449]">
           <div className="flex justify-between text-[11px] font-bold text-slate-500">
             <span>বিনিময়ে মোট ডিমের মূল্য</span>
-            <Wallet className="w-4 h-4 text-emerald-600" />
+            <Wallet className="w-4 h-4 text-[#1e3a5f]" />
           </div>
-          <div className="text-lg font-black text-emerald-700 dark:text-emerald-400 mt-1">
+          <div className="text-lg font-black text-[#1e3a5f] dark:text-sky-400 mt-1">
             {formatBdCurrency(overview?.total_egg_value || 0)}
           </div>
           <div className="text-[10.5px] text-slate-400">কাস্টমারের বকেয়া থেকে কর্তনকৃত</div>
@@ -472,12 +479,12 @@ export default function CustomerEggExchangePage() {
                           <div>{formatBdCurrency(r.rate)}/{getUnitBn(r.unit)}</div>
                           <div className="text-[10px] text-slate-400">৳{r.rate_per_piece.toFixed(2)}/পিস</div>
                         </td>
-                        <td className="p-2.5 text-right font-mono font-black text-emerald-700 dark:text-emerald-400">
+                        <td className="p-2.5 text-right font-mono font-black text-[#1e3a5f] dark:text-sky-400">
                           {formatBdCurrency(r.total_value)}
                         </td>
                         <td className="p-2.5 text-center">
                           {r.added_to_stock ? (
-                            <span className="px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 text-[10px] font-bold">
+                            <span className="px-2 py-0.5 rounded-full bg-sky-100 text-[#1e3a5f] text-[10px] font-bold">
                               +স্টকে যুক্ত
                             </span>
                           ) : (
@@ -548,7 +555,7 @@ export default function CustomerEggExchangePage() {
                       {c.total_egg_pieces.toLocaleString()} পিস
                       <div className="text-[10px] text-slate-400">{c.total_egg_trays} খাঁচা</div>
                     </td>
-                    <td className="p-2.5 text-right font-mono font-bold text-emerald-700">{formatBdCurrency(c.total_egg_value)}</td>
+                    <td className="p-2.5 text-right font-mono font-bold text-[#1e3a5f]">{formatBdCurrency(c.total_egg_value)}</td>
                     <td className="p-2.5 text-right font-mono font-black text-rose-600">{formatBdCurrency(c.current_receivable_due)}</td>
                     <td className="p-2.5 text-right font-mono font-black text-teal-700">{formatBdCurrency(c.customer_excess_credit)}</td>
                     <td className="p-2.5 text-center whitespace-nowrap">
@@ -717,7 +724,7 @@ export default function CustomerEggExchangePage() {
 
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between font-bold">
                 <span>মোট ডিম: {previewPieces.toLocaleString()} পিস ({(previewPieces / 30).toFixed(1)} খাঁচা)</span>
-                <span className="text-emerald-700 dark:text-emerald-400 font-mono text-sm">
+                <span className="text-[#1e3a5f] dark:text-sky-400 font-mono text-sm">
                   মূল্য: {formatBdCurrency(previewValue)}
                 </span>
               </div>

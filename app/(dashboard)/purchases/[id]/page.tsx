@@ -1,4 +1,5 @@
 "use client";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 import { PageSkeleton } from "@/components/ui/table-skeleton";
 
 import { useEffect, useState, use } from "react";
@@ -184,7 +185,7 @@ export default function PurchaseBillPage({
         <button
           type="button"
           onClick={handlePrint}
-          className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-[#15803d] hover:bg-[#166534] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm transition-all cursor-pointer"
+          className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-[#274c77] hover:bg-[#1e3a5f] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm transition-all cursor-pointer"
         >
           <Printer className="w-4 h-4" />
           <span>Print Bill</span>
@@ -205,19 +206,12 @@ export default function PurchaseBillPage({
           <div className="flex flex-col sm:flex-row print:flex-row justify-between items-center sm:items-start print:items-start gap-3 sm:gap-2 print:gap-0 pb-2 border-b border-slate-200">
             {/* Brand Logo (Enlarged, Official) */}
             <div className="flex items-center">
-              <Image
-                src="/logo1.png"
-                alt="IH Poultry Feeds (মেসার্স ইমাম হাসমী)"
-                width={200}
-                height={65}
-                className="h-14 sm:h-16 print:h-16 w-auto object-contain"
-                priority
-              />
+              <BrandPrintLogo size="md" />
             </div>
 
             {/* Middle "Purchase Bill" Badge */}
             <div className="self-center">
-              <span className="px-4 sm:px-5 py-0.5 sm:py-1 print:py-1 rounded bg-[#166534] text-white font-serif font-black text-base sm:text-lg print:text-lg tracking-wider">
+              <span className="px-4 sm:px-5 py-0.5 sm:py-1 print:py-1 rounded bg-[#1e3a5f] text-white font-serif font-black text-base sm:text-lg print:text-lg tracking-wider">
                 ক্রয় মেমো
               </span>
             </div>
@@ -349,7 +343,7 @@ export default function PurchaseBillPage({
                     <td className="border border-black py-1 px-2 font-bold bg-slate-50">
                       পরিশোধিত টাকা:
                     </td>
-                    <td className="border border-black py-1 px-2 text-right font-mono font-bold text-emerald-800">
+                    <td className="border border-black py-1 px-2 text-right font-mono font-bold text-[#1e3a5f]">
                       {paidAmount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                   </tr>
@@ -406,7 +400,7 @@ export default function PurchaseBillPage({
           {/* Bottom Dual Color Accent Bar */}
           <div className="flex h-2.5 w-[calc(100%+2rem)] sm:w-[calc(100%+4rem)] -mx-4 sm:-mx-8 -mb-4 sm:-mb-8 mt-3">
             <div className="w-1/2 bg-[#dc2626]"></div>
-            <div className="w-1/2 bg-[#15803d]"></div>
+            <div className="w-1/2 bg-[#274c77]"></div>
           </div>
 
           {/* Copyright Footer */}
