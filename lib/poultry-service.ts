@@ -92,6 +92,36 @@ export async function createPoultryFlock(params: CreateFlockParams) {
       },
     });
 
+    if ((params.flockPurpose || "OWN_LAYER") === "CHICK_TRADING") {
+      const cat =
+        (await tx.categories.findFirst({ where: { category_name: { contains: "বাচ্চা" } } })) ||
+        (await tx.categories.findFirst({ where: { category_name: { contains: "Poultry" } } })) ||
+        (await tx.categories.findFirst());
+      const unit =
+        (await tx.units.findFirst({ where: { OR: [{ unit_name: { contains: "পিস" } }, { unit_name: { contains: "Pcs" } }] } })) ||
+        (await tx.units.findFirst());
+      const brand = await tx.brands.findFirst();
+      if (cat && brand) {
+        await tx.products.create({
+          data: {
+            product_name: `${breed} (${shedName})`,
+            product_code: [flockCode],
+            quantity: String(count),
+            cost_price: String(Number(params.costPricePerBird || 0).toFixed(2)),
+            sell_price: String(Number(params.sellPricePerBird || 0).toFixed(2)),
+            status: "active",
+            brand_id: brand.id,
+            category_id: cat.id,
+            unit_id: unit?.id || null,
+            user_id: BigInt(params.userId),
+            surface_finish: `FLOCK:${flock.id}`,
+            grade: "CHICK",
+            img_url: "/images/products/chicken-large.svg",
+          },
+        });
+      }
+    }
+
     await logAudit(
       {
         userId: params.userId,
@@ -177,6 +207,36 @@ export async function recordFlockPurchase(params: RecordFlockPurchaseParams) {
         user_id: BigInt(params.userId),
       },
     });
+
+    if ((params.flockPurpose || "OWN_LAYER") === "CHICK_TRADING") {
+      const cat =
+        (await tx.categories.findFirst({ where: { category_name: { contains: "বাচ্চা" } } })) ||
+        (await tx.categories.findFirst({ where: { category_name: { contains: "Poultry" } } })) ||
+        (await tx.categories.findFirst());
+      const unit =
+        (await tx.units.findFirst({ where: { OR: [{ unit_name: { contains: "পিস" } }, { unit_name: { contains: "Pcs" } }] } })) ||
+        (await tx.units.findFirst());
+      const brand = await tx.brands.findFirst();
+      if (cat && brand) {
+        await tx.products.create({
+          data: {
+            product_name: `${breed} (${shedName})`,
+            product_code: [flockCode],
+            quantity: String(birdCount),
+            cost_price: String(unitPrice.toFixed(2)),
+            sell_price: String(Number(params.sellPricePerBird || unitPrice).toFixed(2)),
+            status: "active",
+            brand_id: brand.id,
+            category_id: cat.id,
+            unit_id: unit?.id || null,
+            user_id: BigInt(params.userId),
+            surface_finish: `FLOCK:${flock.id}`,
+            grade: "CHICK",
+            img_url: "/images/products/chicken-large.svg",
+          },
+        });
+      }
+    }
 
     // 4. Update Supplier Ledger: Credit total purchase bill
     await recordPartyTransaction(

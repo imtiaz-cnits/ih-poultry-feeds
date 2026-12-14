@@ -5,6 +5,7 @@ import { recordStockMovement } from "@/lib/stock-service";
 import { recordPartyTransaction } from "@/lib/party-ledger-service";
 import { recordFinancialTransaction, getAccountByPaymentMethod } from "@/lib/financial-service";
 import { logAudit } from "@/lib/audit-service";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 
 export const dynamic = "force-dynamic";
 
@@ -61,6 +62,29 @@ export async function GET(req: NextRequest) {
       },
     });
 
+    const purchaseIds = purchases.map((p) => p.id);
+    const purchaseMovements =
+      purchaseIds.length > 0
+        ? await prisma.stock_movements.findMany({
+            where: {
+              reference_type: "PURCHASE",
+              reference_id: { in: purchaseIds },
+            },
+            select: {
+              reference_id: true,
+              product_id: true,
+              note: true,
+            },
+          })
+        : [];
+
+    const purchaseMoveMap = new Map<string, string>();
+    for (const mv of purchaseMovements) {
+      if (mv.reference_id && mv.note) {
+        purchaseMoveMap.set(`${mv.reference_id}:${mv.product_id}`, mv.note);
+      }
+    }
+
     let formatted = purchases.map((p) => {
       const itemsCount = p.purchase_order_details.reduce(
         (sum, item) => sum + parseFloat(item.quantity || "0"),
@@ -87,20 +111,30 @@ export async function GET(req: NextRequest) {
             }
           : null,
         total_items: itemsCount,
-        details: p.purchase_order_details.map((d) => ({
-          id: Number(d.id),
-          product_id: Number(d.product_id),
-          product_name: d.products?.product_name || "N/A",
-          tile_size: d.products?.tile_size || null,
-          sqft_per_box: d.products?.sqft_per_box ? parseFloat(d.products.sqft_per_box) : null,
-          pcs_per_box: d.products?.pcs_per_box ? parseInt(d.products.pcs_per_box) : null,
-          grade: d.products?.grade || null,
-          surface_finish: d.products?.surface_finish || null,
-          quantity: parseFloat(d.quantity || "0"),
-          cost_price: parseFloat(d.cost_price || "0"),
-          subtotal: parseFloat(d.subtotal || "0"),
-          unit: d.products?.units?.unit_name || "Pcs",
-        })),
+        details: p.purchase_order_details.map((d) => {
+          const mvNote = purchaseMoveMap.get(`${p.id}:${d.product_id}`) || "";
+          const unitMatch = mvNote.match(/\[UNIT:([^\]]+)\]/);
+          const inputQtyMatch = mvNote.match(/\[INPUT_QTY:([^\]]+)\]/);
+          const inputCostMatch = mvNote.match(/\[INPUT_COST:([^\]]+)\]/);
+          const rawUnit = unitMatch ? unitMatch[1] : d.products?.units?.unit_name || "Pcs";
+          const displayQty = inputQtyMatch ? parseFloat(inputQtyMatch[1]) : parseFloat(d.quantity || "0");
+          const displayCost = inputCostMatch ? parseFloat(inputCostMatch[1]) : parseFloat(d.cost_price || "0");
+
+          return {
+            id: Number(d.id),
+            product_id: Number(d.product_id),
+            product_name: d.products?.product_name || "N/A",
+            tile_size: d.products?.tile_size || null,
+            sqft_per_box: d.products?.sqft_per_box ? parseFloat(d.products.sqft_per_box) : null,
+            pcs_per_box: d.products?.pcs_per_box ? parseInt(d.products.pcs_per_box) : null,
+            grade: d.products?.grade || null,
+            surface_finish: d.products?.surface_finish || null,
+            quantity: displayQty,
+            cost_price: displayCost,
+            subtotal: parseFloat(d.subtotal || "0"),
+            unit: formatUnitBangla(rawUnit),
+          };
+        }),
         payments: p.purchase_payment_details.map((pm) => ({
           id: Number(pm.id),
           paid_amount: Number(pm.paid_amount || 0),
@@ -230,6 +264,14 @@ export async function POST(req: NextRequest) {
         const costNum = parseFloat(String(item.cost_price || "0"));
         const lineTotal = costNum * qtyNum;
 
+        const prodMeta = await tx.products.findUnique({
+          where: { id: prodId },
+          include: { units: { select: { unit_name: true } }, categories: { select: { category_name: true } } },
+        });
+        const displayUnit = formatUnitBangla(item.input_unit || prodMeta?.units?.unit_name || "পিস");
+        const displayQty = parseFloat(String(item.input_quantity ?? qtyNum)) || qtyNum;
+        const displayCost = parseFloat(String(item.input_cost_price ?? costNum)) || costNum;
+
         await tx.purchase_order_details.create({
           data: {
             purchase_id: newPurchase.id,
@@ -252,11 +294,63 @@ export async function POST(req: NextRequest) {
             referenceId: newPurchase.id,
             referenceNo: purchaseCode,
             date: purDate,
-            note: `Purchase Inward Bill #${purchaseCode}`,
+            note: `Purchase Inward Bill #${purchaseCode} | [UNIT:${displayUnit}][INPUT_QTY:${displayQty}][INPUT_COST:${displayCost}]`,
             userId,
           },
           tx
         );
+
+        // Keep CHICK_TRADING poultry_flocks count synchronized if product links to FLOCK:<id>, or auto-link if Chick/Poultry
+        if (prodMeta?.surface_finish && prodMeta.surface_finish.startsWith("FLOCK:")) {
+          const flockIdStr = prodMeta.surface_finish.replace("FLOCK:", "").trim();
+          if (/^\d+$/.test(flockIdStr)) {
+            const flockRow = await tx.poultry_flocks.findUnique({ where: { id: BigInt(flockIdStr) } });
+            if (flockRow) {
+              const addBirds = Math.round(qtyNum);
+              await tx.poultry_flocks.update({
+                where: { id: flockRow.id },
+                data: {
+                  current_birds_count: flockRow.current_birds_count + addBirds,
+                  initial_chicks_count: flockRow.initial_chicks_count + addBirds,
+                  ...(costNum > 0 ? { cost_price_per_bird: costNum } : {}),
+                },
+              });
+            }
+          }
+        } else if (prodMeta) {
+          const cLower = (prodMeta.categories?.category_name || "").toLowerCase();
+          const nLower = (prodMeta.product_name || "").toLowerCase();
+          const isFeed = cLower.includes("ফিড") || cLower.includes("feed") || nLower.includes("ফিড") || nLower.includes("feed");
+          if (
+            !isFeed &&
+            !String(prodMeta.surface_finish || "").startsWith("EGG") &&
+            (cLower.includes("বাচ্চা") || cLower.includes("chick") || cLower.includes("মুরগি") || cLower.includes("poultry"))
+          ) {
+            const addBirds = Math.round(qtyNum);
+            const pCodes = Array.isArray(prodMeta.product_code) ? (prodMeta.product_code as string[]) : [];
+            const newFlock = await tx.poultry_flocks.create({
+              data: {
+                flock_code: pCodes[0] || `CHK-${prodMeta.id}`,
+                shed_name: prodMeta.categories?.category_name || "বাচ্চা ও মুরগি স্টক",
+                breed: prodMeta.product_name,
+                flock_purpose: "CHICK_TRADING",
+                cost_price_per_bird: costNum > 0 ? costNum : Number(prodMeta.cost_price || 0) || 0,
+                sell_price_per_bird: Number(prodMeta.sell_price || 0) || costNum,
+                initial_chicks_count: Math.max(addBirds, Math.round(parseFloat(prodMeta.quantity || "0") || 0)),
+                current_birds_count: Math.max(addBirds, Math.round(parseFloat(prodMeta.quantity || "0") || 0)),
+                housing_date: purDate,
+                status: "ACTIVE",
+                feed_consumed_kg: 0,
+                total_expenses: 0,
+                user_id: BigInt(userId),
+              },
+            });
+            await tx.products.update({
+              where: { id: prodMeta.id },
+              data: { surface_finish: `FLOCK:${newFlock.id}`, grade: "CHICK" },
+            });
+          }
+        }
       }
 
       // 4. Create Purchase Payment Details

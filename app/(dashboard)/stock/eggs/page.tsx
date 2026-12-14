@@ -30,15 +30,28 @@ interface UnifiedEggStock {
   last_note?: string;
 }
 
+interface GradeEggStock {
+  id: number;
+  product_name: string;
+  surface_finish: string | null;
+  pieces: number;
+  trays: number;
+  dozens: number;
+  cost_price: number;
+  sell_price: number;
+}
+
 export default function StockEggsPage() {
   const router = useRouter();
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [stock, setStock] = useState<UnifiedEggStock | null>(null);
+  const [gradeProducts, setGradeProducts] = useState<GradeEggStock[]>([]);
 
-  // Collect Eggs Modal State (Simple single-row addition — no categories/grades)
+  // Collect Eggs Modal State
   const [isCollectOpen, setIsCollectOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [collectProductId, setCollectProductId] = useState<string>("");
   const [collectUnit, setCollectUnit] = useState<"piece" | "hali" | "tray">("piece");
   const [collectQty, setCollectQty] = useState<string>("");
   const [collectDate, setCollectDate] = useState<string>(new Date().toISOString().split("T")[0]);
@@ -47,6 +60,8 @@ export default function StockEggsPage() {
   // Adjust Stock Modal State
   const [isAdjustOpen, setIsAdjustOpen] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
+  const [adjustProductId, setAdjustProductId] = useState<string>("");
+  const [adjustProductName, setAdjustProductName] = useState<string>("ডিম");
   const [adjustPieces, setAdjustPieces] = useState<string>("0");
   const [adjustSellPrice, setAdjustSellPrice] = useState<string>("12");
   const [adjustNote, setAdjustNote] = useState<string>("");
@@ -58,6 +73,19 @@ export default function StockEggsPage() {
       const json = await res.json();
       if (json.status === "success" && json.data?.unified_stock) {
         setStock(json.data.unified_stock);
+        const grades: GradeEggStock[] = Array.isArray(json.data.grade_products)
+          ? json.data.grade_products.map((g: any) => ({
+              id: Number(g.id),
+              product_name: g.product_name || "ডিম",
+              surface_finish: g.surface_finish || null,
+              pieces: Math.max(0, Math.round(Number(g.pieces || 0))),
+              trays: Number(g.trays || 0),
+              dozens: Number(g.dozens || 0),
+              cost_price: Number(g.cost_price || 0),
+              sell_price: Number(g.sell_price || 0),
+            }))
+          : [];
+        setGradeProducts(grades);
       } else {
         setStock({
           product_id: 0,
@@ -71,6 +99,7 @@ export default function StockEggsPage() {
           last_collection_date: new Date().toISOString().split("T")[0],
           last_note: "",
         });
+        setGradeProducts([]);
       }
     } catch (err) {
       console.error(err);
@@ -88,7 +117,11 @@ export default function StockEggsPage() {
   const currentTrays = Math.floor(currentPieces / 30);
   const currentRemPieces = currentPieces % 30;
   const currentHalis = Math.floor(currentPieces / 4);
-  const currentSellPrice = stock?.sell_price || 12;
+  const totalEggStockValue =
+    gradeProducts.length > 0
+      ? gradeProducts.reduce((s, g) => s + g.pieces * g.sell_price, 0)
+      : currentPieces * (stock?.sell_price || 12);
+  const currentSellPrice = currentPieces > 0 ? totalEggStockValue / currentPieces : stock?.sell_price || 12;
 
   const incomingPiecesPreview = (() => {
     const num = parseFloat(collectQty || "0") || 0;
@@ -97,7 +130,13 @@ export default function StockEggsPage() {
     return Math.round(num);
   })();
 
-  const handleOpenCollect = () => {
+  const handleOpenCollect = (prodId?: number) => {
+    const targetId = prodId
+      ? String(prodId)
+      : gradeProducts[0]?.id
+      ? String(gradeProducts[0].id)
+      : "";
+    setCollectProductId(targetId);
     setCollectUnit("piece");
     setCollectQty("");
     setCollectDate(new Date().toISOString().split("T")[0]);
@@ -118,6 +157,7 @@ export default function StockEggsPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          product_id: collectProductId ? Number(collectProductId) : undefined,
           quantity_pieces: parseFloat(collectQty),
           unit: collectUnit,
           date: collectDate,
@@ -126,7 +166,7 @@ export default function StockEggsPage() {
       });
       const json = await res.json();
       if (res.ok && json.status === "success") {
-        toast.success(json.message || "ডিম সংগ্রহ সফলভাবে মোট স্টকে যোগ হয়েছে!", "সফল");
+        toast.success(json.message || "ডিম সংগ্রহ সফলভাবে স্টকে যোগ হয়েছে!", "সফল");
         setIsCollectOpen(false);
         await loadData();
       } else {
@@ -139,9 +179,18 @@ export default function StockEggsPage() {
     }
   };
 
-  const handleOpenAdjust = () => {
-    setAdjustPieces(String(currentPieces));
-    setAdjustSellPrice(String(currentSellPrice));
+  const handleOpenAdjust = (gradeItem?: GradeEggStock) => {
+    if (gradeItem) {
+      setAdjustProductId(String(gradeItem.id));
+      setAdjustProductName(gradeItem.product_name);
+      setAdjustPieces(String(gradeItem.pieces));
+      setAdjustSellPrice(String(gradeItem.sell_price || 9.5));
+    } else {
+      setAdjustProductId(stock?.product_id ? String(stock.product_id) : "");
+      setAdjustProductName(stock?.name || "ডিম");
+      setAdjustPieces(String(currentPieces));
+      setAdjustSellPrice(String(stock?.sell_price || 9.5));
+    }
     setAdjustNote("");
     setIsAdjustOpen(true);
   };
@@ -154,8 +203,9 @@ export default function StockEggsPage() {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
+          product_id: adjustProductId ? Number(adjustProductId) : undefined,
           total_pieces: Math.max(0, Math.floor(Number(adjustPieces || 0))),
-          sell_price: parseFloat(adjustSellPrice || "12") || 12,
+          sell_price: parseFloat(adjustSellPrice || "0") || 0,
           note: adjustNote.trim() || undefined,
         }),
       });
@@ -199,7 +249,7 @@ export default function StockEggsPage() {
         <div className="flex items-center gap-2 self-start sm:self-auto flex-wrap">
           <button
             type="button"
-            onClick={handleOpenCollect}
+            onClick={() => handleOpenCollect()}
             className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
           >
             <Plus className="w-4 h-4" />
@@ -263,15 +313,15 @@ export default function StockEggsPage() {
             <Calendar className="w-4 h-4 text-[#1e3a5f]" />
           </div>
           <div className="text-xl font-black text-slate-800 dark:text-white mt-1">
-            {formatBdCurrency(currentPieces * currentSellPrice)}
+            {formatBdCurrency(totalEggStockValue)}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
-            দর: ৳{currentSellPrice.toFixed(2)} / পিস
+            গড় দর: ৳{currentSellPrice.toFixed(2)} / পিস
           </div>
         </div>
       </div>
 
-      {/* 3. Unified Single-Row Egg Stock Table */}
+      {/* 3. Real DB Egg Stock Table (All Active Egg Grades Synced with Products & Sales Portal) */}
       <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         {/* Desktop Table */}
         <div className="hidden md:block overflow-x-auto">
@@ -279,137 +329,180 @@ export default function StockEggsPage() {
             <thead>
               <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold whitespace-nowrap">
                 <th className="text-center w-12 p-[10px]">ক্র: নং</th>
-                <th className="p-[10px]">পণ্যের নাম</th>
-                <th className="text-center p-[10px]">সর্বশেষ সংগ্রহ তারিখ</th>
+                <th className="p-[10px]">ডিমের ধরন / পণ্যের নাম</th>
                 <th className="text-center p-[10px]">মোট মজুত (পিস)</th>
                 <th className="text-center p-[10px]">খাঁচা / ট্রে</th>
                 <th className="text-center p-[10px]">হালি</th>
                 <th className="text-right p-[10px]">বিক্রয় দর (পিস)</th>
-                <th className="text-center w-56 p-[10px]">অ্যাকশন</th>
+                <th className="text-right p-[10px]">মোট মূল্য</th>
+                <th className="text-center w-64 p-[10px]">অ্যাকশন</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              <tr className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
-                <td className="text-center font-bold text-slate-400 p-[12px]">1</td>
-                <td className="p-[12px]">
-                  <div className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
-                    <Egg className="w-4 h-4 text-[#1e3a5f]" />
-                    <span>ডিম</span>
-                  </div>
-                  {stock?.last_note && (
-                    <div className="text-[10px] text-slate-400 mt-0.5 truncate max-w-[260px]">
-                      {stock.last_note}
-                    </div>
-                  )}
-                </td>
-                <td className="text-center font-semibold text-slate-700 dark:text-slate-300 p-[12px]">
-                  {stock?.last_collection_date || "—"}
-                </td>
-                <td className="text-center font-black text-[#1e3a5f] dark:text-sky-400 text-base p-[12px]">
-                  {currentPieces.toLocaleString("en-US")} পিস
-                </td>
-                <td className="text-center font-bold text-sky-700 dark:text-sky-400 p-[12px]">
-                  {currentTrays.toLocaleString("en-US")} খাঁচা
-                  {currentRemPieces > 0 && (
-                    <span className="text-[10px] text-slate-400 font-normal block">
-                      + {currentRemPieces} পিস
-                    </span>
-                  )}
-                </td>
-                <td className="text-center font-bold text-amber-600 dark:text-amber-400 p-[12px]">
-                  {currentHalis.toLocaleString("en-US")} হালি
-                </td>
-                <td className="text-right font-bold text-slate-800 dark:text-slate-200 p-[12px]">
-                  ৳{currentSellPrice.toFixed(2)}
-                </td>
-                <td className="text-center p-[12px]">
-                  <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
-                    <button
-                      type="button"
-                      onClick={handleOpenAdjust}
-                      className="h-[28px] px-2.5 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold text-[11px] flex items-center gap-1 transition-all cursor-pointer"
-                    >
-                      <SlidersHorizontal className="w-3 h-3" />
-                      <span>সমন্বয়</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => router.push("/sales-portal?tab=EGGS")}
-                      className="h-[28px] px-2.5 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold text-[11px] flex items-center gap-1 transition-all cursor-pointer shadow-xs"
-                    >
-                      <ShoppingCart className="w-3 h-3" />
-                      <span>বিক্রি করুন</span>
-                    </button>
-                  </div>
-                </td>
-              </tr>
+              {(gradeProducts.length > 0
+                ? gradeProducts
+                : [
+                    {
+                      id: stock?.product_id || 0,
+                      product_name: stock?.name || "ডিম",
+                      surface_finish: "EGG_UNIFIED",
+                      pieces: currentPieces,
+                      trays: currentTrays,
+                      dozens: Math.floor(currentPieces / 12),
+                      cost_price: 0,
+                      sell_price: currentSellPrice,
+                    },
+                  ]
+              ).map((g, idx) => {
+                const gTrays = Math.floor(g.pieces / 30);
+                const gRem = g.pieces % 30;
+                const gHalis = Math.floor(g.pieces / 4);
+                return (
+                  <tr key={g.id || idx} className="hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors">
+                    <td className="text-center font-bold text-slate-400 p-[12px]">{idx + 1}</td>
+                    <td className="p-[12px]">
+                      <div className="font-bold text-slate-900 dark:text-white text-sm flex items-center gap-2">
+                        <Egg className="w-4 h-4 text-[#1e3a5f]" />
+                        <span>{g.product_name}</span>
+                      </div>
+                    </td>
+                    <td className="text-center font-black text-[#1e3a5f] dark:text-sky-400 text-base p-[12px]">
+                      {g.pieces.toLocaleString("en-US")} পিস
+                    </td>
+                    <td className="text-center font-bold text-sky-700 dark:text-sky-400 p-[12px]">
+                      {gTrays.toLocaleString("en-US")} খাঁচা
+                      {gRem > 0 && (
+                        <span className="text-[10px] text-slate-400 font-normal block">
+                          + {gRem} পিস
+                        </span>
+                      )}
+                    </td>
+                    <td className="text-center font-bold text-amber-600 dark:text-amber-400 p-[12px]">
+                      {gHalis.toLocaleString("en-US")} হালি
+                    </td>
+                    <td className="text-right font-bold text-slate-800 dark:text-slate-200 p-[12px]">
+                      ৳{g.sell_price.toFixed(2)}
+                    </td>
+                    <td className="text-right font-mono font-bold text-slate-800 dark:text-slate-200 p-[12px]">
+                      {formatBdCurrency(g.pieces * g.sell_price)}
+                    </td>
+                    <td className="text-center p-[12px]">
+                      <div className="flex items-center justify-center gap-1.5 whitespace-nowrap">
+                        <button
+                          type="button"
+                          onClick={() => handleOpenCollect(g.id)}
+                          className="h-[28px] px-2 rounded-lg bg-sky-50 hover:bg-sky-100 text-[#1e3a5f] border border-sky-200 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" />
+                          <span>সংগ্রহ</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenAdjust(g)}
+                          className="h-[28px] px-2 rounded-lg bg-amber-50 hover:bg-amber-100 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold text-[11px] flex items-center gap-1 transition-all cursor-pointer"
+                        >
+                          <SlidersHorizontal className="w-3 h-3" />
+                          <span>সমন্বয়</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => router.push("/sales-portal?tab=EGGS")}
+                          className="h-[28px] px-2 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold text-[11px] flex items-center gap-1 transition-all cursor-pointer shadow-xs"
+                        >
+                          <ShoppingCart className="w-3 h-3" />
+                          <span>বিক্রি</span>
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
 
         {/* Mobile View */}
-        <div className="md:hidden p-3">
-          <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-3">
-            <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/70 pb-2">
-              <div className="flex items-center gap-2">
-                <Egg className="w-4 h-4 text-[#1e3a5f]" />
-                <div>
-                  <div className="font-bold text-slate-900 dark:text-white text-sm">ডিম</div>
-                  <div className="text-[10px] text-slate-400">
-                    আপডেট: {stock?.last_collection_date || "—"}
+        <div className="md:hidden p-3 space-y-2.5">
+          {(gradeProducts.length > 0
+            ? gradeProducts
+            : [
+                {
+                  id: stock?.product_id || 0,
+                  product_name: stock?.name || "ডিম",
+                  surface_finish: "EGG_UNIFIED",
+                  pieces: currentPieces,
+                  trays: currentTrays,
+                  dozens: Math.floor(currentPieces / 12),
+                  cost_price: 0,
+                  sell_price: currentSellPrice,
+                },
+              ]
+          ).map((g, idx) => {
+            const gTrays = Math.floor(g.pieces / 30);
+            const gHalis = Math.floor(g.pieces / 4);
+            return (
+              <div key={g.id || idx} className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-3">
+                <div className="flex items-center justify-between border-b border-slate-200/70 dark:border-slate-700/70 pb-2">
+                  <div className="flex items-center gap-2">
+                    <Egg className="w-4 h-4 text-[#1e3a5f]" />
+                    <div className="font-bold text-slate-900 dark:text-white text-sm">{g.product_name}</div>
+                  </div>
+                  <span className="px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-[#1e3a5f] font-black text-[#1e3a5f] dark:text-sky-400 text-sm">
+                    {g.pieces.toLocaleString("en-US")} পিস
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-center">
+                    <span className="text-[10px] text-slate-400 block">খাঁচা</span>
+                    <span className="font-bold text-sky-700 dark:text-sky-400">{gTrays} খাঁচা</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-center">
+                    <span className="text-[10px] text-slate-400 block">হালি</span>
+                    <span className="font-bold text-amber-600 dark:text-amber-400">{gHalis} হালি</span>
+                  </div>
+                  <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-center">
+                    <span className="text-[10px] text-slate-400 block">দর (পিস)</span>
+                    <span className="font-bold text-slate-800 dark:text-white">৳{g.sell_price.toFixed(2)}</span>
                   </div>
                 </div>
-              </div>
-              <span className="px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-[#1e3a5f] font-black text-[#1e3a5f] dark:text-sky-400 text-sm">
-                {currentPieces.toLocaleString("en-US")} পিস
-              </span>
-            </div>
 
-            <div className="grid grid-cols-3 gap-2 text-xs">
-              <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-center">
-                <span className="text-[10px] text-slate-400 block">খাঁচা</span>
-                <span className="font-bold text-sky-700 dark:text-sky-400">{currentTrays} খাঁচা</span>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleOpenAdjust(g)}
+                    className="flex-1 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>সমন্বয়</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => router.push("/sales-portal?tab=EGGS")}
+                    className="flex-1 h-8 rounded-lg bg-[#1e3a5f] text-white font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
+                  >
+                    <ShoppingCart className="w-3.5 h-3.5" />
+                    <span>বিক্রি</span>
+                  </button>
+                </div>
               </div>
-              <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-center">
-                <span className="text-[10px] text-slate-400 block">হালি</span>
-                <span className="font-bold text-amber-600 dark:text-amber-400">{currentHalis} হালি</span>
-              </div>
-              <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-center">
-                <span className="text-[10px] text-slate-400 block">দর (পিস)</span>
-                <span className="font-bold text-slate-800 dark:text-white">৳{currentSellPrice.toFixed(2)}</span>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={handleOpenAdjust}
-                className="flex-1 h-8 rounded-lg bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                <span>সমন্বয়</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => router.push("/sales-portal?tab=EGGS")}
-                className="flex-1 h-8 rounded-lg bg-[#1e3a5f] text-white font-bold text-[11px] flex items-center justify-center gap-1 cursor-pointer"
-              >
-                <ShoppingCart className="w-3.5 h-3.5" />
-                <span>বিক্রি</span>
-              </button>
-            </div>
-          </div>
+            );
+          })}
         </div>
       </div>
 
       {/* Collect Eggs Modal */}
-      {isCollectOpen && (
+      {isCollectOpen && (() => {
+        const selectedTarget =
+          gradeProducts.find((g) => String(g.id) === String(collectProductId)) || gradeProducts[0];
+        const basePieces = selectedTarget ? selectedTarget.pieces : currentPieces;
+        return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
           <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
             <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Egg className="w-5 h-5 text-white" />
-                <h3 className="text-sm font-bold m-0 text-white">নতুন ডিম সংগ্রহ</h3>
+                <h3 className="text-sm font-bold m-0 text-white">নতুন ডিম সংগ্রহ (স্টক যোগ)</h3>
               </div>
               <button
                 type="button"
@@ -422,6 +515,23 @@ export default function StockEggsPage() {
 
             <form onSubmit={handleCollectSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
               <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto text-xs">
+                {gradeProducts.length > 0 && (
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      ডিমের ধরন / পণ্য নির্বাচন করুন *
+                    </label>
+                    <CustomSelect
+                      options={gradeProducts.map((g) => ({
+                        value: String(g.id),
+                        label: g.product_name,
+                        subLabel: `বর্তমান: ${g.pieces.toLocaleString("en-US")} পিস`,
+                      }))}
+                      value={collectProductId}
+                      onChange={(v) => setCollectProductId(String(v))}
+                      placeholder="ডিম নির্বাচন করুন"
+                    />
+                  </div>
+                )}
                 <div className="grid grid-cols-2 gap-3">
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
@@ -459,7 +569,7 @@ export default function StockEggsPage() {
                 <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-[#1e3a5f] space-y-1.5">
                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                     <span>বর্তমান ডিম স্টক:</span>
-                    <span className="font-bold">{currentPieces.toLocaleString("en-US")} পিস</span>
+                    <span className="font-bold">{basePieces.toLocaleString("en-US")} পিস</span>
                   </div>
                   <div className="flex items-center justify-between text-[#1e3a5f] dark:text-sky-400">
                     <span>নতুন যোগ হবে:</span>
@@ -467,7 +577,7 @@ export default function StockEggsPage() {
                   </div>
                   <div className="flex items-center justify-between pt-1.5 border-t border-sky-200 dark:border-[#1e3a5f] font-black text-sm text-[#1e3a5f] dark:text-sky-300">
                     <span>নতুন মোট ডিম স্টক:</span>
-                    <span>{(currentPieces + incomingPiecesPreview).toLocaleString("en-US")} পিস</span>
+                    <span>{(basePieces + incomingPiecesPreview).toLocaleString("en-US")} পিস</span>
                   </div>
                 </div>
 
@@ -513,16 +623,17 @@ export default function StockEggsPage() {
             </form>
           </div>
         </div>
-      )}
+        );
+      })()}
 
-      {/* Adjust Unified Egg Stock Modal */}
+      {/* Adjust Egg Stock Modal */}
       {isAdjustOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
           <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
             <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <SlidersHorizontal className="w-5 h-5 text-white" />
-                <h3 className="text-sm font-bold m-0 text-white">ডিমের স্টক সমন্বয়</h3>
+                <h3 className="text-sm font-bold m-0 text-white">ডিমের স্টক সমন্বয় — {adjustProductName}</h3>
               </div>
               <button
                 type="button"

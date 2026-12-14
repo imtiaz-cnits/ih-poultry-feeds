@@ -808,21 +808,17 @@ export default function InventoryPage() {
       )}
 
       {/* 7. DEDICATED PRINT-ONLY REPORT TEMPLATE */}
-      <div className="print-only hidden print:block p-0 text-black bg-white">
-        {/* Report Header */}
-        <div className="border-b-2 border-slate-900 pb-2 mb-3">
-          <div className="flex justify-between items-start">
-            <div className="flex items-center gap-3">
-              <BrandPrintLogo size="md" />
-              <div>
-                <h1 className="text-base font-black tracking-tight text-[#1e3a5f] m-0">মেসার্স ইমাম হাসমী (IH Poultry Feeds)</h1>
-                <p className="text-[10px] text-slate-600 m-0">মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • কেন্দ্রীয় স্টক অডিট শিট</p>
-              </div>
-            </div>
-            <div className="text-right text-[10px] text-slate-600">
-              <div>প্রিন্টের তারিখ: {new Date().toLocaleDateString("bn-BD")}</div>
-              <div>সময়: {new Date().toLocaleTimeString("bn-BD")}</div>
-            </div>
+      <div className="print-only print-flex hidden p-0 text-black bg-white">
+        <div>
+        {/* Centered Official Header */}
+        <div className="border-b-2 border-slate-900 pb-2 mb-3 text-center space-y-0.5">
+          <div className="flex justify-center">
+            <BrandPrintLogo size="lg" />
+          </div>
+          <p className="text-[10px] text-slate-600 m-0">মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • কেন্দ্রীয় স্টক অডিট শিট</p>
+          <div className="flex justify-center gap-4 text-[10px] text-slate-600">
+            <span>প্রিন্টের তারিখ: {new Date().toLocaleDateString("bn-BD")}</span>
+            <span>সময়: {new Date().toLocaleTimeString("bn-BD")}</span>
           </div>
         </div>
 
@@ -865,9 +861,10 @@ export default function InventoryPage() {
             ))}
           </tbody>
         </table>
+        </div>
 
         {/* 3 Signatures Block */}
-        <div className="grid grid-cols-3 gap-6 pt-12 text-center text-[10px]">
+        <div className="mt-auto pt-8 break-inside-avoid grid grid-cols-3 gap-6 text-center text-[10px]">
           <div>
             <div className="border-t border-slate-500 pt-1 font-bold">প্রস্তুতকারীর স্বাক্ষর</div>
           </div>

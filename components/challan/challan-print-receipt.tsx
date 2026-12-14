@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer, X, Truck, MapPin, User, Phone } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 
 interface ChallanItem {
   id: number;
@@ -59,7 +60,13 @@ export function ChallanPrintReceipt({ challan, onClose }: ChallanPrintProps) {
     totalQty += Number(it.quantity || 0);
   });
 
-  const formattedTotalDispatch = `${totalQty.toLocaleString()} একক`;
+  const uniqueUnits = Array.from(
+    new Set(challan.items.map((it) => formatUnitBangla(it.unit)))
+  );
+  const formattedTotalDispatch =
+    uniqueUnits.length === 1
+      ? `${totalQty.toLocaleString()} ${uniqueUnits[0]}`
+      : `${totalQty.toLocaleString()} একক`;
 
   const formattedDate = challan.challan_date
     ? new Date(challan.challan_date).toLocaleDateString("en-GB", {
@@ -70,7 +77,7 @@ export function ChallanPrintReceipt({ challan, onClose }: ChallanPrintProps) {
     : "";
 
   const challanSheetContent = (
-    <div className="space-y-3.5 font-sans text-slate-900 bg-white flex flex-col justify-between w-full text-xs">
+    <div className="space-y-3.5 font-sans text-slate-900 bg-white flex flex-col justify-between w-full text-xs print:min-h-[calc(297mm-16mm)]">
       <div className="space-y-3">
         {/* Official IH Poultry Feeds Letterhead */}
         <div className="text-center border-b-2 border-[#1e3a5f] pb-2.5">
@@ -80,9 +87,8 @@ export function ChallanPrintReceipt({ challan, onClose }: ChallanPrintProps) {
             <span>{BRAND.PHONE_WASIM}</span>
           </div>
           <div className="flex justify-center mb-1.5">
-            <BrandPrintLogo size="md" />
+            <BrandPrintLogo size="lg" />
           </div>
-          <h2 className="text-lg font-black text-[#1e3a5f] leading-tight">{BRAND.NAME_BN}</h2>
           <p className="text-[10.5px] text-amber-800 font-bold">
             {BRAND.PROPRIETOR_BN} • {BRAND.DEALER_BN}
           </p>
@@ -166,7 +172,7 @@ export function ChallanPrintReceipt({ challan, onClose }: ChallanPrintProps) {
                   {item.quantity}
                 </td>
                 <td className="py-1.5 px-2 text-center text-slate-700 whitespace-nowrap border border-slate-300">
-                  {item.unit || "একক"}
+                  {formatUnitBangla(item.unit)}
                 </td>
               </tr>
             ))}
@@ -195,7 +201,7 @@ export function ChallanPrintReceipt({ challan, onClose }: ChallanPrintProps) {
       </div>
 
       {/* Signatures & Footer */}
-      <div className="mt-8 pt-6 space-y-2.5">
+      <div className="mt-8 print:mt-auto pt-6 space-y-2.5 break-inside-avoid">
         <div className="grid grid-cols-3 gap-3 text-center text-[10px] font-bold text-[#1e3a5f]">
           <div className="border-t border-slate-500 pt-1">
             ড্রাইভার / ডেলিভারিম্যান

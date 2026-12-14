@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { usePosStore, Customer } from "@/lib/pos-store";
 import { formatBdCurrency } from "@/lib/utils";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 import { ThermalReceiptModal } from "@/components/pos/thermal-receipt";
 import { CustomerModal } from "@/components/pos/customer-modal";
 import { useToast } from "@/components/ui/toast";
@@ -78,6 +79,16 @@ interface GeneralProductRow {
   unit: string;
   category: string;
   is_corn?: boolean;
+  bag_weight_kg?: number;
+}
+
+interface EggStockOption {
+  id: number;
+  product_name: string;
+  pieces: number;
+  trays: number;
+  cost_price: number;
+  sell_price: number;
 }
 
 interface RowSaleDraft {
@@ -86,11 +97,6 @@ interface RowSaleDraft {
   rate: string;
   grade?: string;
 }
-
-const EGG_GRADE_OPTIONS: SelectOption[] = [
-  { value: "বড় ডিম", label: "বড় ডিম (Large)" },
-  { value: "ছোট ডিম", label: "ছোট ডিম (Small)" },
-];
 
 const EGG_UNIT_OPTIONS: SelectOption[] = [
   { value: "Tray", label: "খাঁচা (৩০ পিস)" },
@@ -169,6 +175,8 @@ function SalesPortalContent() {
   const [cornProducts, setCornProducts] = useState<GeneralProductRow[]>([]);
   const [chickenStock, setChickenStock] = useState<ChickenStockRow[]>([]);
   const [unifiedEggStock, setUnifiedEggStock] = useState<UnifiedEggStock | null>(null);
+  const [eggStockOptions, setEggStockOptions] = useState<EggStockOption[]>([]);
+  const [selectedEggId, setSelectedEggId] = useState<string>("");
   const [otherProducts, setOtherProducts] = useState<GeneralProductRow[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
 
@@ -202,10 +210,10 @@ function SalesPortalContent() {
   const [eggDraft, setEggDraft] = useState<RowSaleDraft>({
     qty: "1",
     unit: "Tray",
-    rate: "286.5",
-    grade: "বড় ডিম",
+    rate: "0",
+    grade: "",
   });
-  const [eggPieceRateInput, setEggPieceRateInput] = useState("9.55");
+  const [eggPieceRateInput, setEggPieceRateInput] = useState("0");
   const [rowDrafts, setRowDrafts] = useState<Record<string, RowSaleDraft>>({});
 
   const [loading, setLoading] = useState(true);
@@ -273,7 +281,9 @@ function SalesPortalContent() {
         vehRes.json(),
       ]);
 
-      // 1. Separate Feed (Poultry first — 90% Poultry / 10% Fish), Corn (Cash-Only), Medicine/Other
+      // 1. Separate Feed (Poultry first — 90% Poultry / 10% Fish), Corn (Cash-Only), Chicks/Poultry, Medicine/Other
+      // Strictly show ONLY real DB items with stock > 0!
+      const extraChickProducts: ChickenStockRow[] = [];
       if (prodsJson.status === "success" && Array.isArray(prodsJson.data)) {
         const feeds: FeedProductRow[] = [];
         const corns: GeneralProductRow[] = [];
@@ -282,20 +292,26 @@ function SalesPortalContent() {
         for (const p of prodsJson.data) {
           const sf = String(p.surface_finish || "");
           if (sf === "EGG_UNIFIED" || sf.startsWith("EGG_GRADE:") || sf.startsWith("FLOCK:")) continue;
+          const qtyVal = parseFloat(p.quantity || "0") || 0;
+          if (qtyVal <= 0) continue;
+
           const name = String(p.product_name || "");
           const cat = String(p.category || p.categories?.category_name || "");
           const lower = `${name} ${cat}`.toLowerCase();
+          const weightMatch = name.match(/(\d+(?:\.\d+)?)\s*(?:কেজি|kg)/i);
+          const parsedBagKg = weightMatch ? Number(weightMatch[1]) : 50;
 
           if (lower.includes("ভুট্টা") || lower.includes("corn") || lower.includes("maize")) {
             corns.push({
               id: Number(p.id),
               product_name: name,
-              quantity: parseFloat(p.quantity || "0") || 0,
+              quantity: qtyVal,
               cost_price: parseFloat(p.cost_price || "0") || 0,
-              sell_price: parseFloat(p.sell_price || p.cost_price || "0") || 0,
-              unit: p.unit || p.units?.unit_name || "বস্তা",
+              sell_price: parseFloat(p.sell_price || "0") || parseFloat(p.cost_price || "0") || 0,
+              unit: formatUnitBangla(p.unit || p.units?.unit_name || "বস্তা"),
               category: cat || "ভুট্টা (Corn)",
               is_corn: true,
+              bag_weight_kg: parsedBagKg,
             });
           } else if (p.feed_products || lower.includes("feed") || lower.includes("ফিড") || lower.includes("খাদ্য")) {
             const isFishFeed =
@@ -303,20 +319,36 @@ function SalesPortalContent() {
             feeds.push({
               id: Number(p.id),
               product_name: name,
-              quantity: parseFloat(p.quantity || "0") || 0,
+              quantity: qtyVal,
               cost_price: parseFloat(p.cost_price || "0") || 0,
-              sell_price: parseFloat(p.sell_price || p.cost_price || "0") || 0,
+              sell_price: parseFloat(p.sell_price || "0") || parseFloat(p.cost_price || "0") || 0,
               bag_weight_kg: Number(p.feed_products?.bag_weight_kg || (isFishFeed ? 25 : 50)),
               target_type: isFishFeed ? "FISH" : "POULTRY",
+            });
+          } else if (lower.includes("বাচ্চা") || lower.includes("chick") || lower.includes("মুরগি") || lower.includes("poultry")) {
+            extraChickProducts.push({
+              id: Number(p.id) + 1000000,
+              flock_code: Array.isArray(p.product_code) ? p.product_code[0] : `PRD-${p.id}`,
+              shed_name: cat || "বাচ্চা ও মুরগি",
+              breed: name,
+              flock_purpose: "CHICK_TRADING",
+              current_birds: Math.floor(qtyVal),
+              cost_price_per_bird: parseFloat(p.cost_price || "0") || 0,
+              sell_price_per_bird: parseFloat(p.sell_price || "0") || parseFloat(p.cost_price || "0") || 0,
+              linked_product: {
+                id: Number(p.id),
+                sell_price: parseFloat(p.sell_price || "0") || parseFloat(p.cost_price || "0") || 0,
+                cost_price: parseFloat(p.cost_price || "0") || 0,
+              },
             });
           } else {
             others.push({
               id: Number(p.id),
               product_name: name,
-              quantity: parseFloat(p.quantity || "0") || 0,
+              quantity: qtyVal,
               cost_price: parseFloat(p.cost_price || "0") || 0,
-              sell_price: parseFloat(p.sell_price || p.cost_price || "0") || 0,
-              unit: p.unit || p.units?.unit_name || "Pcs",
+              sell_price: parseFloat(p.sell_price || "0") || parseFloat(p.cost_price || "0") || 0,
+              unit: formatUnitBangla(p.unit || p.units?.unit_name || "পিস"),
               category: cat || "ঔষধ ও অন্যান্য",
             });
           }
@@ -331,39 +363,84 @@ function SalesPortalContent() {
         setOtherProducts(others);
       }
 
-      // 2. Chicks Trading + Own Poultry Flocks
+      // 2. Chicks Trading Flocks Only (Mirrored 1:1 from /chicken stock page — own egg-laying sheds excluded)
       if (flocksJson.status === "success" && Array.isArray(flocksJson.data)) {
-        setChickenStock(
-          flocksJson.data
-            .map((f: any) => ({
-              ...f,
-              current_birds: Number(f.current_birds ?? f.current_birds_count ?? 0),
-              sell_price_per_bird: Number(f.sell_price_per_bird || f.linked_product?.sell_price || 55),
-              cost_price_per_bird: Number(f.cost_price_per_bird || f.linked_product?.cost_price || 0),
-            }))
-            .filter((f: ChickenStockRow) => f.current_birds > 0)
+        const tradableFlocks: ChickenStockRow[] = flocksJson.data
+          .filter(
+            (f: any) =>
+              f.flock_purpose === "CHICK_TRADING" &&
+              Number(f.current_birds ?? f.current_birds_count ?? 0) > 0
+          )
+          .map((f: any) => ({
+            ...f,
+            current_birds: Number(f.current_birds ?? f.current_birds_count ?? 0),
+            sell_price_per_bird: Number(f.sell_price_per_bird || f.linked_product?.sell_price || f.cost_price_per_bird || 0),
+            cost_price_per_bird: Number(f.cost_price_per_bird || f.linked_product?.cost_price || 0),
+          }));
+        const unlinkedExtras = extraChickProducts.filter(
+          (ex) => !tradableFlocks.some((tf) => tf.linked_product?.id === ex.linked_product?.id)
         );
+        setChickenStock([...tradableFlocks, ...unlinkedExtras]);
+      } else {
+        setChickenStock(extraChickProducts);
       }
 
-      // 3. Unified Egg Stock
+      // 3. Real DB Egg Stock Products
       if (eggsJson.status === "success" && eggsJson.data) {
         const unified = eggsJson.data.unified_stock;
+        const dbGrades: EggStockOption[] = Array.isArray(eggsJson.data.grade_products)
+          ? eggsJson.data.grade_products
+              .map((g: any) => ({
+                id: Number(g.id),
+                product_name: g.product_name || "ডিম",
+                pieces: Math.max(0, Math.round(Number(g.pieces || 0))),
+                trays: Math.floor(Math.max(0, Number(g.pieces || 0)) / 30),
+                cost_price: Number(g.cost_price || 0),
+                sell_price: Number(g.sell_price || g.cost_price || 0),
+              }))
+              .filter((g: EggStockOption) => g.pieces > 0)
+          : [];
+
         const totalPieces = Number(unified?.total_pieces ?? eggsJson.data.summary?.current_egg_stock_pieces ?? 0);
-        const sellPrice = Number(unified?.sell_price || 9.55);
-        setUnifiedEggStock({
-          product_id: Number(unified?.product_id || 0),
-          product_name: unified?.product_name || "ডিম",
-          total_pieces: totalPieces,
-          trays: Math.floor(totalPieces / 30),
-          hali: Math.floor(totalPieces / 4),
-          sell_price: sellPrice,
-          cost_price: Number(unified?.cost_price || 0),
-        });
-        setEggPieceRateInput(String(sellPrice));
-        setEggDraft((prev) => ({
-          ...prev,
-          rate: String(Number((sellPrice * getEggUnitMultiplier(prev.unit)).toFixed(2))),
-        }));
+        const fallbackUnified =
+          dbGrades.length === 0 && totalPieces > 0
+            ? [
+                {
+                  id: Number(unified?.product_id || 0),
+                  product_name: unified?.product_name || "ডিম",
+                  pieces: totalPieces,
+                  trays: Math.floor(totalPieces / 30),
+                  cost_price: Number(unified?.cost_price || 0),
+                  sell_price: Number(unified?.sell_price || 0),
+                },
+              ]
+            : [];
+
+        const finalEggList = dbGrades.length > 0 ? dbGrades : fallbackUnified;
+        setEggStockOptions(finalEggList);
+
+        const defaultEgg = finalEggList[0] || null;
+        if (defaultEgg) {
+          setSelectedEggId(String(defaultEgg.id));
+          setUnifiedEggStock({
+            product_id: defaultEgg.id,
+            product_name: defaultEgg.product_name,
+            total_pieces: totalPieces,
+            trays: Math.floor(totalPieces / 30),
+            hali: Math.floor(totalPieces / 4),
+            sell_price: defaultEgg.sell_price,
+            cost_price: defaultEgg.cost_price,
+          });
+          setEggPieceRateInput(String(defaultEgg.sell_price));
+          setEggDraft((prev) => ({
+            ...prev,
+            grade: defaultEgg.product_name,
+            rate: String(Number((defaultEgg.sell_price * getEggUnitMultiplier(prev.unit)).toFixed(2))),
+          }));
+        } else {
+          setSelectedEggId("");
+          setUnifiedEggStock(null);
+        }
       }
 
       // 4. Active Customers only for new Sales (Closed customers are managed on /customers & /customer-dues)
@@ -495,7 +572,7 @@ function SalesPortalContent() {
   // Row Draft Helpers
   const getFeedDraft = (row: FeedProductRow): RowSaleDraft => {
     const k = `FEED-${row.id}`;
-    return rowDrafts[k] || { qty: "1", unit: "Bag", rate: String(row.sell_price || row.cost_price || 3200) };
+    return rowDrafts[k] || { qty: "1", unit: "Bag", rate: String(row.sell_price || row.cost_price || 0) };
   };
 
   const updateFeedDraft = (row: FeedProductRow, patch: Partial<RowSaleDraft>) => {
@@ -503,7 +580,7 @@ function SalesPortalContent() {
     const prev = getFeedDraft(row);
     let nextRate = patch.rate !== undefined ? patch.rate : prev.rate;
     if (patch.unit && patch.unit !== prev.unit && patch.rate === undefined) {
-      const bagPrice = row.sell_price || row.cost_price || 3200;
+      const bagPrice = row.sell_price || row.cost_price || 0;
       const bagKg = row.bag_weight_kg || 50;
       nextRate =
         patch.unit === "Kg"
@@ -521,9 +598,31 @@ function SalesPortalContent() {
       rowDrafts[k] || {
         qty: row.flock_purpose === "CHICK_TRADING" ? "100" : "1",
         unit: "Piece",
-        rate: String(row.sell_price_per_bird || 55),
+        rate: String(row.sell_price_per_bird || row.cost_price_per_bird || 0),
       }
     );
+  };
+
+  const getCornDraft = (row: GeneralProductRow): RowSaleDraft => {
+    const k = `CORN-${row.id}`;
+    return rowDrafts[k] || { qty: "1", unit: "Bag", rate: String(row.sell_price || row.cost_price || 0) };
+  };
+
+  const updateCornDraft = (row: GeneralProductRow, patch: Partial<RowSaleDraft>) => {
+    const k = `CORN-${row.id}`;
+    const prev = getCornDraft(row);
+    let nextRate = patch.rate !== undefined ? patch.rate : prev.rate;
+    if (patch.unit && patch.unit !== prev.unit && patch.rate === undefined) {
+      const bagPrice = row.sell_price || row.cost_price || 0;
+      const bagKg = row.bag_weight_kg || 50;
+      nextRate =
+        patch.unit === "Kg"
+          ? String(Number((bagPrice / bagKg).toFixed(2)))
+          : patch.unit === "Maund"
+          ? String(Number(((bagPrice / bagKg) * 40).toFixed(2)))
+          : String(bagPrice);
+    }
+    setRowDrafts((d) => ({ ...d, [k]: { ...prev, ...patch, rate: nextRate } }));
   };
 
   const updateChickDraft = (row: ChickenStockRow, patch: Partial<RowSaleDraft>) => {
@@ -589,8 +688,13 @@ function SalesPortalContent() {
     toast.success(`${row.product_name} (${qty} ${getUnitBanglaLabel(d.unit)}) কার্টে যুক্ত হয়েছে`);
   };
 
+  const selectedEggProduct = useMemo(() => {
+    if (eggStockOptions.length === 0) return null;
+    return eggStockOptions.find((e) => String(e.id) === String(selectedEggId)) || eggStockOptions[0];
+  }, [eggStockOptions, selectedEggId]);
+
   const handleAddEggToCart = () => {
-    if (!unifiedEggStock) return;
+    if (!selectedEggProduct) return;
     const qty = parseFloat(eggDraft.qty || "0");
     const pieceRate = parseFloat(eggPieceRateInput || "0");
     const mult = getEggUnitMultiplier(eggDraft.unit);
@@ -601,17 +705,17 @@ function SalesPortalContent() {
     }
     const reqPieces = Math.round(qty * mult);
     const inCartPieces = cart
-      .filter((c) => c.stock_source?.source_type === "EGG")
+      .filter((c) => c.stock_source?.source_type === "EGG" && Number(c.product_id) === selectedEggProduct.id)
       .reduce((s, c) => s + Math.round(c.quantity * getEggUnitMultiplier(c.unit)), 0);
-    if (reqPieces > Math.max(0, unifiedEggStock.total_pieces - inCartPieces)) {
+    if (reqPieces > Math.max(0, selectedEggProduct.pieces - inCartPieces)) {
       toast.error(
-        `স্টকে পর্যাপ্ত ডিম নেই! অবশিষ্ট: ${Math.max(0, unifiedEggStock.total_pieces - inCartPieces)} পিস`,
+        `স্টকে পর্যাপ্ত ডিম নেই! "${selectedEggProduct.product_name}" অবশিষ্ট: ${Math.max(0, selectedEggProduct.pieces - inCartPieces)} পিস`,
         "স্টক সতর্কতা"
       );
       return;
     }
 
-    const gradeName = eggDraft.grade || "বড় ডিম";
+    const gradeName = selectedEggProduct.product_name;
     const displayLabel =
       eggDraft.unit === "Tray"
         ? `${gradeName} (${qty}×৩০=${reqPieces} পিস @ ৳${pieceRate})`
@@ -619,29 +723,73 @@ function SalesPortalContent() {
 
     addItem(
       {
-        cart_key: `EGG-${gradeName}-${eggDraft.unit}-${pieceRate}`,
-        product_id: unifiedEggStock.product_id || 0,
+        cart_key: `EGG-${selectedEggProduct.id}-${eggDraft.unit}-${pieceRate}`,
+        product_id: selectedEggProduct.id,
         product_name: displayLabel,
-        barcode: "EGG-UNIFIED",
-        cost_price: unifiedEggStock.cost_price || 0,
+        barcode: `EGG-${selectedEggProduct.id}`,
+        cost_price: selectedEggProduct.cost_price || 0,
         selling_price: unitRate,
         base_price: pieceRate,
         base_unit: "Piece",
-        stock: unifiedEggStock.total_pieces,
+        stock: selectedEggProduct.pieces,
         unit: eggDraft.unit,
         category: "ডিম",
         line_discount: 0,
         stock_source: {
           source_type: "EGG",
-          source_id: 0,
+          source_id: selectedEggProduct.id,
           egg_grade: displayLabel,
         },
       },
       qty
     );
-    // Auto-open driver & egg loader dispatch section when eggs are added!
     setDispatchExpanded(true);
     toast.success(`${gradeName} কার্টে যুক্ত হয়েছে — ড্রাইভার ও ডিম লোডার নির্বাচন করুন`);
+  };
+
+  const handleAddCornToCart = (row: GeneralProductRow) => {
+    const d = getCornDraft(row);
+    const qty = parseFloat(d.qty || "0");
+    const rate = parseFloat(d.rate || "0");
+    if (qty <= 0 || rate <= 0) {
+      toast.error("সঠিক পরিমাণ ও বিক্রয় দর লিখুন", "সতর্কতা");
+      return;
+    }
+    const bagKg = row.bag_weight_kg || 50;
+    const reqBags =
+      d.unit === "Maund"
+        ? (qty * 40) / bagKg
+        : d.unit === "Kg"
+        ? qty / bagKg
+        : qty;
+    if (reqBags > row.quantity + 0.001) {
+      toast.error(`স্টকে পর্যাপ্ত ভুট্টা নেই! বর্তমান: ${row.quantity} বস্তা`, "স্টক সতর্কতা");
+      return;
+    }
+    addItem(
+      {
+        cart_key: `CORN-${row.id}-${d.unit}`,
+        product_id: row.id,
+        product_name: row.product_name,
+        barcode: `CORN-${row.id}`,
+        cost_price: row.cost_price,
+        selling_price: rate,
+        base_price: row.sell_price,
+        base_unit: d.unit,
+        stock: row.quantity,
+        unit: d.unit,
+        category: "ভুট্টা (Corn - নগদ)",
+        line_discount: 0,
+        is_cash_only: true,
+        stock_source: {
+          source_type: "CORN",
+          source_id: row.id,
+          bag_weight_kg: bagKg,
+        },
+      },
+      qty
+    );
+    toast.success(`${row.product_name} কার্টে যুক্ত হয়েছে (ভুট্টা — নগদ বিক্রয়)`);
   };
 
   const handleAddChickToCart = (row: ChickenStockRow) => {
@@ -658,9 +806,10 @@ function SalesPortalContent() {
     }
     const label =
       row.flock_purpose === "CHICK_TRADING" ? `বাচ্চা - ${row.breed}` : `${row.breed} (${row.shed_name})`;
+    const isDirectProd = row.id >= 1000000 && row.linked_product?.id;
     addItem(
       {
-        cart_key: `CHICKEN-${row.id}-${d.unit}`,
+        cart_key: isDirectProd ? `PROD-${row.linked_product!.id}` : `CHICKEN-${row.id}-${d.unit}`,
         product_id: row.linked_product?.id || 0,
         product_name: label,
         barcode: row.flock_code,
@@ -672,11 +821,10 @@ function SalesPortalContent() {
         unit: d.unit,
         category: row.flock_purpose === "CHICK_TRADING" ? "১ দিনের বাচ্চা (নগদ)" : "মুরগি",
         line_discount: 0,
-        is_cash_only: row.flock_purpose === "CHICK_TRADING",
-        stock_source: {
-          source_type: "CHICKEN",
-          source_id: row.id,
-        },
+        is_cash_only: true,
+        stock_source: isDirectProd
+          ? { source_type: "PRODUCT", source_id: row.linked_product!.id }
+          : { source_type: "CHICKEN", source_id: row.id },
       },
       qty
     );
@@ -1035,7 +1183,7 @@ function SalesPortalContent() {
               {[
                 { id: "ALL", label: "সব পণ্য" },
                 { id: "FEED", label: `🌾 ফিড (${feedProducts.length})` },
-                { id: "EGGS", label: `🥚 ডিম` },
+                { id: "EGGS", label: `🥚 ডিম (${eggStockOptions.length})` },
                 { id: "CHICKS", label: `🐥 বাচ্চা (${chickenStock.length})` },
                 { id: "CORN", label: `🌽 ভুট্টা (${cornProducts.length})` },
                 { id: "MEDICINE", label: `💊 ঔষধ (${otherProducts.length})` },
@@ -1234,23 +1382,39 @@ function SalesPortalContent() {
               </div>
             )}
 
-            {/* B. EGGS SECTION (Grade + Trays x 30 x per-piece rate + Auto Egg Loading Trigger!) */}
-            {(selectedCategory === "ALL" || selectedCategory === "EGGS") && unifiedEggStock && (
+            {/* B. EGGS SECTION (Real DB Egg Stocks + Trays x 30 x per-piece rate) */}
+            {(selectedCategory === "ALL" || selectedCategory === "EGGS") && selectedEggProduct && (
               <div>
                 <div className="flex items-center justify-between mb-1.5">
                   <span className="text-xs font-black text-[#1e3a5f] dark:text-amber-300 flex items-center gap-1.5">
                     <Egg className="w-4 h-4 text-amber-600" />
-                    ডিম বিক্রয় (নিজস্ব ৩,০০০+ খামার ও বিনিময় স্টক: {unifiedEggStock.total_pieces.toLocaleString()} পিস / {unifiedEggStock.trays.toLocaleString()} খাঁচা)
+                    ডিম বিক্রয় ({selectedEggProduct.product_name}: {selectedEggProduct.pieces.toLocaleString()} পিস / {selectedEggProduct.trays.toLocaleString()} খাঁচা)
                   </span>
                 </div>
                 <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
                   <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end text-xs">
                     <div>
-                      <label className="block text-[10.5px] font-bold mb-1">ডিমের ধরন / গ্রেড</label>
+                      <label className="block text-[10.5px] font-bold mb-1">ডিমের স্টক নির্বাচন</label>
                       <CustomSelect
-                        options={EGG_GRADE_OPTIONS}
-                        value={eggDraft.grade || "বড় ডিম"}
-                        onChange={(val) => setEggDraft((p) => ({ ...p, grade: String(val) }))}
+                        options={eggStockOptions.map((eg) => ({
+                          value: String(eg.id),
+                          label: eg.product_name,
+                          subLabel: `${eg.pieces.toLocaleString()} পিস (${eg.trays} খাঁচা)`,
+                        }))}
+                        value={String(selectedEggProduct.id)}
+                        onChange={(val) => {
+                          const nextId = String(val);
+                          setSelectedEggId(nextId);
+                          const matched = eggStockOptions.find((e) => String(e.id) === nextId);
+                          if (matched) {
+                            setEggPieceRateInput(String(matched.sell_price));
+                            setEggDraft((p) => ({
+                              ...p,
+                              grade: matched.product_name,
+                              rate: String(Number((matched.sell_price * getEggUnitMultiplier(p.unit)).toFixed(2))),
+                            }));
+                          }
+                        }}
                         triggerClassName="h-[36px] text-xs font-bold"
                         searchThreshold={5}
                       />
@@ -1467,7 +1631,7 @@ function SalesPortalContent() {
                 {/* Mobile Compact Box View (< md) */}
                 <div className="md:hidden space-y-2">
                   {filteredCorns.map((p) => {
-                    const d = getOtherDraft(p);
+                    const d = getCornDraft(p);
                     return (
                       <div
                         key={`m-corn-${p.id}`}
@@ -1483,34 +1647,45 @@ function SalesPortalContent() {
                           </span>
                         </div>
                         <div className="grid grid-cols-12 gap-1.5 items-end">
-                          <div className="col-span-4">
+                          <div className="col-span-3">
                             <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">পরিমাণ</label>
                             <input
                               type="number"
-                              min="1"
+                              min="0.1"
+                              step="any"
                               value={d.qty}
-                              onChange={(e) => updateOtherDraft(p, { qty: e.target.value })}
-                              className="w-full h-[34px] px-2 rounded-lg border border-[#d6d0c4] text-center text-xs font-bold bg-white dark:bg-slate-900"
+                              onChange={(e) => updateCornDraft(p, { qty: e.target.value })}
+                              className="w-full h-[34px] px-1.5 rounded-lg border border-[#d6d0c4] text-center text-xs font-bold bg-white dark:bg-slate-900"
                             />
                           </div>
-                          <div className="col-span-5">
+                          <div className="col-span-4">
+                            <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">একক</label>
+                            <CustomSelect
+                              options={FEED_UNIT_OPTIONS}
+                              value={d.unit}
+                              onChange={(val) => updateCornDraft(p, { unit: String(val) })}
+                              triggerClassName="h-[34px] px-2 text-xs font-bold"
+                              matchTriggerWidth
+                            />
+                          </div>
+                          <div className="col-span-3">
                             <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">দর (৳)</label>
                             <input
                               type="number"
                               min="1"
                               step="any"
                               value={d.rate}
-                              onChange={(e) => updateOtherDraft(p, { rate: e.target.value })}
-                              className="w-full h-[34px] px-2 rounded-lg border border-[#d6d0c4] text-right font-mono text-xs font-bold bg-white dark:bg-slate-900"
+                              onChange={(e) => updateCornDraft(p, { rate: e.target.value })}
+                              className="w-full h-[34px] px-1.5 rounded-lg border border-[#d6d0c4] text-right font-mono text-xs font-bold bg-white dark:bg-slate-900"
                             />
                           </div>
-                          <div className="col-span-3">
+                          <div className="col-span-2">
                             <button
                               type="button"
-                              onClick={() => handleAddOtherToCart(p)}
+                              onClick={() => handleAddCornToCart(p)}
                               className="w-full h-[34px] rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white font-black text-xs flex items-center justify-center cursor-pointer"
                             >
-                              + যোগ
+                              +
                             </button>
                           </div>
                         </div>
@@ -1527,13 +1702,14 @@ function SalesPortalContent() {
                         <th className="p-2 text-left">ভুট্টার বিবরণ</th>
                         <th className="p-2 text-center">মজুত</th>
                         <th className="p-2 text-center w-20">পরিমাণ</th>
+                        <th className="p-2 text-center w-28">একক</th>
                         <th className="p-2 text-center w-24">দর (৳)</th>
                         <th className="p-2 text-center w-14">যোগ</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                       {filteredCorns.map((p) => {
-                        const d = getOtherDraft(p);
+                        const d = getCornDraft(p);
                         return (
                           <tr key={p.id} className="hover:bg-amber-50/40 dark:hover:bg-slate-800/50">
                             <td className="p-2">
@@ -1546,10 +1722,20 @@ function SalesPortalContent() {
                             <td className="p-1.5">
                               <input
                                 type="number"
-                                min="1"
+                                min="0.1"
+                                step="any"
                                 value={d.qty}
-                                onChange={(e) => updateOtherDraft(p, { qty: e.target.value })}
+                                onChange={(e) => updateCornDraft(p, { qty: e.target.value })}
                                 className="w-full h-[34px] px-2 rounded-lg border border-[#d6d0c4] text-center font-bold bg-white dark:bg-slate-900"
+                              />
+                            </td>
+                            <td className="p-1.5">
+                              <CustomSelect
+                                options={FEED_UNIT_OPTIONS}
+                                value={d.unit}
+                                onChange={(val) => updateCornDraft(p, { unit: String(val) })}
+                                triggerClassName="h-[34px] px-2 text-xs font-bold"
+                                matchTriggerWidth
                               />
                             </td>
                             <td className="p-1.5">
@@ -1558,14 +1744,14 @@ function SalesPortalContent() {
                                 min="1"
                                 step="any"
                                 value={d.rate}
-                                onChange={(e) => updateOtherDraft(p, { rate: e.target.value })}
+                                onChange={(e) => updateCornDraft(p, { rate: e.target.value })}
                                 className="w-full h-[34px] px-2 rounded-lg border border-[#d6d0c4] text-right font-mono font-bold bg-white dark:bg-slate-900"
                               />
                             </td>
                             <td className="p-1.5 text-center">
                               <button
                                 type="button"
-                                onClick={() => handleAddOtherToCart(p)}
+                                onClick={() => handleAddCornToCart(p)}
                                 className="h-[34px] px-3 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold cursor-pointer"
                               >
                                 +

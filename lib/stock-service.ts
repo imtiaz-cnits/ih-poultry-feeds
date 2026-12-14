@@ -24,7 +24,8 @@ export type StockReferenceType =
   | "PURCHASE_RETURN"
   | "SALE_RETURN"
   | "FEED_EGG_EXCHANGE"
-  | "CUSTOMER_EGG_EXCHANGE";
+  | "CUSTOMER_EGG_EXCHANGE"
+  | "PRODUCT_EXCHANGE";
 
 export interface RecordStockMovementParams {
   productId: bigint | number;

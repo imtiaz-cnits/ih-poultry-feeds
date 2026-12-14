@@ -27,6 +27,7 @@ import {
   ArrowRightLeft,
   BookOpenCheck,
   ShoppingBag,
+  Wheat,
 } from "lucide-react";
 import { useState, useEffect, useRef, useMemo } from "react";
 
@@ -64,22 +65,22 @@ export const NAV_ITEMS: NavItem[] = [
     icon: BookOpenCheck,
   },
   {
+    id: "feed_egg_exchange",
+    label: "বিনিময়",
+    href: "/feed-egg-exchange",
+    icon: ArrowRightLeft,
+  },
+  {
     id: "stock_feed",
     label: "ফিডের স্টক",
     href: "/feed",
     icon: Boxes,
   },
   {
-    id: "feed_egg_exchange",
-    label: "ডিম বিনিময়",
-    href: "/feed-egg-exchange",
-    icon: ArrowRightLeft,
-  },
-  {
-    id: "vehicles",
-    label: "গাড়ি ও পরিবহন",
-    href: "/vehicles",
-    icon: Truck,
+    id: "stock_corn",
+    label: "ভুট্টার স্টক",
+    href: "/corn",
+    icon: Wheat,
   },
   {
     id: "poultry",
@@ -92,6 +93,24 @@ export const NAV_ITEMS: NavItem[] = [
     label: "ডিমের স্টক",
     href: "/stock/eggs",
     icon: Egg,
+  },
+  {
+    id: "products",
+    label: "পণ্য ও স্টক তালিকা",
+    href: "/products",
+    icon: Package,
+  },
+  {
+    id: "medications",
+    label: "ঔষধ ও ভ্যাকসিন",
+    href: "/medications",
+    icon: Activity,
+  },
+  {
+    id: "vehicles",
+    label: "গাড়ি ও পরিবহন",
+    href: "/vehicles",
+    icon: Truck,
   },
   {
     id: "purchases",
@@ -116,12 +135,6 @@ export const NAV_ITEMS: NavItem[] = [
     label: "ক্যাশ মেমো",
     href: "/invoices",
     icon: Receipt,
-  },
-  {
-    id: "medications",
-    label: "ঔষধ ও ভ্যাকসিন",
-    href: "/medications",
-    icon: Activity,
   },
   {
     id: "expenses",
@@ -233,10 +246,12 @@ export function Sidebar({
       vehicles: "vehicles",
       stock_eggs: "stock_eggs",
       stock_feed: "stock_feed",
+      stock_corn: "stock_corn",
       feed_egg_exchange: "feed_egg_exchange",
       memo: "memo",
       suppliers: "suppliers",
       purchases: "purchases",
+      products: "products",
       customers: "customers",
       medications: "medications",
       expenses: "expenses",
@@ -258,6 +273,8 @@ export function Sidebar({
     const hrefMap: Record<string, string> = {
       "/stock/eggs": "stock_eggs",
       "/feed": "stock_feed",
+      "/corn": "stock_corn",
+      "/products": "products",
       "/stock/chicken": "poultry",
       "/reports/income-expense": "reports_income_expense",
       "/reports/sales": "reports_sales",

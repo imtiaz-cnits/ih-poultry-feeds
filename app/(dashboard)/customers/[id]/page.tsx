@@ -22,6 +22,8 @@ import {
   AlertCircle,
   Hash,
   Printer,
+  Egg,
+  ArrowRightLeft,
 } from "lucide-react";
 
 interface LedgerItem {
@@ -88,6 +90,12 @@ interface CustomerData {
   is_over_limit?: boolean;
   note?: string;
   created_at: string;
+  egg_barter_summary?: {
+    installment_count: number;
+    total_egg_pieces: number;
+    total_egg_trays: number;
+    total_egg_value: number;
+  };
   kpi: {
     total_orders: number;
     total_order_amount: number;
@@ -125,6 +133,7 @@ export default function CustomerProfilePage({
   const [discountAmount, setDiscountAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [transactionId, setTransactionId] = useState("");
+  const [collectNote, setCollectNote] = useState("");
   const [collectionDate, setCollectionDate] = useState(new Date().toISOString().split("T")[0]);
   const [submittingPayment, setSubmittingPayment] = useState(false);
 
@@ -155,6 +164,7 @@ export default function CustomerProfilePage({
     setDiscountAmount("");
     setPaymentMethod("Cash");
     setTransactionId("");
+    setCollectNote(customer ? `Due collection from ${customer.customer_name}` : "");
     setCollectionDate(new Date().toISOString().split("T")[0]);
     setIsCollectModalOpen(true);
   };
@@ -183,6 +193,7 @@ export default function CustomerProfilePage({
           payment_method: paymentMethod,
           transaction_id: transactionId,
           due_collection_date: collectionDate,
+          note: collectNote,
         }),
       });
 
@@ -275,8 +286,22 @@ export default function CustomerProfilePage({
           </div>
         </div>
 
-        {/* Action Buttons: Print Statement & Collect Due */}
-        <div className="flex items-center gap-2 self-start md:self-auto print:hidden">
+        {/* Action Buttons: Print Statement, Egg Installment, Exchange & Collect Due */}
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto print:hidden">
+          <Link
+            href={`/feed-egg-exchange?action=receive&customer_id=${customer.id}`}
+            className="h-[38px] px-3 rounded-xl border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-950/40 hover:bg-amber-100 text-amber-800 dark:text-amber-300 text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
+          >
+            <Egg className="w-4 h-4 text-amber-600" />
+            <span>ডিম দিয়ে শোধ</span>
+          </Link>
+          <Link
+            href={`/feed-egg-exchange?action=general&party_type=CUSTOMER&party_id=${customer.id}`}
+            className="h-[38px] px-3 rounded-xl border border-[#1e3a5f] dark:border-sky-700 bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 text-[#1e3a5f] dark:text-sky-300 text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
+          >
+            <ArrowRightLeft className="w-4 h-4" />
+            <span>পণ্য বিনিময়</span>
+          </Link>
           <button
             type="button"
             onClick={() => window.print()}
@@ -412,8 +437,34 @@ export default function CustomerProfilePage({
         </div>
       </div>
 
+      {/* 3b. Step-by-Step Egg Repayment Highlight (When Customer Pays Feed Credit Gradually in Eggs) */}
+      {customer.egg_barter_summary && customer.egg_barter_summary.installment_count > 0 && (
+        <div className="bg-amber-50/70 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-800 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-xl bg-amber-100 dark:bg-amber-900/60 text-amber-700 dark:text-amber-300 flex items-center justify-center shrink-0">
+              <Egg className="w-5 h-5" />
+            </div>
+            <div className="text-xs">
+              <div className="font-extrabold text-amber-900 dark:text-amber-200">
+                ডিম দিয়ে ধাপে ধাপে শোধ ({customer.egg_barter_summary.installment_count} ধাপ / কিস্তি)
+              </div>
+              <div className="text-[11px] font-semibold text-amber-800/90 dark:text-amber-300 mt-0.5">
+                মোট ডিম জমা: <strong>{customer.egg_barter_summary.total_egg_pieces.toLocaleString()} পিস</strong> ({customer.egg_barter_summary.total_egg_trays} খাঁচা) • মোট সমন্বয় মূল্য:{" "}
+                <strong className="font-mono">{formatBdCurrency(customer.egg_barter_summary.total_egg_value)}</strong>
+              </div>
+            </div>
+          </div>
+          <Link
+            href={`/feed-egg-exchange?action=receive&customer_id=${customer.id}`}
+            className="px-3.5 py-2 rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white text-xs font-bold shrink-0 text-center"
+          >
+            + নতুন ডিম জমা নিন
+          </Link>
+        </div>
+      )}
+
       {/* 4. Tab Switcher */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-1">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
         <button
           type="button"
           onClick={() => setActiveTab("orders")}
@@ -459,288 +510,521 @@ export default function CustomerProfilePage({
       {/* 5. Tab Content: Table */}
       <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         {activeTab === "orders" && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
-                  <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
-                  <th className="p-[10px]">ইনভয়েস নং (Invoice No)</th>
-                  <th className="p-[10px]">তারিখ (Date)</th>
-                  <th className="text-right p-[10px]">মোট টাকা</th>
-                  <th className="text-right p-[10px]">পরিশোধিত</th>
-                  <th className="text-right p-[10px]">বকেয়া</th>
-                  <th className="text-center p-[10px]">স্ট্যাটাস</th>
-                  <th className="text-center p-[10px]">অ্যাকশন</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
-                {customer.orders.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="text-center text-slate-400 font-medium p-[10px]">
-                      No invoices found for this customer.
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
+                    <th className="p-[10px]">ইনভয়েস নং (Invoice No)</th>
+                    <th className="p-[10px]">তারিখ (Date)</th>
+                    <th className="text-right p-[10px]">মোট টাকা</th>
+                    <th className="text-right p-[10px]">পরিশোধিত</th>
+                    <th className="text-right p-[10px]">বকেয়া</th>
+                    <th className="text-center p-[10px]">স্ট্যাটাস</th>
+                    <th className="text-center p-[10px]">অ্যাকশন</th>
                   </tr>
-                ) : (
-                  customer.orders.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((o, idx) => (
-                    <tr
-                      key={o.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                    >
-                      <td className="text-center font-bold text-slate-400 p-[10px]">{(currentPage - 1) * pageSize + idx + 1}</td>
-                      <td className="font-mono font-bold text-slate-800 dark:text-white whitespace-nowrap p-[10px]">
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                  {customer.orders.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="text-center text-slate-400 font-medium p-[10px]">
+                        No invoices found for this customer.
+                      </td>
+                    </tr>
+                  ) : (
+                    customer.orders.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((o, idx) => (
+                      <tr
+                        key={o.id}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                      >
+                        <td className="text-center font-bold text-slate-400 p-[10px]">{(currentPage - 1) * pageSize + idx + 1}</td>
+                        <td className="font-mono font-bold text-slate-800 dark:text-white whitespace-nowrap p-[10px]">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span
+                              className={`px-2 py-0.5 rounded-md border ${
+                                o.entry_type === "EXCHANGE"
+                                  ? "bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
+                                  : o.entry_type === "OPENING_DUE"
+                                  ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-sans"
+                                  : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                              }`}
+                            >
+                              {o.order_no}
+                            </span>
+                            {o.entry_type === "EXCHANGE" && (
+                              <span className="font-sans text-[10px] font-bold text-amber-700 dark:text-amber-400">
+                                (পণ্য বিনিময়)
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
+                          {new Date(o.created_at).toLocaleDateString("en-GB")}
+                        </td>
+                        <td className="text-right font-bold text-slate-800 dark:text-white p-[10px]">
+                          {formatBdCurrency(o.sub_total)}
+                        </td>
+                        <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
+                          {formatBdCurrency(o.paid_amount)}
+                        </td>
+                        <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
+                          {formatBdCurrency(o.due_amount)}
+                        </td>
+                        <td className="text-center p-[10px]">
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                              o.due_amount <= 0
+                                ? "bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300"
+                                : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                            }`}
+                          >
+                            {o.due_amount <= 0 ? "PAID" : o.paid_amount > 0 ? "PARTIAL" : "DUE"}
+                          </span>
+                        </td>
+                        <td className="text-center p-[10px]">
+                          {o.entry_type === "EXCHANGE" ? (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("ledger")}
+                              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 text-[11px] font-bold transition-all inline-block border border-amber-200 dark:border-amber-800 cursor-pointer"
+                            >
+                              লেজার দেখুন
+                            </button>
+                          ) : o.entry_type === "OPENING_DUE" ? (
+                            <span className="text-[11px] text-slate-400 font-semibold">—</span>
+                          ) : (
+                            <Link
+                              href={`/invoices/${o.id}`}
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-[11px] font-bold transition-all inline-block border border-rose-200 dark:border-rose-900/50"
+                            >
+                              View Bill
+                            </Link>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Compact Mobile Cards - Orders */}
+            <div className="block md:hidden space-y-2 p-2.5">
+              {customer.orders.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                  No invoices found for this customer.
+                </div>
+              ) : (
+                customer.orders.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((o) => (
+                  <div
+                    key={o.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/60 p-2.5 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
                         <div className="flex items-center gap-1.5 flex-wrap">
                           <span
-                            className={`px-2 py-0.5 rounded-md border ${
+                            className={`px-2 py-0.5 rounded-md border text-[11px] font-bold font-mono ${
                               o.entry_type === "EXCHANGE"
                                 ? "bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
                                 : o.entry_type === "OPENING_DUE"
                                 ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-sans"
-                                : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                                : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
                             }`}
                           >
                             {o.order_no}
                           </span>
-                          {o.entry_type === "EXCHANGE" && (
-                            <span className="font-sans text-[10px] font-bold text-amber-700 dark:text-amber-400">
-                              (পণ্য বিনিময়)
-                            </span>
-                          )}
+                          <span
+                            className={`px-1.5 py-0.5 rounded-full text-[9.5px] font-bold ${
+                              o.due_amount <= 0
+                                ? "bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300"
+                                : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
+                            }`}
+                          >
+                            {o.due_amount <= 0 ? "PAID" : o.paid_amount > 0 ? "PARTIAL" : "DUE"}
+                          </span>
                         </div>
-                      </td>
-                      <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
-                        {new Date(o.created_at).toLocaleDateString("en-GB")}
-                      </td>
-                      <td className="text-right font-bold text-slate-800 dark:text-white p-[10px]">
-                        {formatBdCurrency(o.sub_total)}
-                      </td>
-                      <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
-                        {formatBdCurrency(o.paid_amount)}
-                      </td>
-                      <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
-                        {formatBdCurrency(o.due_amount)}
-                      </td>
-                      <td className="text-center p-[10px]">
-                        <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                            o.due_amount <= 0
-                              ? "bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300"
-                              : "bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300"
-                          }`}
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                          {new Date(o.created_at).toLocaleDateString("en-GB")}
+                        </div>
+                      </div>
+
+                      {o.entry_type === "EXCHANGE" ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("ledger")}
+                          className="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold shrink-0 cursor-pointer"
                         >
-                          {o.due_amount <= 0 ? "PAID" : o.paid_amount > 0 ? "PARTIAL" : "DUE"}
-                        </span>
-                      </td>
-                      <td className="text-center p-[10px]">
-                        {o.entry_type === "EXCHANGE" ? (
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab("ledger")}
-                            className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 text-[11px] font-bold transition-all inline-block border border-amber-200 dark:border-amber-800 cursor-pointer"
-                          >
-                            লেজার দেখুন
-                          </button>
-                        ) : o.entry_type === "OPENING_DUE" ? (
-                          <span className="text-[11px] text-slate-400 font-semibold">—</span>
-                        ) : (
-                          <Link
-                            href={`/invoices/${o.id}`}
-                            className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-[11px] font-bold transition-all inline-block border border-rose-200 dark:border-rose-900/50"
-                          >
-                            View Bill
-                          </Link>
-                        )}
-                      </td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                          লেজার
+                        </button>
+                      ) : o.entry_type !== "OPENING_DUE" ? (
+                        <Link
+                          href={`/invoices/${o.id}`}
+                          className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold shrink-0"
+                        >
+                          View Bill
+                        </Link>
+                      ) : null}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5 bg-white dark:bg-[#0f172a] rounded-lg border border-slate-200/80 dark:border-slate-800 p-2 text-[11px]">
+                      <div>
+                        <span className="block text-[9.5px] text-slate-400">মোট টাকা</span>
+                        <span className="font-bold text-slate-800 dark:text-white">{formatBdCurrency(o.sub_total)}</span>
+                      </div>
+                      <div className="text-center">
+                        <span className="block text-[9.5px] text-slate-400">পরিশোধিত</span>
+                        <span className="font-bold text-[#1e3a5f] dark:text-sky-400">{formatBdCurrency(o.paid_amount)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-[9.5px] text-slate-400">বকেয়া</span>
+                        <span className="font-black text-rose-600 dark:text-rose-400">{formatBdCurrency(o.due_amount)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         )}
 
         {activeTab === "payments" && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
-                  <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
-                  <th className="p-[10px]">আদায়ের তারিখ (Date)</th>
-                  <th className="text-right p-[10px]">পূর্বের বকেয়া (Prev Due)</th>
-                  <th className="text-right p-[10px]">আদায়কৃত টাকা (Collected ৳)</th>
-                  <th className="text-right p-[10px]">Discount</th>
-                  <th className="text-right p-[10px]">অবশিষ্ট বকেয়া</th>
-                  <th className="text-center p-[10px]">পদ্ধতি (Method)</th>
-                  <th className="text-center p-[10px]">ট্রানজেকশন আইডি</th>
-                  <th className="text-center p-[10px]">স্ট্যাটাস</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
-                {customer.customer_payment_details.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center text-slate-400 font-medium p-[10px]">
-                      No due collection records found for this customer.
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
+                    <th className="p-[10px]">আদায়ের তারিখ (Date)</th>
+                    <th className="text-right p-[10px]">পূর্বের বকেয়া (Prev Due)</th>
+                    <th className="text-right p-[10px]">আদায়কৃত টাকা (Collected ৳)</th>
+                    <th className="text-right p-[10px]">Discount</th>
+                    <th className="text-right p-[10px]">অবশিষ্ট বকেয়া</th>
+                    <th className="text-center p-[10px]">পদ্ধতি (Method)</th>
+                    <th className="text-center p-[10px]">ট্রানজেকশন আইডি</th>
+                    <th className="text-center p-[10px]">স্ট্যাটাস</th>
                   </tr>
-                ) : (
-                  customer.customer_payment_details.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((p, idx) => (
-                    <tr
-                      key={p.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                    >
-                      <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
-                      <td className="font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap p-[10px]">
-                        <div className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-rose-600" />
-                          <span>
-                            {p.due_collection_date
-                              ? new Date(p.due_collection_date).toLocaleDateString("en-GB")
-                              : new Date(p.created_at).toLocaleDateString("en-GB")}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="text-right font-medium text-slate-600 dark:text-slate-400 p-[10px]">
-                        {formatBdCurrency(p.previous_due_amount)}
-                      </td>
-                      <td className="text-right font-black text-[#1e3a5f] dark:text-sky-400 p-[10px]">
-                        {formatBdCurrency(p.paid_amount)}
-                      </td>
-                      <td className="text-right text-amber-600 dark:text-amber-400 p-[10px]">
-                        {p.discount_amount > 0 ? formatBdCurrency(p.discount_amount) : "-"}
-                      </td>
-                      <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px]">
-                        {formatBdCurrency(p.due_amount)}
-                      </td>
-                      <td className="text-center font-medium p-[10px]">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                          {p.payment_method || "Cash"}
-                        </span>
-                      </td>
-                      <td className="text-center font-mono text-[11px] text-slate-500 p-[10px]">
-                        {p.transaction_id || "-"}
-                      </td>
-                      <td className="text-center p-[10px]">
-                        <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300">
-                          {p.payment_status || "Received"}
-                        </span>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                  {customer.customer_payment_details.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="text-center text-slate-400 font-medium p-[10px]">
+                        No due collection records found for this customer.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    customer.customer_payment_details.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((p, idx) => (
+                      <tr
+                        key={p.id}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                      >
+                        <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
+                        <td className="font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap p-[10px]">
+                          <div className="flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5 text-rose-600" />
+                            <span>
+                              {p.due_collection_date
+                                ? new Date(p.due_collection_date).toLocaleDateString("en-GB")
+                                : new Date(p.created_at).toLocaleDateString("en-GB")}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="text-right font-medium text-slate-600 dark:text-slate-400 p-[10px]">
+                          {formatBdCurrency(p.previous_due_amount)}
+                        </td>
+                        <td className="text-right font-black text-[#1e3a5f] dark:text-sky-400 p-[10px]">
+                          {formatBdCurrency(p.paid_amount)}
+                        </td>
+                        <td className="text-right text-amber-600 dark:text-amber-400 p-[10px]">
+                          {p.discount_amount > 0 ? formatBdCurrency(p.discount_amount) : "-"}
+                        </td>
+                        <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px]">
+                          {formatBdCurrency(p.due_amount)}
+                        </td>
+                        <td className="text-center font-medium p-[10px]">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            {p.payment_method || "Cash"}
+                          </span>
+                        </td>
+                        <td className="text-center font-mono text-[11px] text-slate-500 p-[10px]">
+                          {p.transaction_id || "-"}
+                        </td>
+                        <td className="text-center p-[10px]">
+                          <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300">
+                            {p.payment_status || "Received"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Compact Mobile Cards - Payments */}
+            <div className="block md:hidden space-y-2 p-2.5">
+              {customer.customer_payment_details.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                  No due collection records found for this customer.
+                </div>
+              ) : (
+                customer.customer_payment_details.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((p) => (
+                  <div
+                    key={p.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/60 p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        <Calendar className="w-3.5 h-3.5 text-rose-600" />
+                        <span>
+                          {p.due_collection_date
+                            ? new Date(p.due_collection_date).toLocaleDateString("en-GB")
+                            : new Date(p.created_at).toLocaleDateString("en-GB")}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                          {p.payment_method || "Cash"}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300">
+                          {p.payment_status || "Received"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {p.transaction_id && (
+                      <div className="text-[10px] font-mono text-slate-500">
+                        Trx: {p.transaction_id}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-3 gap-1.5 bg-white dark:bg-[#0f172a] rounded-lg border border-slate-200/80 dark:border-slate-800 p-2 text-[11px]">
+                      <div>
+                        <span className="block text-[9.5px] text-slate-400">পূর্বের বকেয়া</span>
+                        <span className="font-semibold text-slate-600 dark:text-slate-300">{formatBdCurrency(p.previous_due_amount)}</span>
+                      </div>
+                      <div className="text-center">
+                        <span className="block text-[9.5px] text-slate-400">আদায়কৃত</span>
+                        <span className="font-black text-[#1e3a5f] dark:text-sky-400">{formatBdCurrency(p.paid_amount)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-[9.5px] text-slate-400">অবশিষ্ট</span>
+                        <span className="font-bold text-rose-600 dark:text-rose-400">{formatBdCurrency(p.due_amount)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         )}
 
         {activeTab === "returns" && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
-                  <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
-                  <th className="p-[10px]">ফেরতের তারিখ</th>
-                  <th className="p-[10px]">অর্ডার আইডি (Order ID)</th>
-                  <th className="text-center p-[10px]">ফেরত পরিমাণ</th>
-                  <th className="text-right p-[10px]">ফেরত / সমন্বয় মূল্য</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
-                {customer.product_returns.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="text-center text-slate-400 font-medium p-[10px]">
-                      No sales return records found for this customer.
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
+                    <th className="p-[10px]">ফেরতের তারিখ</th>
+                    <th className="p-[10px]">অর্ডার আইডি (Order ID)</th>
+                    <th className="text-center p-[10px]">ফেরত পরিমাণ</th>
+                    <th className="text-right p-[10px]">ফেরত / সমন্বয় মূল্য</th>
                   </tr>
-                ) : (
-                  customer.product_returns.map((r, idx) => (
-                    <tr
-                      key={r.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                    >
-                      <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
-                      <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
-                        {r.date}
-                      </td>
-                      <td className="font-mono font-bold text-slate-800 dark:text-white p-[10px]">
-                        #{r.order_id}
-                      </td>
-                      <td className="text-center font-bold text-slate-800 dark:text-white p-[10px]">
-                        {r.quantity} pcs
-                      </td>
-                      <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
-                        {formatBdCurrency(r.amount)}
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                  {customer.product_returns.length === 0 ? (
+                    <tr>
+                      <td colSpan={5} className="text-center text-slate-400 font-medium p-[10px]">
+                        No sales return records found for this customer.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    customer.product_returns.map((r, idx) => (
+                      <tr
+                        key={r.id}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                      >
+                        <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
+                        <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
+                          {r.date}
+                        </td>
+                        <td className="font-mono font-bold text-slate-800 dark:text-white p-[10px]">
+                          #{r.order_id}
+                        </td>
+                        <td className="text-center font-bold text-slate-800 dark:text-white p-[10px]">
+                          {r.quantity} pcs
+                        </td>
+                        <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
+                          {formatBdCurrency(r.amount)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Compact Mobile Cards - Returns */}
+            <div className="block md:hidden space-y-2 p-2.5">
+              {customer.product_returns.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                  No sales return records found for this customer.
+                </div>
+              ) : (
+                customer.product_returns.map((r) => (
+                  <div
+                    key={r.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/60 p-2.5 flex items-center justify-between gap-2"
+                  >
+                    <div>
+                      <div className="font-mono font-bold text-xs text-slate-800 dark:text-white">#{r.order_id}</div>
+                      <div className="text-[10px] text-slate-500">{r.date} • {r.quantity} pcs</div>
+                    </div>
+                    <div className="font-black text-xs text-rose-600 dark:text-rose-400">
+                      {formatBdCurrency(r.amount)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         )}
 
         {activeTab === "ledger" && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
-                  <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
-                  <th className="p-[10px]">তারিখ</th>
-                  <th className="p-[10px]">ভাউচার / রেফারেন্স নং</th>
-                  <th className="p-[10px]">লেনদেনের ধরন</th>
-                  <th className="p-[10px]">বিবরণ / নোট</th>
-                  <th className="text-right p-[10px]">ডেবিট (৳)</th>
-                  <th className="text-right p-[10px]">ক্রেডিট (৳)</th>
-                  <th className="text-right p-[10px]">অবশিষ্ট ব্যালেন্স (৳)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
-                {(!customer.party_ledger_entries || customer.party_ledger_entries.length === 0) ? (
-                  <tr>
-                    <td colSpan={8} className="text-center text-slate-400 font-medium p-[10px]">
-                      এই কাস্টমারের কোনো লেজার রেকর্ড পাওয়া যায়নি।
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
+                    <th className="p-[10px]">তারিখ</th>
+                    <th className="p-[10px]">ভাউচার / রেফারেন্স নং</th>
+                    <th className="p-[10px]">লেনদেনের ধরন</th>
+                    <th className="p-[10px]">বিবরণ / নোট</th>
+                    <th className="text-right p-[10px]">ডেবিট (৳)</th>
+                    <th className="text-right p-[10px]">ক্রেডিট (৳)</th>
+                    <th className="text-right p-[10px]">অবশিষ্ট ব্যালেন্স (৳)</th>
                   </tr>
-                ) : (
-                  customer.party_ledger_entries.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((ple, idx) => (
-                    <tr
-                      key={ple.id || idx}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                    >
-                      <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
-                      <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
-                        {ple.date ? new Date(ple.date).toLocaleDateString("en-GB") : "-"}
-                      </td>
-                      <td className="font-mono font-bold text-slate-800 dark:text-white whitespace-nowrap p-[10px]">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                          {ple.reference_no || "-"}
-                        </span>
-                      </td>
-                      <td className="font-bold text-slate-700 dark:text-slate-300 p-[10px]">
-                        {ple.reference_no?.startsWith("EXC-") || ple.note?.includes("বিনিময়") ? (
-                          <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 inline-flex items-center gap-1">
-                            🔄 পণ্য বিনিময় (Exchange)
-                          </span>
-                        ) : (
-                          ple.transaction_type
-                        )}
-                      </td>
-                      <td className="text-slate-500 dark:text-slate-400 min-w-[220px] whitespace-normal break-words p-[10px]">
-                        {ple.note || "-"}
-                      </td>
-                      <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px]">
-                        {ple.debit > 0 ? formatBdCurrency(ple.debit) : "-"}
-                      </td>
-                      <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
-                        {ple.credit > 0 ? formatBdCurrency(ple.credit) : "-"}
-                      </td>
-                      <td className="text-right font-black text-slate-900 dark:text-white p-[10px]">
-                        {formatBdCurrency(ple.balance)}
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                  {(!customer.party_ledger_entries || customer.party_ledger_entries.length === 0) ? (
+                    <tr>
+                      <td colSpan={8} className="text-center text-slate-400 font-medium p-[10px]">
+                        এই কাস্টমারের কোনো লেজার রেকর্ড পাওয়া যায়নি।
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    customer.party_ledger_entries.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((ple, idx) => (
+                      <tr
+                        key={ple.id || idx}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                      >
+                        <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
+                        <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
+                          {ple.date ? new Date(ple.date).toLocaleDateString("en-GB") : "-"}
+                        </td>
+                        <td className="font-mono font-bold text-slate-800 dark:text-white whitespace-nowrap p-[10px]">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                            {ple.reference_no || "-"}
+                          </span>
+                        </td>
+                        <td className="font-bold text-slate-700 dark:text-slate-300 p-[10px]">
+                          {ple.reference_type === "CUSTOMER_EGG_EXCHANGE" ? (
+                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 gap-1">
+                              🥚 ডিম দিয়ে শোধ
+                            </span>
+                          ) : ple.reference_type === "PRODUCT_EXCHANGE" || ple.reference_no?.startsWith("PEX-") || ple.reference_no?.startsWith("EXC-") || ple.note?.includes("বিনিময়") ? (
+                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 gap-1">
+                              🔄 পণ্য বিনিময় (Exchange)
+                            </span>
+                          ) : (
+                            ple.transaction_type
+                          )}
+                        </td>
+                        <td className="text-slate-500 dark:text-slate-400 min-w-[220px] whitespace-normal break-words p-[10px]">
+                          {ple.note || "-"}
+                        </td>
+                        <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px]">
+                          {ple.debit > 0 ? formatBdCurrency(ple.debit) : "-"}
+                        </td>
+                        <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
+                          {ple.credit > 0 ? formatBdCurrency(ple.credit) : "-"}
+                        </td>
+                        <td className="text-right font-black text-slate-900 dark:text-white p-[10px]">
+                          {formatBdCurrency(ple.balance)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Compact Mobile Cards - Ledger */}
+            <div className="block md:hidden space-y-2 p-2.5">
+              {(!customer.party_ledger_entries || customer.party_ledger_entries.length === 0) ? (
+                <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                  এই কাস্টমারের কোনো লেজার রেকর্ড পাওয়া যায়নি।
+                </div>
+              ) : (
+                customer.party_ledger_entries.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((ple, idx) => (
+                  <div
+                    key={ple.id || idx}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/60 p-2.5 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="space-y-0.5 min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10.5px] font-mono font-bold text-slate-800 dark:text-white">
+                            {ple.reference_no || "-"}
+                          </span>
+                          {ple.reference_no?.startsWith("EXC-") || ple.note?.includes("বিনিময়") ? (
+                            <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-amber-100 text-amber-800 border border-amber-300">
+                              🔄 বিনিময়
+                            </span>
+                          ) : (
+                            <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300">
+                              {ple.transaction_type}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500">
+                          {ple.date ? new Date(ple.date).toLocaleDateString("en-GB") : "-"}
+                        </div>
+                      </div>
+                    </div>
+
+                    {ple.note && (
+                      <p className="text-[11px] text-slate-600 dark:text-slate-400 m-0 break-words">
+                        {ple.note}
+                      </p>
+                    )}
+
+                    <div className="grid grid-cols-3 gap-1.5 bg-white dark:bg-[#0f172a] rounded-lg border border-slate-200/80 dark:border-slate-800 p-2 text-[11px]">
+                      <div>
+                        <span className="block text-[9.5px] text-slate-400">ডেবিট</span>
+                        <span className="font-bold text-rose-600 dark:text-rose-400">
+                          {ple.debit > 0 ? formatBdCurrency(ple.debit) : "-"}
+                        </span>
+                      </div>
+                      <div className="text-center">
+                        <span className="block text-[9.5px] text-slate-400">ক্রেডিট</span>
+                        <span className="font-bold text-[#1e3a5f] dark:text-sky-400">
+                          {ple.credit > 0 ? formatBdCurrency(ple.credit) : "-"}
+                        </span>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-[9.5px] text-slate-400">ব্যালেন্স</span>
+                        <span className="font-black text-slate-900 dark:text-white">{formatBdCurrency(ple.balance)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         )}
       </div>
 
@@ -749,22 +1033,17 @@ export default function CustomerProfilePage({
       {/* PRINT-ONLY STATEMENT SHEET */}
       <div id="customerPrintStatement" className="hidden print:flex flex-col justify-between min-h-[268mm] p-2 text-black bg-white">
         <div>
-          {/* Header */}
-          <div className="flex justify-between items-start pb-3 border-b-2 border-black">
-            <div className="flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <BrandPrintLogo size="md" />
-              <div>
-                <h2 className="text-base font-black text-black leading-tight">মেসার্স ইমাম হাসমী (IH Poultry Feeds)</h2>
-                <p className="text-[10px] text-slate-700">গুণগত মানসম্মত পণ্য ও বিশ্বস্ত সেবা | পাইকারি ও খুচরা বিক্রেতা</p>
-                <p className="text-[9px] text-slate-600">মোবাইল: ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান) | ইমেইল: info@ihpoultryfeeds.com</p>
-              </div>
+          {/* Centered Official Header */}
+          <div className="text-center pb-3 border-b-2 border-black space-y-1">
+            <div className="flex justify-center">
+              <BrandPrintLogo size="lg" />
             </div>
-            <div className="text-right">
-              <span className="inline-block px-3 py-1 bg-[#1e3a5f] text-white font-bold text-xs rounded">
+            <p className="text-[10px] text-slate-700 m-0">মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • মোবাইল: ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান)</p>
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <span className="inline-block px-3 py-0.5 bg-[#1e3a5f] text-white font-bold text-xs rounded">
                 কাস্টমার লেজার স্টেটমেন্ট
               </span>
-              <p className="text-[10px] text-slate-600 mt-1">প্রিন্ট তারিখ: {new Date().toLocaleDateString("en-GB")}</p>
+              <span className="text-[10px] text-slate-600">প্রিন্ট তারিখ: {new Date().toLocaleDateString("en-GB")}</span>
             </div>
           </div>
 
@@ -884,7 +1163,7 @@ export default function CustomerProfilePage({
       {/* 6. COLLECT DUE MODAL */}
       {isCollectModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#0f172a] w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden">
+          <div className="bg-white dark:bg-[#0f172a] w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden">
             {/* Header */}
             <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
               <div className="flex items-center gap-2.5">
@@ -983,7 +1262,7 @@ export default function CustomerProfilePage({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    ট্রানজেকশন আইডি / নোট
+                    ট্রানজেকশন আইডি / রেফারেন্স
                   </label>
                   <input
                     type="text"
@@ -995,15 +1274,30 @@ export default function CustomerProfilePage({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  আদায়ের তারিখ <span className="text-rose-600">*</span>
-                </label>
-                <CustomDatePicker
-                  value={collectionDate}
-                  onChange={(val) => setCollectionDate(val)}
-                  placement="auto"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    আদায়ের তারিখ <span className="text-rose-600">*</span>
+                  </label>
+                  <CustomDatePicker
+                    value={collectionDate}
+                    onChange={(val) => setCollectionDate(val)}
+                    placement="auto"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    নোট / মন্তব্য
+                  </label>
+                  <input
+                    type="text"
+                    value={collectNote}
+                    onChange={(e) => setCollectNote(e.target.value)}
+                    placeholder="আদায় সংক্রান্ত নোট লিখুন..."
+                    className="w-full h-[42px] px-3 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white outline-none focus:border-[#1e3a5f]"
+                  />
+                </div>
               </div>
 
               {/* Remaining calculation banner */}

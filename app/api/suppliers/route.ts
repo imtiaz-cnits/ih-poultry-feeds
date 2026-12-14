@@ -5,11 +5,12 @@ import { recordActivity } from "@/lib/audit-service";
 
 export const dynamic = "force-dynamic";
 
-// GET: All Suppliers (Newest first, Rule 4.1)
+// GET: All Suppliers (Newest first, with Closed Supplier status)
 export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search")?.trim().toLowerCase();
+    const statusParam = searchParams.get("status")?.trim().toUpperCase();
 
     const suppliers = await prisma.suppliers.findMany({
       orderBy: { id: "desc" },
@@ -25,9 +26,12 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    let formatted = suppliers.map((s) => {
-      const payableDue = parseFloat(s.purchase_payable_amount || "0");
+    let formatted = suppliers.map((s: any) => {
+      const payableDue = parseFloat(s.purchase_payable_amount || "0") || 0;
       const totalPurchases = s.purchases.length;
+      const inferredStatus =
+        s.supplier_status ||
+        (String(s.note || "").includes("[CLOSED]") ? "CLOSED" : "ACTIVE");
       return {
         id: Number(s.id),
         supplier_id: s.supplier_id,
@@ -39,10 +43,17 @@ export async function GET(req: NextRequest) {
         img_url: s.img_url,
         purchase_payable_amount: payableDue,
         status: s.status || "active",
+        supplier_status: inferredStatus,
+        closed_at: s.closed_at || null,
+        note: s.note || "",
         total_purchases: totalPurchases,
         created_at: s.created_at,
       };
     });
+
+    if (statusParam === "ACTIVE" || statusParam === "CLOSED") {
+      formatted = formatted.filter((s) => s.supplier_status === statusParam);
+    }
 
     if (search) {
       formatted = formatted.filter(
@@ -75,9 +86,22 @@ export async function POST(req: NextRequest) {
     const userId = user?.id || (fallbackUser ? Number(fallbackUser.id) : 7);
 
     const body = await req.json();
-    const { name, company, mobile, address, email, purchase_payable_amount, status } = body;
+    const {
+      name,
+      company,
+      mobile,
+      address,
+      email,
+      purchase_payable_amount,
+      status,
+      supplier_status,
+      note,
+    } = body;
 
-    if (!name || !company || !mobile) {
+    const effStatus = String(supplier_status || "ACTIVE").toUpperCase() === "CLOSED" ? "CLOSED" : "ACTIVE";
+    const effCompany = (company || "").trim() || (effStatus === "CLOSED" ? String(name || "").trim() : "");
+
+    if (!name || !effCompany || !mobile) {
       return NextResponse.json(
         { status: "fail", message: "Supplier name, company, and mobile number are required" },
         { status: 400 }
@@ -102,19 +126,38 @@ export async function POST(req: NextRequest) {
 
     const generatedSupplierId = `SUPP-${String(nextNumber).padStart(4, "0")}`;
 
-    const newSupplier = await prisma.suppliers.create({
-      data: {
-        supplier_id: generatedSupplierId,
-        name: name.trim(),
-        company: company.trim(),
-        mobile: mobile.trim(),
-        address: (address || "").trim(),
-        email: email ? email.trim() : null,
-        purchase_payable_amount: String(purchase_payable_amount || "0"),
-        status: status || "active",
-        user_id: BigInt(userId),
-      },
-    });
+    let newSupplier: any;
+    const baseSupplierData: any = {
+      supplier_id: generatedSupplierId,
+      name: name.trim(),
+      company: effCompany,
+      mobile: mobile.trim(),
+      address: (address || "").trim(),
+      email: email ? email.trim() : null,
+      purchase_payable_amount: String(purchase_payable_amount || "0"),
+      status: status || "active",
+      note:
+        effStatus === "CLOSED" && !String(note || "").includes("[CLOSED]")
+          ? `[CLOSED] ${note ? String(note).trim() : ""}`.trim()
+          : note
+          ? String(note).trim()
+          : null,
+      user_id: BigInt(userId),
+    };
+
+    try {
+      newSupplier = await prisma.suppliers.create({
+        data: {
+          ...baseSupplierData,
+          supplier_status: effStatus,
+          closed_at: effStatus === "CLOSED" ? new Date() : null,
+        },
+      });
+    } catch {
+      newSupplier = await prisma.suppliers.create({
+        data: baseSupplierData,
+      });
+    }
 
     try {
       await recordActivity({
@@ -123,7 +166,7 @@ export async function POST(req: NextRequest) {
         action: "CREATE",
         module: "Suppliers",
         entityId: String(newSupplier.id),
-        description: `Created supplier "${newSupplier.name}" (${newSupplier.company || "-"}, ${generatedSupplierId}, Mobile: ${newSupplier.mobile}, Initial Payable: ৳ ${newSupplier.purchase_payable_amount || 0})`,
+        description: `Created ${effStatus} supplier "${newSupplier.name}" (${newSupplier.company || "-"}, ${generatedSupplierId}, Mobile: ${newSupplier.mobile}, Initial Payable: ৳ ${newSupplier.purchase_payable_amount || 0})`,
       });
     } catch {}
 
@@ -135,6 +178,8 @@ export async function POST(req: NextRequest) {
         id: Number(newSupplier.id),
         user_id: Number(newSupplier.user_id),
         purchase_payable_amount: parseFloat(newSupplier.purchase_payable_amount || "0"),
+        supplier_status: newSupplier.supplier_status,
+        note: newSupplier.note || "",
       },
     });
 

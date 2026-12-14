@@ -110,7 +110,7 @@ async function main() {
   }
 
   // 5. Units
-  const unitNames = ["বস্তা (Bag)", "কেজি (Kg)", "গ্রাম (Gram)", "পিস (Pcs)", "হালি (Hali)", "খাঁচা (Tray)", "ডজন (Dozen)", "বোতল (Bottle)"];
+  const unitNames = ["বস্তা (Bag)", "মণ (Mon)", "কেজি (Kg)", "গ্রাম (Gram)", "পিস (Pcs)", "হালি (Hali)", "খাঁচা (Tray)", "ডজন (Dozen)", "বোতল (Bottle)"];
   const unitMap = new Map<string, bigint>();
   for (const unit_name of unitNames) {
     let u = await prisma.units.findFirst({ where: { unit_name } });
@@ -373,22 +373,38 @@ async function main() {
       },
     });
 
-    // Unified Egg Master Product
-    await prisma.products.create({
-      data: {
-        product_name: "ডিম (খামার ও বিনিময় স্টক)",
-        product_code: ["EGG-UNIFIED"],
-        quantity: "6000",
-        cost_price: "8.80",
-        sell_price: "9.55",
-        status: "active",
-        brand_id: genBrandId,
-        category_id: eggCatId,
-        unit_id: pcsUnitId,
-        surface_finish: "EGG_UNIFIED",
-        img_url: "/images/products/egg-large.svg",
-        user_id: adminUser.id,
-      },
+    // Unified Egg Master Product + 2nd Grade B Egg Product
+    await prisma.products.createMany({
+      data: [
+        {
+          product_name: "বড় ডিম (লাল / খামার ও বিনিময় স্টক)",
+          product_code: ["EGG-UNIFIED"],
+          quantity: "6000",
+          cost_price: "8.80",
+          sell_price: "9.55",
+          status: "active",
+          brand_id: genBrandId,
+          category_id: eggCatId,
+          unit_id: pcsUnitId,
+          surface_finish: "EGG_UNIFIED",
+          img_url: "/images/products/egg-large.svg",
+          user_id: adminUser.id,
+        },
+        {
+          product_name: "ছোট / সাদা ডিম (Grade B - খামার স্টক)",
+          product_code: ["EGG-GRADE-B"],
+          quantity: "1500",
+          cost_price: "8.10",
+          sell_price: "8.80",
+          status: "active",
+          brand_id: genBrandId,
+          category_id: eggCatId,
+          unit_id: pcsUnitId,
+          surface_finish: "EGG_GRADE:SMALL",
+          img_url: "/images/products/egg-small.svg",
+          user_id: adminUser.id,
+        },
+      ],
     });
 
     // Veterinary Medicine Products
@@ -422,30 +438,44 @@ async function main() {
     });
   }
 
-  // 12b. Ensure Corn (ভুট্টা) starter product exists (Cash-Only, No Exchange)
+  // 12b. Ensure 2 Corn (ভুট্টা) starter products exist (Cash-Only, No Exchange)
   const cornCatId = categoryMap.get("ভুট্টা (Corn)")!;
   const bagUnitForCorn = unitMap.get("বস্তা (Bag)")!;
   const genBrandForCorn = brandMap.get("General")!;
-  const existingCorn = await prisma.products.findFirst({
-    where: {
-      OR: [{ category_id: cornCatId }, { product_name: { contains: "ভুট্টা" } }],
+  const cornSeeds = [
+    {
+      product_name: "ভুট্টা দানাদার (৫০ কেজি বস্তা)",
+      product_code: ["CORN-50KG"],
+      quantity: "60",
+      cost_price: "1550.00",
+      sell_price: "1700.00",
     },
-  });
-  if (!existingCorn) {
-    await prisma.products.create({
-      data: {
-        product_name: "ভুট্টা দানাদার (৫০ কেজি বস্তা)",
-        product_code: ["CORN-50KG"],
-        quantity: "60",
-        cost_price: "1550.00",
-        sell_price: "1700.00",
-        status: "active",
-        brand_id: genBrandForCorn,
-        category_id: cornCatId,
-        unit_id: bagUnitForCorn,
-        user_id: adminUser.id,
-      },
-    });
+    {
+      product_name: "ভাঙ্গা ভুট্টা (৫০ কেজি বস্তা)",
+      product_code: ["CORN-CRUSH-50KG"],
+      quantity: "40",
+      cost_price: "1620.00",
+      sell_price: "1780.00",
+    },
+  ];
+  for (const cs of cornSeeds) {
+    const existing = await prisma.products.findFirst({ where: { product_name: cs.product_name } });
+    if (!existing) {
+      await prisma.products.create({
+        data: {
+          product_name: cs.product_name,
+          product_code: cs.product_code,
+          quantity: cs.quantity,
+          cost_price: cs.cost_price,
+          sell_price: cs.sell_price,
+          status: "active",
+          brand_id: genBrandForCorn,
+          category_id: cornCatId,
+          unit_id: bagUnitForCorn,
+          user_id: adminUser.id,
+        },
+      });
+    }
   }
 
   // 13. Starter Own Poultry Farm (3,000+ own laying hens) + Day-Old Chick Trading Batch
@@ -498,6 +528,20 @@ async function main() {
           housing_date: new Date(),
           status: "ACTIVE",
           note: "বিক্রয়ের জন্য ক্রয়কৃত ১ দিনের মুরগির বাচ্চা | দর: 48",
+          user_id: adminUser.id,
+        },
+        {
+          flock_code: "CHICK-TRD-02",
+          shed_name: "ব্রয়লার বাচ্চা স্টক (১ দিনের বাচ্চা)",
+          breed: "কব-৫০০ ব্রয়লার বাচ্চা (১ দিন)",
+          flock_purpose: "CHICK_TRADING",
+          initial_chicks_count: 800,
+          current_birds_count: 800,
+          cost_price_per_bird: new Prisma.Decimal("42.00"),
+          sell_price_per_bird: new Prisma.Decimal("52.00"),
+          housing_date: new Date(),
+          status: "ACTIVE",
+          note: "বিক্রয়ের জন্য ক্রয়কৃত ১ দিনের ব্রয়লার বাচ্চা | দর: 42",
           user_id: adminUser.id,
         },
       ],

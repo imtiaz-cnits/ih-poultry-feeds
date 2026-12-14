@@ -60,12 +60,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ status: "fail", message: "অনুগ্রহ করে সরবরাহকারী নির্বাচন করুন।" }, { status: 400 });
     }
 
+    if (customNote && (customNote.includes("ভুট্টা") || customNote.toLowerCase().includes("corn") || customNote.includes("বাচ্চা") || customNote.toLowerCase().includes("chick"))) {
+      return NextResponse.json(
+        { status: "fail", message: "১ দিনের বাচ্চা ও ভুট্টা শুধুমাত্র ক্যাশ/নগদ লেনদেন — বিনিময় প্রযোজ্য নয়!" },
+        { status: 400 }
+      );
+    }
+
     const refNo = generateExchangeRef();
 
     // Construct descriptive bilingual note
     const noteParts: string[] = [];
     if (feedQty > 0) {
-      const feedUnitBangla = feedUnit === "bags" ? "বস্তা" : "কেজি";
+      const feedUnitBangla = feedUnit === "bags" ? "বস্তা" : feedUnit === "mon" ? "মণ" : "কেজি";
       noteParts.push(`ফিড: ${feedQty} ${feedUnitBangla} @ ৳${feedRate} = ৳${feedTotal.toLocaleString("bn-BD")}`);
     }
 

@@ -64,7 +64,96 @@ export async function PUT(
         img_url: body.img_url !== undefined ? body.img_url : undefined,
         status: body.status !== undefined ? body.status : undefined,
       },
+      include: { categories: { select: { category_name: true } } },
     });
+
+    // Bidirectional Sync with Sector Stock Modules (Feed & Chicks/Flocks)
+    try {
+      const catLower = (updated.categories?.category_name || "").toLowerCase();
+      const nameLower = (updated.product_name || "").toLowerCase();
+      const isFeedCat = catLower.includes("ফিড") || catLower.includes("feed") || nameLower.includes("ফিড") || nameLower.includes("feed");
+      const sf = String(updated.surface_finish || "");
+
+      if (sf.startsWith("FLOCK:")) {
+        const fidStr = sf.replace("FLOCK:", "").trim();
+        if (/^\d+$/.test(fidStr)) {
+          await prisma.poultry_flocks.update({
+            where: { id: BigInt(fidStr) },
+            data: {
+              ...(body.quantity !== undefined ? { current_birds_count: Math.max(0, Math.round(Number(body.quantity) || 0)) } : {}),
+              ...(body.cost_price !== undefined ? { cost_price_per_bird: Number(body.cost_price) || 0 } : {}),
+              ...(body.sell_price !== undefined ? { sell_price_per_bird: Number(body.sell_price) || 0 } : {}),
+              ...(body.product_name ? { breed: updated.product_name.trim() } : {}),
+            },
+          });
+        }
+      } else if (
+        !isFeedCat &&
+        !sf.startsWith("EGG") &&
+        (catLower.includes("বাচ্চা") || catLower.includes("chick") || catLower.includes("মুরগি") || catLower.includes("poultry"))
+      ) {
+        const qtyInt = Math.max(0, Math.round(parseFloat(updated.quantity || "0") || 0));
+        const codes = Array.isArray(updated.product_code) ? (updated.product_code as string[]) : [];
+        const flockCode = codes[0] || `CHK-${updated.id}`;
+        const existingFlock = await prisma.poultry_flocks.findFirst({
+          where: { flock_code: flockCode },
+        });
+        const flockRow = existingFlock
+          ? await prisma.poultry_flocks.update({
+              where: { id: existingFlock.id },
+              data: {
+                breed: updated.product_name,
+                current_birds_count: qtyInt,
+                cost_price_per_bird: Number(updated.cost_price || 0) || 0,
+                sell_price_per_bird: Number(updated.sell_price || 0) || 0,
+              },
+            })
+          : await prisma.poultry_flocks.create({
+              data: {
+                flock_code: flockCode,
+                shed_name: updated.categories?.category_name || "বাচ্চা ও মুরগি স্টক",
+                breed: updated.product_name,
+                flock_purpose: "CHICK_TRADING",
+                cost_price_per_bird: Number(updated.cost_price || 0) || 0,
+                sell_price_per_bird: Number(updated.sell_price || 0) || 0,
+                initial_chicks_count: qtyInt,
+                current_birds_count: qtyInt,
+                housing_date: new Date(),
+                status: "ACTIVE",
+                feed_consumed_kg: 0,
+                total_expenses: 0,
+                user_id: updated.user_id,
+              },
+            });
+        await prisma.products.update({
+          where: { id: updated.id },
+          data: { surface_finish: `FLOCK:${flockRow.id}`, grade: "CHICK" },
+        });
+      }
+
+      if (isFeedCat) {
+        const isFish = catLower.includes("fish") || catLower.includes("মাছ") || nameLower.includes("মাছ") || nameLower.includes("fish");
+        const weightMatch = updated.product_name.match(/(\d+(?:\.\d+)?)\s*(?:কেজি|kg)/i);
+        const bagWeightKg = weightMatch ? Number(weightMatch[1]) : isFish ? 25 : 50;
+        await prisma.feed_products.upsert({
+          where: { product_id: updated.id },
+          update: {
+            feed_type: isFish ? "Fish Feed" : "Poultry Feed",
+            target_type: isFish ? "FISH" : "POULTRY",
+            bag_weight_kg: bagWeightKg,
+          },
+          create: {
+            product_id: updated.id,
+            feed_type: isFish ? "Fish Feed" : "Poultry Feed",
+            target_type: isFish ? "FISH" : "POULTRY",
+            bag_weight_kg: bagWeightKg,
+            user_id: updated.user_id,
+          },
+        });
+      } else {
+        await prisma.feed_products.deleteMany({ where: { product_id: updated.id } });
+      }
+    } catch {}
 
     try {
       const authUser = await getAuthUser(req);

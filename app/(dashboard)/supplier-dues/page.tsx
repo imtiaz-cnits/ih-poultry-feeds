@@ -16,7 +16,7 @@ import {
   Receipt,
 } from "lucide-react";
 import { formatBdCurrency } from "@/lib/utils";
-import { CustomSelect, Pagination, TableSkeleton , PageSkeleton } from "@/components/ui";
+import { CustomSelect, CustomDatePicker, Pagination, TableSkeleton , PageSkeleton } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 
 interface Supplier {
@@ -27,6 +27,8 @@ interface Supplier {
   mobile: string;
   address: string;
   purchase_payable_amount: number;
+  supplier_status?: string;
+  note?: string | null;
 }
 
 export default function SupplierDuesPage() {
@@ -35,6 +37,7 @@ export default function SupplierDuesPage() {
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "CLOSED">("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -46,6 +49,8 @@ export default function SupplierDuesPage() {
     discount_amount: "0",
     payment_method: "Cash",
     transaction_id: "",
+    due_collection_date: "",
+    note: "",
   });
   const [saving, setSaving] = useState(false);
 
@@ -71,12 +76,16 @@ export default function SupplierDuesPage() {
   }, []);
 
   const handleOpenPay = (s: Supplier) => {
+    const now = new Date();
+    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
     setSelectedSupplier(s);
     setPaymentData({
       paid_amount: String(s.purchase_payable_amount),
       discount_amount: "0",
       payment_method: "Cash",
       transaction_id: "",
+      due_collection_date: todayLocal,
+      note: `Due payment to ${s.name}`,
     });
     setIsPayModalOpen(true);
   };
@@ -96,6 +105,8 @@ export default function SupplierDuesPage() {
           discount_amount: paymentData.discount_amount,
           payment_method: paymentData.payment_method,
           transaction_id: paymentData.transaction_id,
+          due_collection_date: paymentData.due_collection_date,
+          note: paymentData.note,
         }),
       });
 
@@ -115,12 +126,20 @@ export default function SupplierDuesPage() {
     }
   };
 
-  const filteredSuppliers = suppliers.filter(
-    (s) =>
+  const closedSuppliers = suppliers.filter((s) => s.supplier_status === "CLOSED");
+  const activeSuppliersCount = suppliers.filter((s) => (s.supplier_status || "ACTIVE") !== "CLOSED").length;
+  const closedDueTotal = closedSuppliers.reduce((sum, s) => sum + s.purchase_payable_amount, 0);
+
+  const filteredSuppliers = suppliers.filter((s) => {
+    const matchesSearch =
       s.name.toLowerCase().includes(search.toLowerCase()) ||
       s.company.toLowerCase().includes(search.toLowerCase()) ||
-      s.mobile.includes(search)
-  );
+      s.mobile.includes(search);
+    if (!matchesSearch) return false;
+    if (statusFilter === "ACTIVE") return (s.supplier_status || "ACTIVE") !== "CLOSED";
+    if (statusFilter === "CLOSED") return s.supplier_status === "CLOSED";
+    return true;
+  });
 
   const startIndex = (currentPage - 1) * pageSize;
   const displayedSuppliers = filteredSuppliers.slice(startIndex, startIndex + pageSize);
@@ -159,6 +178,33 @@ export default function SupplierDuesPage() {
             {formatBdCurrency(totalDueAmount)}
           </span>
         </div>
+      </div>
+
+      {/* Status Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5 bg-white dark:bg-[#0f172a] p-2.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155]">
+        {[
+          { id: "ALL", label: `সকল (${suppliers.length})` },
+          { id: "ACTIVE", label: `সক্রিয় সাপ্লায়ার (${activeSuppliersCount})` },
+          { id: "CLOSED", label: `আগের ক্লোজড সাপ্লায়ার (${closedSuppliers.length}) • ${formatBdCurrency(closedDueTotal)}` },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => {
+              setStatusFilter(tab.id as "ALL" | "ACTIVE" | "CLOSED");
+              setCurrentPage(1);
+            }}
+            className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+              statusFilter === tab.id
+                ? tab.id === "CLOSED"
+                  ? "bg-amber-600 text-white shadow-xs"
+                  : "bg-[#1e3a5f] text-white shadow-xs"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Search */}
@@ -221,21 +267,29 @@ export default function SupplierDuesPage() {
                       {startIndex + idx + 1}
                     </td>
                     <td className="p-[10px]">
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5 flex-wrap">
                         <Link
                           href={`/suppliers/${s.id}`}
                           className="hover:text-rose-600 dark:hover:text-rose-400 transition-colors cursor-pointer"
                         >
                           {s.name}
                         </Link>
+                        {s.supplier_status === "CLOSED" && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9.5px] font-black">
+                            ক্লোজড (আগের বকেয়া)
+                          </span>
+                        )}
                       </div>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                      <div className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
                         <Link
                           href={`/suppliers/${s.id}`}
                           className="text-rose-600 dark:text-rose-400 font-mono font-bold hover:underline cursor-pointer"
                         >
                           {s.supplier_id}
                         </Link>
+                        {s.note && (
+                          <span className="font-sans text-slate-500 truncate max-w-[180px]">• {s.note}</span>
+                        )}
                       </div>
                     </td>
                     <td className="font-semibold text-slate-700 dark:text-slate-200 p-[10px]">
@@ -300,21 +354,26 @@ export default function SupplierDuesPage() {
               key={s.id}
               className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs space-y-2"
             >
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                     <Link
                       href={`/suppliers/${s.id}`}
                       className="hover:text-rose-600 transition-colors"
                     >
                       {s.name}
                     </Link>
+                    {s.supplier_status === "CLOSED" && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9.5px] font-black">
+                        ক্লোজড
+                      </span>
+                    )}
                   </h3>
                   <p className="text-[11px] font-semibold text-[#1e3a5f]">{s.company}</p>
                 </div>
                 <Link
                   href={`/suppliers/${s.id}`}
-                  className="text-[10px] font-mono text-rose-600 font-bold hover:underline"
+                  className="text-[10px] font-mono text-rose-600 font-bold hover:underline shrink-0"
                 >
                   {s.supplier_id}
                 </Link>
@@ -374,7 +433,7 @@ export default function SupplierDuesPage() {
       {/* Pay Modal */}
       {isPayModalOpen && selectedSupplier && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
             <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Wallet className="w-5 h-5 text-white" />
@@ -392,8 +451,8 @@ export default function SupplierDuesPage() {
             </div>
 
             <form onSubmit={handleSubmitPayment} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-            <div className="p-5 space-y-3.5 flex-1 min-h-0 overflow-y-auto">
-              <div className="bg-slate-50 dark:bg-[#1e293b] p-3 rounded-xl border border-[#cbd5e1] dark:border-[#334155] space-y-1 text-xs">
+            <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+              <div className="bg-slate-50 dark:bg-[#1e293b] p-3.5 rounded-xl border border-[#cbd5e1] dark:border-[#334155] grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
                 <div className="flex justify-between">
                   <span className="text-slate-500">সরবরাহকারী:</span>
                   <strong className="font-bold text-slate-800 dark:text-white">
@@ -406,73 +465,121 @@ export default function SupplierDuesPage() {
                     {formatBdCurrency(selectedSupplier.purchase_payable_amount)}
                   </strong>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">মোবাইল:</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">{selectedSupplier.mobile}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">অবশিষ্ট প্রদেয়:</span>
+                  <strong className="font-black text-[#1e3a5f] dark:text-sky-400">
+                    {formatBdCurrency(
+                      Math.max(
+                        0,
+                        selectedSupplier.purchase_payable_amount -
+                          (parseFloat(paymentData.paid_amount || "0") || 0) -
+                          (parseFloat(paymentData.discount_amount || "0") || 0)
+                      )
+                    )}
+                  </strong>
+                </div>
               </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  পরিশোধের পরিমাণ (৳) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  step="any"
-                  value={paymentData.paid_amount}
-                  onChange={(e) => setPaymentData({ ...paymentData, paid_amount: e.target.value })}
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    পরিশোধের পরিমাণ (৳) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    step="any"
+                    value={paymentData.paid_amount}
+                    onChange={(e) => setPaymentData({ ...paymentData, paid_amount: e.target.value })}
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                  />
+                </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  ছাড় / সমন্বয় (৳)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={paymentData.discount_amount}
-                  onChange={(e) =>
-                    setPaymentData({ ...paymentData, discount_amount: e.target.value })
-                  }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                />
-              </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    ছাড় / সমন্বয় (৳)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={paymentData.discount_amount}
+                    onChange={(e) =>
+                      setPaymentData({ ...paymentData, discount_amount: e.target.value })
+                    }
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                  />
+                </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  পেমেন্ট পদ্ধতি
-                </label>
-                <CustomSelect
-                  value={paymentData.payment_method}
-                  onChange={(val) =>
-                    setPaymentData({ ...paymentData, payment_method: val })
-                  }
-                  options={[
-                    { value: "Cash", label: "নগদ (Cash)" },
-                    { value: "Bank", label: "ব্যাংক (Bank Transfer)" },
-                    { value: "bKash", label: "বিকাশ (bKash)" },
-                    { value: "Nagad", label: "নগদ (Nagad)" },
-                    { value: "Rocket", label: "রকেট (Rocket)" },
-                    { value: "Card", label: "কার্ড (Card)" },
-                  ]}
-                  placeholder="পেমেন্ট পদ্ধতি নির্বাচন করুন"
-                />
-              </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    পরিশোধের তারিখ
+                  </label>
+                  <CustomDatePicker
+                    value={paymentData.due_collection_date}
+                    onChange={(val) =>
+                      setPaymentData({ ...paymentData, due_collection_date: val })
+                    }
+                    placement="auto"
+                    placeholder="পরিশোধের তারিখ নির্বাচন করুন"
+                  />
+                </div>
 
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  ট্রানজেকশন / চেক নং (ঐচ্ছিক)
-                </label>
-                <input
-                  type="text"
-                  placeholder="যেমন: CHQ-984214"
-                  value={paymentData.transaction_id}
-                  onChange={(e) =>
-                    setPaymentData({ ...paymentData, transaction_id: e.target.value })
-                  }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                />
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    পেমেন্ট পদ্ধতি
+                  </label>
+                  <CustomSelect
+                    value={paymentData.payment_method}
+                    onChange={(val) =>
+                      setPaymentData({ ...paymentData, payment_method: val })
+                    }
+                    options={[
+                      { value: "Cash", label: "নগদ (Cash)" },
+                      { value: "Bank", label: "ব্যাংক (Bank Transfer)" },
+                      { value: "bKash", label: "বিকাশ (bKash)" },
+                      { value: "Nagad", label: "নগদ (Nagad)" },
+                      { value: "Rocket", label: "রকেট (Rocket)" },
+                      { value: "Card", label: "কার্ড (Card)" },
+                    ]}
+                    placeholder="পেমেন্ট পদ্ধতি নির্বাচন করুন"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    ট্রানজেকশন / চেক নং (ঐচ্ছিক)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="যেমন: CHQ-984214"
+                    value={paymentData.transaction_id}
+                    onChange={(e) =>
+                      setPaymentData({ ...paymentData, transaction_id: e.target.value })
+                    }
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                  />
+                </div>
+
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    নোট / মন্তব্য
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="পরিশোধ সংক্রান্ত নোট লিখুন..."
+                    value={paymentData.note}
+                    onChange={(e) =>
+                      setPaymentData({ ...paymentData, note: e.target.value })
+                    }
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                  />
+                </div>
               </div>
 
               </div>

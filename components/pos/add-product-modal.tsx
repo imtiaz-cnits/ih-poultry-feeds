@@ -58,24 +58,30 @@ export function AddProductModal({
     { value: "1", label: "মুরগির ফিড (Poultry Feed)" },
     { value: "2", label: "মাছের ফিড (Fish Feed)" },
     { value: "3", label: "ডিম (Eggs)" },
-    { value: "4", label: "১ দিনের বাচ্চা ও মুরগি" },
-    { value: "5", label: "ঔষধ ও ভ্যাকসিন (Medicine)" },
+    { value: "4", label: "১ দিনের বাচ্চা (Day-Old Chicks)" },
+    { value: "5", label: "ভুট্টা (Corn)" },
+    { value: "6", label: "মুরগি (Poultry)" },
+    { value: "7", label: "ঔষধ ও ভ্যাকসিন (Medicine)" },
   ]);
 
   const [unitOptions, setUnitOptions] = useState<SelectOption[]>([
     { value: "1", label: "বস্তা (Bag)" },
     { value: "2", label: "কেজি (Kg)" },
-    { value: "3", label: "পিস (Piece)" },
-    { value: "4", label: "হালি (Hali)" },
-    { value: "5", label: "খাঁচা / ট্রে (Tray)" },
-    { value: "6", label: "বোতল (Bottle)" },
+    { value: "3", label: "গ্রাম (Gram)" },
+    { value: "4", label: "পিস (Pcs)" },
+    { value: "5", label: "হালি (Hali)" },
+    { value: "6", label: "খাঁচা (Tray)" },
+    { value: "7", label: "ডজন (Dozen)" },
+    { value: "8", label: "বোতল (Bottle)" },
+    { value: "9", label: "মণ (Mon)" },
   ]);
 
   const isChickenCategory = useMemo(() => {
-    if (String(categoryId) === "4") return true;
     const matched = categoryOptions.find((c) => String(c.value) === String(categoryId));
     const lbl = (matched?.label || "").toLowerCase();
-    return lbl.includes("মুরগি") || lbl.includes("chicken") || lbl.includes("poultry");
+    if (!lbl) return String(categoryId) === "6";
+    if (lbl.includes("ফিড") || lbl.includes("feed")) return false;
+    return lbl.includes("মুরগি") || lbl.includes("বাচ্চা") || lbl.includes("chicken") || lbl.includes("chick");
   }, [categoryId, categoryOptions]);
 
   const selectedFlock = useMemo(
@@ -168,19 +174,24 @@ export function AddProductModal({
 
   // Auto-switch default unit & pre-select shed when category changes
   useEffect(() => {
-    if (categoryId === "2") {
-      setUnitId("3"); // Piece for eggs
+    const matchedCat = categoryOptions.find((c) => String(c.value) === String(categoryId));
+    const catLbl = (matchedCat?.label || "").toLowerCase();
+    if (catLbl.includes("ডিম") || catLbl.includes("egg")) {
+      const pieceU = unitOptions.find((u) => u.label.toLowerCase().includes("পিস") || u.label.toLowerCase().includes("pcs"));
+      if (pieceU) setUnitId(String(pieceU.value));
       setSelectedFlockId("");
-    } else if (categoryId === "3") {
-      setUnitId("2"); // Kg for fish
+    } else if (catLbl.includes("ফিড") || catLbl.includes("feed") || catLbl.includes("ভুট্টা") || catLbl.includes("corn")) {
+      const bagU = unitOptions.find((u) => u.label.toLowerCase().includes("বস্তা") || u.label.toLowerCase().includes("bag"));
+      if (bagU) setUnitId(String(bagU.value));
       setSelectedFlockId("");
     } else if (isChickenCategory) {
-      setUnitId("3"); // Piece for chicken
+      const pieceU = unitOptions.find((u) => u.label.toLowerCase().includes("পিস") || u.label.toLowerCase().includes("pcs"));
+      if (pieceU) setUnitId(String(pieceU.value));
       if (chickenSheds.length > 0 && !selectedFlockId) {
         applyShedSelection(chickenSheds[0]);
       }
     }
-  }, [categoryId, isChickenCategory, chickenSheds]);
+  }, [categoryId, isChickenCategory, chickenSheds, categoryOptions, unitOptions]);
 
   // Reset form when modal opens
   useEffect(() => {

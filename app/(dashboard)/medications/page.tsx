@@ -21,7 +21,9 @@ import {
   Syringe,
   AlertCircle,
 } from "lucide-react";
-import { formatBdDate } from "@/lib/utils";
+import Link from "next/link";
+import { formatBdDate, formatBdCurrency } from "@/lib/utils";
+import { Package, ShoppingBag, ShoppingCart } from "lucide-react";
 import {
   CustomDatePicker,
   CustomSelect,
@@ -119,7 +121,18 @@ export default function MedicationsPage() {
   const [hasLoaded, setHasLoaded] = useState(false);
   const [items, setItems] = useState<MedicationItem[]>([]);
   const [applications, setApplications] = useState<MedicationApplication[]>([]);
-  const [activeTab, setActiveTab] = useState<"ALL" | "POULTRY" | "TODAY">("ALL");
+  const [medicineStock, setMedicineStock] = useState<Array<{
+    id: number;
+    product_name: string;
+    product_code: string;
+    quantity: number;
+    unit: string;
+    cost_price: number;
+    sell_price: number;
+    stock_value: number;
+    category: string;
+  }>>([]);
+  const [activeTab, setActiveTab] = useState<"ALL" | "POULTRY" | "TODAY" | "STOCK">("ALL");
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
@@ -197,6 +210,7 @@ export default function MedicationsPage() {
         if (json.status === "success") {
           if (Array.isArray(json.data)) setItems(json.data);
           if (Array.isArray(json.applications)) setApplications(json.applications);
+          if (Array.isArray(json.medicine_stock)) setMedicineStock(json.medicine_stock);
         }
       }
 
@@ -618,6 +632,16 @@ export default function MedicationsPage() {
           >
             প্রয়োগকৃত ইতিহাস ({poultryCount})
           </button>
+          <button
+            onClick={() => setActiveTab("STOCK")}
+            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
+              activeTab === "STOCK"
+                ? "bg-amber-600 text-white shadow-xs"
+                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
+            }`}
+          >
+            ওষুধের লাইভ স্টক ({medicineStock.length})
+          </button>
         </div>
 
         <div className="relative w-full sm:w-64">
@@ -632,7 +656,78 @@ export default function MedicationsPage() {
         </div>
       </div>
 
-      {/* 4. Desktop Medications Table */}
+      {/* 4. Desktop Medications Table / Medicine Stock Table */}
+      {activeTab === "STOCK" ? (
+        <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
+          <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50">
+            <div className="flex items-center gap-2 text-xs font-extrabold text-[#1e3a5f] dark:text-sky-300">
+              <Package className="w-4 h-4 text-amber-600" />
+              <span>ওষুধ ও ভ্যাকসিনের লাইভ মজুত তালিকা (ক্রয় ও বিক্রয়ের সাথে স্বয়ংক্রিয় সমন্বিত)</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <Link
+                href="/products"
+                className="px-3 py-1.5 rounded-xl border border-[#1e3a5f] text-[#1e3a5f] dark:text-sky-300 text-xs font-bold flex items-center gap-1"
+              >
+                <Package className="w-3.5 h-3.5" /> পণ্য ও স্টক তালিকা
+              </Link>
+              <Link
+                href="/purchases"
+                className="px-3 py-1.5 rounded-xl bg-[#1e3a5f] text-white text-xs font-bold flex items-center gap-1"
+              >
+                <ShoppingBag className="w-3.5 h-3.5" /> ওষুধ ক্রয়
+              </Link>
+              <Link
+                href="/sales-portal?tab=MEDICINE"
+                className="px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold flex items-center gap-1"
+              >
+                <ShoppingCart className="w-3.5 h-3.5" /> ওষুধ বিক্রয়
+              </Link>
+            </div>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold">
+                  <th className="p-3 text-center w-12">#</th>
+                  <th className="p-3">ওষুধের নাম</th>
+                  <th className="p-3 text-center">বর্তমান স্টক</th>
+                  <th className="p-3 text-right">ক্রয় দর</th>
+                  <th className="p-3 text-right">বিক্রয় দর</th>
+                  <th className="p-3 text-right">মোট স্টক মূল্য</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {medicineStock.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="p-8 text-center text-slate-400 font-bold">
+                      কোনো ওষুধ পণ্য ডাটাবেজে নেই। &quot;পণ্য ও স্টক তালিকা&quot; বা &quot;ক্রয়&quot; থেকে যুক্ত করুন।
+                    </td>
+                  </tr>
+                ) : (
+                  medicineStock.map((m, i) => (
+                    <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="p-3 text-center font-bold text-slate-400">{i + 1}</td>
+                      <td className="p-3">
+                        <div className="font-bold text-slate-900 dark:text-white">{m.product_name}</div>
+                        <div className="text-[10px] font-mono text-slate-400">{m.product_code}</div>
+                      </td>
+                      <td className="p-3 text-center">
+                        <span className="px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-300 font-extrabold">
+                          {m.quantity} {m.unit}
+                        </span>
+                      </td>
+                      <td className="p-3 text-right font-mono">{formatBdCurrency(m.cost_price)}</td>
+                      <td className="p-3 text-right font-mono font-bold text-[#1e3a5f] dark:text-sky-400">{formatBdCurrency(m.sell_price)}</td>
+                      <td className="p-3 text-right font-mono font-black">{formatBdCurrency(m.stock_value)}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : (
       <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         {/* Desktop View: Full Table */}
         <div className="hidden md:block overflow-x-auto">
@@ -964,6 +1059,7 @@ export default function MedicationsPage() {
           pageSizeOptions={[20, 50, 100, 200, 500]}
         />
       </div>
+      )}
 
       {/* 5. MODAL: ADD / EDIT MEDICATION SCHEDULE */}
       {isModalOpen && (

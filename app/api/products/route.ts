@@ -223,6 +223,63 @@ export async function POST(req: NextRequest) {
       },
     });
 
+    // Ensure Feed products get a linked feed_products record, and Chick/Poultry products sync with poultry_flocks
+    try {
+      const catRow = await prisma.categories.findUnique({
+        where: { id: finalCategoryId },
+        select: { category_name: true },
+      });
+      const catLower = (catRow?.category_name || "").toLowerCase();
+      const nameLower = product_name.trim().toLowerCase();
+      const isFeedCat = catLower.includes("ফিড") || catLower.includes("feed") || nameLower.includes("ফিড") || nameLower.includes("feed");
+      const isChickCat =
+        !isFeedCat &&
+        !surface_finish &&
+        (catLower.includes("বাচ্চা") ||
+          catLower.includes("chick") ||
+          catLower.includes("মুরগি") ||
+          catLower.includes("poultry"));
+
+      if (isFeedCat) {
+        const isFish = catLower.includes("fish") || catLower.includes("মাছ") || nameLower.includes("মাছ") || nameLower.includes("fish");
+        const weightMatch = product_name.trim().match(/(\d+(?:\.\d+)?)\s*(?:কেজি|kg)/i);
+        const bagWeightKg = weightMatch ? Number(weightMatch[1]) : isFish ? 25 : 50;
+        await prisma.feed_products.create({
+          data: {
+            product_id: newProduct.id,
+            feed_type: isFish ? "Fish Feed" : "Poultry Feed",
+            target_type: isFish ? "FISH" : "POULTRY",
+            bag_weight_kg: bagWeightKg,
+            user_id: BigInt(userId),
+          },
+        });
+      } else if (isChickCat) {
+        const qtyInt = Math.max(0, Math.round(parseFloat(String(quantity || "0")) || 0));
+        const flockCode = finalCodes[0] || `CHK-${Date.now().toString().slice(-4)}`;
+        const createdFlock = await prisma.poultry_flocks.create({
+          data: {
+            flock_code: flockCode,
+            shed_name: catRow?.category_name || "বাচ্চা ও মুরগি স্টক",
+            breed: product_name.trim(),
+            flock_purpose: "CHICK_TRADING",
+            cost_price_per_bird: Number(cost_price || 0) || 0,
+            sell_price_per_bird: Number(sell_price || 0) || 0,
+            initial_chicks_count: qtyInt,
+            current_birds_count: qtyInt,
+            housing_date: new Date(),
+            status: "ACTIVE",
+            feed_consumed_kg: 0,
+            total_expenses: 0,
+            user_id: BigInt(userId),
+          },
+        });
+        await prisma.products.update({
+          where: { id: newProduct.id },
+          data: { surface_finish: `FLOCK:${createdFlock.id}`, grade: "CHICK" },
+        });
+      }
+    } catch {}
+
     try {
       await recordActivity({
         req,

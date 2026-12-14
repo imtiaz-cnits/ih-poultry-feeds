@@ -320,7 +320,7 @@ export default function ChickenManagementPage() {
       setLoading(true);
       const [flocksRes, suppRes] = await Promise.all([
         fetch("/api/egg/flocks"),
-        fetch("/api/suppliers"),
+        fetch("/api/suppliers?status=ACTIVE"),
       ]);
 
       const [flocksJson, suppJson] = await Promise.all([

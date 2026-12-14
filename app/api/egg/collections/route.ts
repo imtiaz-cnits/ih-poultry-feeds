@@ -40,6 +40,7 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const {
+      product_id,
       total_collected,
       quantity_pieces,
       unit = "piece",
@@ -67,6 +68,7 @@ export async function POST(req: NextRequest) {
     }
 
     const result = await addUnifiedEggCollection({
+      productId: product_id || null,
       quantityPieces: totalPieces,
       flockId: flock_id || null,
       date: date ? new Date(date) : new Date(),
@@ -106,13 +108,14 @@ export async function PUT(req: NextRequest) {
     }
 
     const body = await req.json();
-    const { total_pieces, sell_price, note } = body;
+    const { product_id, total_pieces, sell_price, note } = body;
 
     const piecesNum = Math.max(0, Math.floor(Number(total_pieces ?? 0)));
     const priceNum =
       sell_price !== undefined && sell_price !== "" ? Number(sell_price) : undefined;
 
     const result = await adjustUnifiedEggStock({
+      productId: product_id || null,
       totalPieces: piecesNum,
       sellPrice: priceNum,
       note: note || null,

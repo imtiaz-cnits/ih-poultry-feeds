@@ -133,6 +133,7 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const {
       category = "POULTRY",
+      product_id,
       supplier_id,
       unit,
       amount,
@@ -164,12 +165,15 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Unit conversion: support bag (বস্তা), kg (কেজি), gram (গ্রাম)
+    // Unit conversion: support bag (বস্তা), mon/maund (মণ = 40 kg), kg (কেজি), gram (গ্রাম)
     let bags = 0;
     let totalKg = 0;
     const unitLower = String(unit || "bag").toLowerCase();
 
-    if (unitLower === "kg" || unitLower === "কেজি") {
+    if (unitLower === "mon" || unitLower === "maund" || unitLower === "মণ") {
+      totalKg = rawAmount * 40;
+      bags = bagWeight > 0 ? totalKg / bagWeight : totalKg;
+    } else if (unitLower === "kg" || unitLower === "কেজি") {
       totalKg = rawAmount;
       bags = bagWeight > 0 ? totalKg / bagWeight : totalKg;
     } else if (unitLower === "gram" || unitLower === "গ্রাম" || unitLower === "gm") {
@@ -194,7 +198,12 @@ export async function POST(req: NextRequest) {
         throw new Error("নির্বাচিত সরবরাহকারী খুঁজে পাওয়া যায়নি");
       }
 
-      const product = await ensureFeedProductByCategory(tx, feedCat, bagWeight, costPerBag, userId);
+      let product = product_id
+        ? await tx.products.findUnique({ where: { id: BigInt(product_id) } })
+        : null;
+      if (!product || product.status === "deleted") {
+        product = await ensureFeedProductByCategory(tx, feedCat, bagWeight, costPerBag, userId);
+      }
 
       let feedBu = await tx.business_units.findUnique({ where: { code: "FEED" } });
       if (!feedBu) {
@@ -215,7 +224,9 @@ export async function POST(req: NextRequest) {
       const effectiveDue = Number(Math.max(0, totalBill - effectivePaid).toFixed(2));
 
       const unitDisplay =
-        unitLower === "kg" || unitLower === "কেজি"
+        unitLower === "mon" || unitLower === "maund" || unitLower === "মণ"
+          ? `${rawAmount} মণ`
+          : unitLower === "kg" || unitLower === "কেজি"
           ? `${rawAmount} কেজি`
           : unitLower === "gram" || unitLower === "গ্রাম" || unitLower === "gm"
           ? `${rawAmount} গ্রাম`
@@ -457,7 +468,10 @@ export async function PUT(req: NextRequest) {
     let newBags = 0;
     let newTotalKg = 0;
     const unitLower = String(unit || "bag").toLowerCase();
-    if (unitLower === "kg" || unitLower === "কেজি") {
+    if (unitLower === "mon" || unitLower === "maund" || unitLower === "মণ") {
+      newTotalKg = rawAmount * 40;
+      newBags = bagWeight > 0 ? newTotalKg / bagWeight : newTotalKg;
+    } else if (unitLower === "kg" || unitLower === "কেজি") {
       newTotalKg = rawAmount;
       newBags = bagWeight > 0 ? newTotalKg / bagWeight : newTotalKg;
     } else if (unitLower === "gram" || unitLower === "গ্রাম" || unitLower === "gm") {
@@ -562,7 +576,9 @@ export async function PUT(req: NextRequest) {
       });
 
       const unitDisplay =
-        unitLower === "kg" || unitLower === "কেজি"
+        unitLower === "mon" || unitLower === "maund" || unitLower === "মণ"
+          ? `${rawAmount} মণ`
+          : unitLower === "kg" || unitLower === "কেজি"
           ? `${rawAmount} কেজি`
           : unitLower === "gram" || unitLower === "গ্রাম" || unitLower === "gm"
           ? `${rawAmount} গ্রাম`

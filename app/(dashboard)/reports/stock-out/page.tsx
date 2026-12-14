@@ -519,30 +519,24 @@ export default function StockOutReportPage() {
       </div>
 
       {/* DEDICATED PRINT-ONLY LAYOUT (Strict 10px margin, heading details & tables only) */}
-      <div className="print-only text-black bg-white">
-        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3">
-          <div className="flex justify-between items-start gap-3">
-            <div className="flex items-center gap-3">
-              <BrandPrintLogo size="md" />
-              <div>
-                <h1 className="text-lg font-black tracking-tight text-[#1e3a5f] m-0">
-                  IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
-                </h1>
-                <p className="text-[10.5px] text-slate-600 font-medium m-0">
-                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
-                </p>
-                <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
-                  Stock-Out & Low Inventory Warning Report
-                </h2>
-              </div>
-            </div>
-            <div className="text-right text-[10px] text-slate-600">
-              <p suppressHydrationWarning>
-                Printed: {new Date().toLocaleDateString("en-GB")} {new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-              </p>
-              <p>Filter: <strong className="text-slate-900">{activeTab === "all" ? "All Warnings" : activeTab === "out_of_stock" ? "Out of Stock" : "Low Stock"}</strong></p>
-              <p>Items Listed: <strong className="text-slate-900">{products.length}</strong></p>
-            </div>
+      <div className="print-only print-flex text-black bg-white">
+        <div>
+        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3 text-center space-y-0.5">
+          <div className="flex justify-center">
+            <BrandPrintLogo size="lg" />
+          </div>
+          <p className="text-[10.5px] text-slate-600 font-medium m-0">
+            মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
+          </p>
+          <h2 className="text-xs font-bold text-slate-800 m-0 uppercase tracking-wider">
+            Stock-Out &amp; Low Inventory Warning Report
+          </h2>
+          <div className="flex justify-center gap-4 text-[10px] text-slate-600">
+            <span suppressHydrationWarning>
+              Printed: {new Date().toLocaleDateString("en-GB")} {new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+            <span>Filter: <strong className="text-slate-900">{activeTab === "all" ? "All Warnings" : activeTab === "out_of_stock" ? "Out of Stock" : "Low Stock"}</strong></span>
+            <span>Items Listed: <strong className="text-slate-900">{products.length}</strong></span>
           </div>
         </div>
 
@@ -589,9 +583,10 @@ export default function StockOutReportPage() {
             </tr>
           </tfoot>
         </table>
+        </div>
 
         {/* Signatures */}
-        <div className="flex justify-between items-end mt-12 pt-6 text-[10px] text-slate-600">
+        <div className="flex justify-between items-end mt-auto pt-8 break-inside-avoid text-[10px] text-slate-600">
           <div className="text-center">
             <div className="w-36 border-t border-slate-400 mb-1"></div>
             <span>Prepared By</span>

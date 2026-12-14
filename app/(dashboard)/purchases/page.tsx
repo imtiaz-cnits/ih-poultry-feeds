@@ -1,5 +1,6 @@
 "use client";
 import { BrandPrintLogo } from "@/components/brand-print-logo";
+import { PrintModalPortal } from "@/components/print-modal-portal";
 
 import { useEffect, useState } from "react";
 import {
@@ -23,7 +24,7 @@ import {
 import Link from "next/link";
 import Image from "next/image";
 import { formatBdCurrency, formatBdDate } from "@/lib/utils";
-import { formatBoxAndPcs, formatTileOrItemQty } from "@/lib/tiles-calculator";
+import { formatBoxAndPcs, formatTileOrItemQty, formatUnitBangla } from "@/lib/tiles-calculator";
 import { CustomDatePicker } from "@/components/ui/date-picker";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { useToast } from "@/components/ui/toast";
@@ -45,22 +46,23 @@ interface PurchaseItem {
   category?: string | null;
 }
 
-function getProductCategoryType(p: { product_name?: string; category?: string }): "EGGS" | "FISH" | "CHICKEN" | "FEED" | "OTHER" {
+function getProductCategoryType(p: { product_name?: string; category?: string }): "EGGS" | "FISH" | "CHICKEN" | "FEED" | "CORN" | "OTHER" {
   const name = (p.product_name || "").toLowerCase();
   const cat = (p.category || "").toLowerCase();
+  if (name.includes("feed") || name.includes("ফিড") || name.includes("খাবার") || cat.includes("feed")) return "FEED";
+  if (name.includes("corn") || name.includes("maize") || name.includes("ভুট্টা") || cat.includes("corn") || cat.includes("ভুট্টা")) return "CORN";
   if (name.includes("dim") || name.includes("ডিম") || cat.includes("egg") || cat.includes("ডিম")) return "EGGS";
   if (name.includes("mach") || name.includes("মাছ") || name.includes("fish") || cat.includes("fish") || cat.includes("মাছ")) return "FISH";
-  if (name.includes("murgi") || name.includes("মুরগি") || name.includes("বাচ্চা") || name.includes("chick") || name.includes("poultry") || cat.includes("chicken") || cat.includes("poultry")) return "CHICKEN";
-  if (name.includes("feed") || name.includes("ফিড") || name.includes("খাবার") || cat.includes("feed")) return "FEED";
+  if (name.includes("murgi") || name.includes("মুরগি") || name.includes("বাচ্চা") || name.includes("chick") || cat.includes("chicken") || cat.includes("chick") || cat.includes("poultry")) return "CHICKEN";
   return "OTHER";
 }
 
-function getAllowedUnits(type: "EGGS" | "FISH" | "CHICKEN" | "FEED" | "OTHER", defaultUnit?: string): string[] {
-  if (type === "EGGS") return ["পিস", "হালি", "খাঁচা"];
+function getAllowedUnits(type: "EGGS" | "FISH" | "CHICKEN" | "FEED" | "CORN" | "OTHER", defaultUnit?: string): string[] {
+  if (type === "EGGS") return ["পিস", "হালি", "ডজন", "খাঁচা"];
   if (type === "FISH") return ["কেজি", "মণ", "গ্রাম", "পিস"];
-  if (type === "CHICKEN") return ["পিস"];
-  if (type === "FEED") return ["বস্তা", "কেজি", "গ্রাম"];
-  return [defaultUnit || "Pcs"];
+  if (type === "CHICKEN") return ["পিস", "কেজি"];
+  if (type === "FEED" || type === "CORN") return ["বস্তা", "মণ", "কেজি", "গ্রাম"];
+  return [defaultUnit || "পিস", "বস্তা", "মণ", "কেজি", "গ্রাম", "বোতল", "পিস"].filter((v, i, a) => a.indexOf(v) === i);
 }
 
 interface Purchase {
@@ -106,6 +108,7 @@ interface Supplier {
   company: string;
   mobile: string;
   purchase_payable_amount: number;
+  supplier_status?: string;
 }
 
 interface Product {
@@ -169,18 +172,20 @@ export default function PurchasesPage() {
   const [tempCost, setTempCost] = useState("");
 
   const getProductUnitOptions = (prodName: string, category?: string | null, defaultUnit?: string): string[] => {
-    const name = (prodName || "").toLowerCase();
-    const cat = (category || "").toLowerCase();
-    if (name.includes("dim") || name.includes("ডিম") || cat.includes("egg") || cat.includes("ডিম")) {
-      return ["পিস", "হালি", "খাঁচা"];
+    const type = getProductCategoryType({ product_name: prodName, category: category || "" });
+    if (type === "FEED" || type === "CORN") {
+      return ["বস্তা", "মণ", "কেজি", "গ্রাম"];
     }
-    if (name.includes("mach") || name.includes("মাছ") || name.includes("fish") || cat.includes("fish") || cat.includes("মাছ")) {
+    if (type === "EGGS") {
+      return ["পিস", "হালি", "ডজন", "খাঁচা"];
+    }
+    if (type === "FISH") {
       return ["কেজি", "মণ", "গ্রাম", "পিস"];
     }
-    if (name.includes("murgi") || name.includes("মুরগি") || name.includes("chicken") || name.includes("বাচ্চা") || cat.includes("chicken") || cat.includes("মুরগি") || cat.includes("poultry")) {
-      return ["পিস"];
+    if (type === "CHICKEN") {
+      return ["পিস", "কেজি"];
     }
-    return [defaultUnit || "Pcs", "কেজি", "গ্রাম", "বস্তা", "পিস"].filter((v, i, a) => a.indexOf(v) === i);
+    return [formatUnitBangla(defaultUnit || "পিস"), "মণ", "কেজি", "গ্রাম", "বস্তা", "বোতল", "পিস"].filter((v, i, a) => a.indexOf(v) === i);
   };
 
   const handleUpdateRowQty = (index: number, newQty: number) => {
@@ -512,19 +517,56 @@ export default function PurchasesPage() {
           items: newItems.map((i) => {
             const catType = getProductCategoryType({ product_name: i.product_name, category: i.category || undefined });
             const selUnit = (i.unit || "").trim();
+            const selUnitLower = selUnit.toLowerCase();
             let effQty = i.quantity;
             let effCost = i.cost_price;
 
             if (catType === "EGGS") {
-              if (selUnit === "হালি" || selUnit.toLowerCase() === "hali") {
+              if (selUnit === "হালি" || selUnitLower === "hali") {
                 effQty = i.quantity * 4;
                 effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price / 4;
-              } else if (selUnit === "খাঁচা" || selUnit.toLowerCase() === "tray" || selUnit.toLowerCase() === "khacha") {
+              } else if (selUnit === "ডজন" || selUnitLower === "dozen") {
+                effQty = i.quantity * 12;
+                effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price / 12;
+              } else if (selUnit === "খাঁচা" || selUnitLower === "tray" || selUnitLower === "khacha") {
                 effQty = i.quantity * 30;
                 effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price / 30;
               }
+            } else if (catType === "FEED" || catType === "CORN") {
+              const weightMatch = (i.product_name || "").match(/(\d+)\s*(?:কেজি|kg)/i);
+              const bagWeightKg = weightMatch ? Number(weightMatch[1]) : 50;
+              const matchedProd = products.find((x) => Number(x.id) === Number(i.product_id));
+              const dbUnitLower = String(matchedProd?.unit || "").toLowerCase();
+              const isBagStock = dbUnitLower.includes("bag") || dbUnitLower.includes("বস্তা") || !dbUnitLower.includes("kg");
+
+              if (isBagStock) {
+                if (selUnit === "মণ" || selUnitLower === "mon" || selUnitLower === "maund") {
+                  effQty = Number(((i.quantity * 40) / bagWeightKg).toFixed(3));
+                  effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price;
+                } else if (selUnit === "কেজি" || selUnitLower === "kg") {
+                  effQty = Number((i.quantity / bagWeightKg).toFixed(3));
+                  effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price;
+                } else if (selUnit === "গ্রাম" || selUnitLower === "gram") {
+                  effQty = Number((i.quantity / 1000 / bagWeightKg).toFixed(3));
+                  effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price;
+                }
+              } else {
+                if (selUnit === "মণ" || selUnitLower === "mon" || selUnitLower === "maund") {
+                  effQty = i.quantity * 40;
+                  effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price / 40;
+                } else if (selUnit === "বস্তা" || selUnitLower === "bag") {
+                  effQty = i.quantity * bagWeightKg;
+                  effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price / bagWeightKg;
+                } else if (selUnit === "গ্রাম" || selUnitLower === "gram") {
+                  effQty = i.quantity / 1000;
+                  effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price * 1000;
+                }
+              }
             } else if (catType === "FISH") {
-              if (selUnit === "গ্রাম" || selUnit.toLowerCase() === "gram") {
+              if (selUnit === "মণ" || selUnitLower === "mon" || selUnitLower === "maund") {
+                effQty = i.quantity * 40;
+                effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price / 40;
+              } else if (selUnit === "গ্রাম" || selUnitLower === "gram") {
                 effQty = i.quantity / 1000;
                 effCost = effQty > 0 ? (i.cost_price * i.quantity) / effQty : i.cost_price * 1000;
               }
@@ -534,6 +576,9 @@ export default function PurchasesPage() {
               product_id: i.product_id,
               quantity: effQty,
               cost_price: effCost,
+              input_quantity: i.quantity,
+              input_unit: selUnit || "পিস",
+              input_cost_price: i.cost_price,
               subtotal: i.cost_price * i.quantity,
             };
           }),
@@ -922,11 +967,13 @@ export default function PurchasesPage() {
                   <div className="flex items-center gap-1.5 w-full min-w-0">
                     <div className="flex-1 min-w-0">
                       <CustomSelect
-                        options={suppliers.map((s) => ({
-                          value: s.id,
-                          label: `${s.name} (${s.company})`,
-                          subLabel: `Due: ৳${s.purchase_payable_amount}`,
-                        }))}
+                        options={suppliers
+                          .filter((s) => (s.supplier_status || "ACTIVE") !== "CLOSED" || String(s.id) === selectedSupplierId)
+                          .map((s) => ({
+                            value: s.id,
+                            label: `${s.name} (${s.company})`,
+                            subLabel: `Due: ৳${s.purchase_payable_amount}`,
+                          }))}
                         value={selectedSupplierId}
                         onChange={(val) => setSelectedSupplierId(String(val))}
                         placeholder="সরবরাহকারী নির্বাচন করুন..."
@@ -979,14 +1026,22 @@ export default function PurchasesPage() {
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-12 gap-2">
                   <div className="sm:col-span-5 space-y-1">
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
-                      পণ্য নির্বাচন করুন <span className="text-red-500">*</span>
-                    </label>
+                    <div className="flex items-center justify-between gap-2">
+                      <label className="block text-xs font-bold text-slate-700 dark:text-slate-300">
+                        পণ্য নির্বাচন করুন <span className="text-red-500">*</span>
+                      </label>
+                      <Link
+                        href="/products"
+                        className="text-[11px] font-bold text-[#1e3a5f] dark:text-sky-400 hover:underline flex items-center gap-0.5"
+                      >
+                        পণ্য তালিকা / এডিট <ArrowRight className="w-3 h-3" />
+                      </Link>
+                    </div>
                     <div className="flex items-center gap-1.5 w-full min-w-0">
                       <div className="flex-1 min-w-0">
                         <CustomSelect
                           options={products.map((p) => {
-                            const stockDisplay = `${p.quantity} ${p.unit || "পিস"}`;
+                            const stockDisplay = `${p.quantity} ${formatUnitBangla(p.unit || "পিস")}`;
                             const codeStr = p.primary_code ? ` • ${p.primary_code}` : "";
                             const brandStr = p.brand && p.brand !== "N/A" ? ` • ${p.brand}` : "";
                             return {
@@ -1265,70 +1320,41 @@ export default function PurchasesPage() {
       )}
 
       {/* 6. VIEW & PRINT PURCHASE VOUCHER MODAL */}
-      {selectedPurchase && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col print:border-none print:shadow-none print:max-w-none">
-            <div className="print:hidden bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
-              <div className="flex items-center gap-2">
-                <FileText className="w-5 h-5 text-white" />
-                <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
-                  Purchase Voucher: {selectedPurchase.purchase_id}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="h-[30px] w-full text-center px-3 rounded-lg bg-[#132642] hover:bg-[#0f1f38] text-white text-xs font-bold flex items-center gap-1 cursor-pointer transition-colors"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Voucher</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedPurchase(null)}
-                  className="w-[28px] h-[28px] rounded-full bg-[#dc2626] hover:bg-red-700 text-white flex items-center justify-center cursor-pointer transition-colors shadow-xs"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            <div data-print-modal="true" className="flex-1 overflow-y-auto p-6 space-y-4 print:p-0">
+      {selectedPurchase && (() => {
+        const voucherSheet = (
+          <div className="bg-white text-slate-900 space-y-4 flex flex-col justify-between print:min-h-[calc(297mm-16mm)]">
+            <div className="space-y-4">
               {/* Voucher Header */}
               <div className="text-center pb-3 border-b-2 border-[#1e3a5f]">
                 <div className="flex justify-center mb-1.5">
-                  <BrandPrintLogo size="md" />
+                  <BrandPrintLogo size="lg" />
                 </div>
-                <h2 className="text-lg font-black tracking-wider uppercase text-[#1e3a5f] dark:text-sky-400">
-                  IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
-                </h2>
                 <p className="text-[11px] text-slate-600">মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪</p>
-                <h3 className="text-xs font-bold uppercase tracking-wider mt-1 text-slate-700 dark:text-slate-300">
+                <h3 className="text-xs font-bold uppercase tracking-wider mt-1 text-[#1e3a5f]">
                   পণ্য গ্রহণ ও ক্রয় ভাউচার
                 </h3>
               </div>
 
               {/* Meta */}
-              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 dark:bg-[#1e293b] p-3 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div className="grid grid-cols-2 gap-2 text-xs bg-slate-50 print:bg-white p-3 rounded-xl print:rounded-none border border-slate-200">
                 <div>
-                  <span className="text-slate-400 block text-[10px]">ক্রয় ভাউচার:</span>
+                  <span className="text-slate-500 block text-[10px]">ক্রয় ভাউচার:</span>
                   <strong className="font-mono">{selectedPurchase.purchase_id}</strong>
-                  <span className="text-slate-400 block text-[10px] mt-1">রেফারেন্স / চালান:</span>
+                  <span className="text-slate-500 block text-[10px] mt-1">রেফারেন্স / চালান:</span>
                   <span>{selectedPurchase.referance_no || "N/A"}</span>
                 </div>
                 <div>
-                  <span className="text-slate-400 block text-[10px]">সরবরাহকারী:</span>
+                  <span className="text-slate-500 block text-[10px]">সরবরাহকারী:</span>
                   <strong>{selectedPurchase.supplier?.name}</strong>
-                  <span className="text-slate-400 block text-[10px] mt-1">তারিখ:</span>
+                  <span className="text-slate-500 block text-[10px] mt-1">তারিখ:</span>
                   <span>{selectedPurchase.date}</span>
                 </div>
               </div>
 
               {/* Line Items */}
-              <div className="rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              <div className="rounded-xl print:rounded-none border border-slate-300 overflow-hidden print:overflow-visible">
                 <table className="w-full text-left text-xs border-collapse">
-                  <thead className="bg-slate-100 dark:bg-[#1e293b] font-bold">
+                  <thead className="bg-[#1e3a5f] text-white font-bold">
                     <tr>
                       <th className="p-[10px]">পণ্যের বিবরণ</th>
                       <th className="p-[10px] text-center w-20">পরিমাণ</th>
@@ -1336,7 +1362,7 @@ export default function PurchasesPage() {
                       <th className="p-[10px] text-right w-28">মোট টাকা</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tbody className="divide-y divide-slate-200">
                     {selectedPurchase.details.map((d) => (
                       <tr key={d.id}>
                         <td className="p-[10px] font-medium break-words">
@@ -1356,18 +1382,18 @@ export default function PurchasesPage() {
               </div>
 
               {/* Financial Summary */}
-              <div className="bg-slate-50 dark:bg-[#1e293b] p-3 rounded-xl space-y-1 text-xs">
+              <div className="bg-slate-50 print:bg-white border border-slate-200 p-3 rounded-xl print:rounded-none space-y-1 text-xs">
                 <div className="flex justify-between">
                   <span>সাবটোটাল:</span>
                   <strong>{formatBdCurrency(selectedPurchase.grand_subtotal)}</strong>
                 </div>
                 {selectedPurchase.delivery_charge > 0 && (
-                  <div className="flex justify-between text-slate-500">
+                  <div className="flex justify-between text-slate-600">
                     <span>ডেলিভারি খরচ:</span>
                     <span>+{formatBdCurrency(selectedPurchase.delivery_charge)}</span>
                   </div>
                 )}
-                <div className="flex justify-between font-bold pt-1 border-t border-slate-200 dark:border-slate-800">
+                <div className="flex justify-between font-bold pt-1 border-t border-slate-200">
                   <span>সর্বমোট বিল:</span>
                   <span>
                     {formatBdCurrency(
@@ -1385,9 +1411,64 @@ export default function PurchasesPage() {
                 </div>
               </div>
             </div>
+
+            {/* Bottom Signatures */}
+            <div className="mt-auto pt-8 break-inside-avoid space-y-2.5 text-xs">
+              <div className="grid grid-cols-2 gap-10 pt-6 text-center font-semibold text-slate-700">
+                <div className="border-t border-dotted border-slate-500 pt-1">
+                  সরবরাহকারীর স্বাক্ষর
+                </div>
+                <div className="border-t border-dotted border-slate-500 pt-1">
+                  অনুমোদনকারীর স্বাক্ষর
+                </div>
+              </div>
+              <div className="text-center text-[10px] text-slate-400 pt-2 border-t border-dashed border-slate-200">
+                © {new Date().getFullYear()} IH POULTRY FEEDS (মেসার্স ইমাম হাসমী) | Software By: CodeNext IT
+              </div>
+            </div>
           </div>
-        </div>
-      )}
+        );
+
+        return (
+          <>
+            <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
+              <div className="w-full max-w-xl bg-white text-slate-900 rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] max-h-[90vh] flex flex-col">
+                <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+                  <div className="flex items-center gap-2">
+                    <FileText className="w-5 h-5 text-white" />
+                    <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
+                      Purchase Voucher: {selectedPurchase.purchase_id}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="h-[30px] text-center px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0f1f38] text-xs font-black flex items-center gap-1 cursor-pointer transition-colors"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Voucher</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedPurchase(null)}
+                      className="w-[28px] h-[28px] rounded-full bg-[#dc2626] hover:bg-red-700 text-white flex items-center justify-center cursor-pointer transition-colors shadow-xs"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-6">
+                  {voucherSheet}
+                </div>
+              </div>
+            </div>
+
+            <PrintModalPortal isOpen={true}>{voucherSheet}</PrintModalPortal>
+          </>
+        );
+      })()}
 
       {/* 7. DELETE CONFIRMATION MODAL */}
       <DeleteConfirmModal

@@ -6,13 +6,18 @@ import {
   recordCustomerEggExchange,
   deleteCustomerEggExchange,
   recordExcessEggPayoutToCustomer,
+  recordGeneralExchange,
+  deleteGeneralExchange,
+  isCashOnlyExchangeBlocked,
   parseTaggedMeta,
   getMonthKey,
   EggBarterUnit,
   CustomerEggExchangeMeta,
   CustomerEggSettlementMeta,
+  GeneralExchangeMeta,
 } from "@/lib/feed-egg-barter-service";
 import { getEggPerformanceAndProfitability } from "@/lib/egg-service";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 import { recordActivity } from "@/lib/audit-service";
 
 export const dynamic = "force-dynamic";
@@ -26,20 +31,46 @@ export async function GET(req: NextRequest) {
     const customerIdParam = searchParams.get("customer_id");
     const monthParam = searchParams.get("month") || getMonthKey(new Date());
 
-    const [customers, eggData] = await Promise.all([
+    const [customers, rawSuppliers, rawProducts, eggData] = await Promise.all([
       prisma.customers.findMany({
         orderBy: { id: "desc" },
-        select: {
-          id: true,
-          customer_id: true,
-          customer_name: true,
-          mobile: true,
-          address_details: true,
-          previous_due_amount: true,
+      }),
+      prisma.suppliers.findMany({
+        orderBy: { id: "desc" },
+      }),
+      prisma.products.findMany({
+        where: { status: "active" },
+        orderBy: { id: "desc" },
+        include: {
+          categories: { select: { category_name: true } },
+          units: { select: { unit_name: true } },
         },
       }),
       getEggPerformanceAndProfitability(),
     ]);
+
+    const activeSuppliers = rawSuppliers
+      .filter((s: any) => String(s.supplier_status || "ACTIVE").toUpperCase() !== "CLOSED" && !String(s.note || "").includes("[CLOSED]"))
+      .map((s) => ({
+        id: Number(s.id),
+        supplier_id: s.supplier_id,
+        name: s.name,
+        company: s.company,
+        mobile: s.mobile,
+        purchase_payable_amount: parseFloat(s.purchase_payable_amount || "0") || 0,
+      }));
+
+    const eligibleProducts = rawProducts
+      .filter((p) => !isCashOnlyExchangeBlocked(`${p.product_name} ${p.categories?.category_name || ""}`))
+      .map((p) => ({
+        id: Number(p.id),
+        product_name: p.product_name,
+        quantity: parseFloat(p.quantity || "0") || 0,
+        unit: formatUnitBangla(p.units?.unit_name || "পিস"),
+        cost_price: parseFloat(p.cost_price || "0") || 0,
+        sell_price: parseFloat(p.sell_price || "0") || 0,
+        category: p.categories?.category_name || "সাধারণ",
+      }));
 
     const customerIdNum =
       customerIdParam && customerIdParam !== "all" && !isNaN(Number(customerIdParam))
@@ -81,12 +112,14 @@ export async function GET(req: NextRequest) {
 
     const ledgerRows = await prisma.party_ledger_entries.findMany({
       where: {
-        party_type: "CUSTOMER",
-        reference_type: { in: ["CUSTOMER_EGG_EXCHANGE", "CUSTOMER_EGG_SETTLEMENT"] },
+        reference_type: {
+          in: ["CUSTOMER_EGG_EXCHANGE", "CUSTOMER_EGG_SETTLEMENT", "PRODUCT_EXCHANGE", "EXCHANGE"],
+        },
         ...(customerIdNum ? { customer_id: BigInt(customerIdNum) } : {}),
       },
       include: {
         customers: { select: { id: true, customer_name: true, mobile: true, address_details: true } },
+        suppliers: { select: { id: true, name: true, company: true, mobile: true } },
       },
       orderBy: { id: "desc" },
       take: 300,
@@ -141,11 +174,65 @@ export async function GET(req: NextRequest) {
         };
       });
 
+    const generalExchanges = ledgerRows
+      .filter((r) => r.reference_type === "PRODUCT_EXCHANGE" || r.reference_type === "EXCHANGE")
+      .map((r) => {
+        const meta = parseTaggedMeta<GeneralExchangeMeta>(r.note, "PEX_META");
+        const dateStr = r.date
+          ? new Date(r.date).toISOString().split("T")[0]
+          : r.created_at.toISOString().split("T")[0];
+        const partyType: "CUSTOMER" | "SUPPLIER" =
+          meta?.party_type || (r.party_type === "SUPPLIER" || r.supplier_id ? "SUPPLIER" : "CUSTOMER");
+        const partyId = partyType === "CUSTOMER" ? Number(r.customer_id || 0) : Number(r.supplier_id || 0);
+        const partyName =
+          partyType === "CUSTOMER"
+            ? r.customers?.customer_name || "N/A"
+            : r.suppliers?.name || "N/A";
+        const partyMobile =
+          partyType === "CUSTOMER" ? r.customers?.mobile || "" : r.suppliers?.mobile || "";
+        const rawNote = String(r.note || "");
+        const cleanNote = rawNote.replace(/\s*\|\s*\[PEX_META:[\s\S]*$/i, "").trim();
+
+        const givenText = meta?.given
+          ? `${meta.given.item_name} (${meta.given.qty} ${meta.given.unit}) — ৳${meta.given.total.toLocaleString()}`
+          : "—";
+        const receivedText = meta?.received
+          ? `${meta.received.item_name} (${meta.received.qty} ${meta.received.unit}) — ৳${meta.received.total.toLocaleString()}`
+          : "—";
+
+        return {
+          id: Number(r.id),
+          reference_no: r.reference_no || `PEX-${r.id}`,
+          party_type: partyType,
+          party_id: partyId,
+          party_name: partyName,
+          party_mobile: partyMobile,
+          party_company: partyType === "SUPPLIER" ? r.suppliers?.company || "" : "",
+          date: dateStr,
+          given_summary: givenText,
+          received_summary: receivedText,
+          given_total: meta?.given?.total ?? 0,
+          received_total: meta?.received?.total ?? 0,
+          cash_amount: meta?.cash_amount ?? 0,
+          cash_direction: meta?.cash_direction ?? "NONE",
+          payment_method: meta?.payment_method ?? "Cash",
+          debit: Number(r.debit || 0),
+          credit: Number(r.credit || 0),
+          balance_after: Number(r.balance || 0),
+          note: meta?.user_note || cleanNote,
+          clean_note: cleanNote,
+          meta,
+        };
+      });
+
     return NextResponse.json({
       status: "success",
       data: {
         overview,
         customers: overviews,
+        suppliers: activeSuppliers,
+        eligible_products: eligibleProducts,
+        general_exchanges: generalExchanges,
         daily_receipts: dailyReceipts,
         settlements,
         unified_egg_stock: eggData.unified_stock,
@@ -167,6 +254,57 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json();
     const { action } = body;
+
+    if (action === "GENERAL_EXCHANGE") {
+      const {
+        party_type,
+        party_id,
+        given,
+        received,
+        cash_amount,
+        cash_direction,
+        payment_method,
+        date,
+        note,
+      } = body;
+
+      if (!party_id) {
+        return NextResponse.json(
+          { status: "fail", message: "অনুগ্রহ করে কাস্টমার বা সরবরাহকারী নির্বাচন করুন" },
+          { status: 400 }
+        );
+      }
+
+      const res = await recordGeneralExchange({
+        partyType: party_type === "SUPPLIER" ? "SUPPLIER" : "CUSTOMER",
+        partyId: Number(party_id),
+        given: given || null,
+        received: received || null,
+        cashAmount: Number(cash_amount || 0),
+        cashDirection: cash_direction || "NONE",
+        paymentMethod: payment_method || "Cash",
+        date: date ? new Date(date) : new Date(),
+        note: note || undefined,
+        userId: authResult.user.id,
+      });
+
+      try {
+        await recordActivity({
+          req,
+          userId: authResult.user.id,
+          action: "CREATE",
+          module: "Exchange",
+          entityId: res.referenceNo,
+          description: `Recorded general exchange ${res.referenceNo} for ${party_type} #${party_id}`,
+        });
+      } catch {}
+
+      return NextResponse.json({
+        status: "success",
+        message: `বিনিময় (${res.referenceNo}) সফলভাবে সংরক্ষিত ও হিসাব সমন্বয় হয়েছে!`,
+        data: res,
+      });
+    }
 
     if (action === "PAYOUT_EXCESS") {
       const { customer_id, amount, payment_method, date, month, note } = body;
@@ -257,7 +395,21 @@ export async function DELETE(req: NextRequest) {
 
     const { searchParams } = new URL(req.url);
     const id = searchParams.get("id");
+    const type = searchParams.get("type");
     if (!id) return NextResponse.json({ status: "fail", message: "আইডি আবশ্যক" }, { status: 400 });
+
+    const entry = await prisma.party_ledger_entries.findUnique({
+      where: { id: BigInt(id) },
+      select: { reference_type: true },
+    });
+
+    if (type === "GENERAL" || (entry && entry.reference_type !== "CUSTOMER_EGG_EXCHANGE")) {
+      await deleteGeneralExchange(Number(id), authResult.user.id);
+      return NextResponse.json({
+        status: "success",
+        message: "বিনিময় রেকর্ড বাতিল ও স্টক/হিসাব পূর্বাবস্থায় ফেরত দেওয়া হয়েছে!",
+      });
+    }
 
     await deleteCustomerEggExchange(Number(id), authResult.user.id);
     return NextResponse.json({

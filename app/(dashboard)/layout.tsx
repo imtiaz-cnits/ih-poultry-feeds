@@ -51,8 +51,8 @@ export default function DashboardLayout({
   return (
     <div
       className={`${
-        isSalesPortal ? "h-[100dvh] overflow-hidden" : "min-h-screen"
-      } flex bg-slate-50 dark:bg-[#0b0f19] transition-colors`}
+        isSalesPortal ? "h-[100dvh] overflow-hidden print:h-auto print:overflow-visible" : "min-h-screen print:min-h-0"
+      } flex print:block bg-slate-50 dark:bg-[#0b0f19] print:bg-white transition-colors`}
     >
       {/* Sidebar: Expanded (195px) or Collapsed (70px) + Mobile Drawer */}
       <Sidebar
@@ -74,8 +74,8 @@ export default function DashboardLayout({
 
       {/* Main Content Area */}
       <div
-        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out ${
-          isSalesPortal ? "h-full min-h-0 overflow-hidden" : ""
+        className={`flex-1 flex flex-col min-w-0 transition-all duration-300 ease-in-out print:ml-0 print:bg-white ${
+          isSalesPortal ? "h-full min-h-0 overflow-hidden print:h-auto print:overflow-visible" : ""
         } ${
           isCollapsed ? "lg:ml-[70px]" : "lg:ml-[195px]"
         }`}
@@ -85,9 +85,9 @@ export default function DashboardLayout({
 
         {/* Page Content Viewport */}
         <main
-          className={`flex-1 transition-all ${
+          className={`flex-1 transition-all print:p-0 ${
             isSalesPortal
-              ? "min-h-0 flex flex-col overflow-hidden p-2 sm:p-2.5 lg:p-3"
+              ? "min-h-0 flex flex-col overflow-hidden p-2 sm:p-2.5 lg:p-3 print:block print:overflow-visible"
               : "p-2.5 sm:p-4 md:p-6"
           }`}
         >

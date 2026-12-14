@@ -1072,6 +1072,7 @@ export async function ensureUnifiedEggProduct(
  * Add collected eggs directly to the single unified egg stock row (e.g. 5000 + 1000 = 6000)
  */
 export async function addUnifiedEggCollection(params: {
+  productId?: bigint | number | null;
   quantityPieces: number;
   date?: Date;
   note?: string | null;
@@ -1091,7 +1092,21 @@ export async function addUnifiedEggCollection(params: {
       (await tx.business_units.findUnique({ where: { code: "EGG" } })) ||
       (await tx.business_units.findUnique({ where: { code: "POULTRY" } }));
 
-    const master = await ensureUnifiedEggProduct(tx, userId);
+    let targetEgg: { id: bigint; quantity: number; sellPrice: number } | null = null;
+    if (params.productId && Number(params.productId) > 0) {
+      const specific = await tx.products.findUnique({
+        where: { id: BigInt(params.productId) },
+        select: { id: true, quantity: true, sell_price: true, status: true },
+      });
+      if (specific && specific.status === "active") {
+        targetEgg = {
+          id: specific.id,
+          quantity: Math.round(parseFloat(specific.quantity || "0") || 0),
+          sellPrice: parseFloat(specific.sell_price || "12") || 12,
+        };
+      }
+    }
+    const master = targetEgg || (await ensureUnifiedEggProduct(tx, userId));
 
     const stockRes = await recordStockMovement(
       {
@@ -1139,6 +1154,7 @@ export async function addUnifiedEggCollection(params: {
  * Adjust the unified egg stock directly (set exact pieces and/or sell price)
  */
 export async function adjustUnifiedEggStock(params: {
+  productId?: bigint | number | null;
   totalPieces: number;
   sellPrice?: number;
   note?: string | null;
@@ -1152,7 +1168,21 @@ export async function adjustUnifiedEggStock(params: {
       (await tx.business_units.findUnique({ where: { code: "EGG" } })) ||
       (await tx.business_units.findUnique({ where: { code: "POULTRY" } }));
 
-    const master = await ensureUnifiedEggProduct(tx, userId);
+    let targetEgg: { id: bigint; quantity: number; sellPrice: number } | null = null;
+    if (params.productId && Number(params.productId) > 0) {
+      const specific = await tx.products.findUnique({
+        where: { id: BigInt(params.productId) },
+        select: { id: true, quantity: true, sell_price: true, status: true },
+      });
+      if (specific && specific.status === "active") {
+        targetEgg = {
+          id: specific.id,
+          quantity: Math.round(parseFloat(specific.quantity || "0") || 0),
+          sellPrice: parseFloat(specific.sell_price || "12") || 12,
+        };
+      }
+    }
+    const master = targetEgg || (await ensureUnifiedEggProduct(tx, userId));
     const diff = nextPieces - master.quantity;
 
     if (diff !== 0) {
@@ -1198,6 +1228,7 @@ export async function adjustUnifiedEggStock(params: {
 export async function deductUnifiedEggStock(
   tx: Prisma.TransactionClient,
   params: {
+    productId?: bigint | number | null;
     pieces: number;
     unitPrice?: number;
     referenceType: string;
@@ -1211,7 +1242,21 @@ export async function deductUnifiedEggStock(
 ): Promise<{ productId: bigint; remainingPieces: number }> {
   const reqPieces = Math.max(1, Math.round(Number(params.pieces || 0)));
   const userId = BigInt(params.userId);
-  const master = await ensureUnifiedEggProduct(tx, userId);
+  let targetEgg: { id: bigint; quantity: number; sellPrice: number } | null = null;
+  if (params.productId && Number(params.productId) > 0) {
+    const specific = await tx.products.findUnique({
+      where: { id: BigInt(params.productId) },
+      select: { id: true, quantity: true, sell_price: true, status: true },
+    });
+    if (specific && specific.status === "active") {
+      targetEgg = {
+        id: specific.id,
+        quantity: Math.round(parseFloat(specific.quantity || "0") || 0),
+        sellPrice: parseFloat(specific.sell_price || "12") || 12,
+      };
+    }
+  }
+  const master = targetEgg || (await ensureUnifiedEggProduct(tx, userId));
 
   if (!params.allowNegativeStock && reqPieces > master.quantity) {
     throw new Error(

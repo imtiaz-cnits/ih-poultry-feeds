@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
 import { recordActivity } from "@/lib/audit-service";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 
 export const dynamic = "force-dynamic";
 
@@ -40,6 +41,18 @@ export async function GET(
       return NextResponse.json({ status: "fail", message: "Purchase not found" }, { status: 404 });
     }
 
+    const mvLogs = await prisma.stock_movements.findMany({
+      where: {
+        reference_type: "PURCHASE",
+        reference_id: purchaseId,
+      },
+      select: { product_id: true, note: true },
+    });
+    const mvNoteMap = new Map<string, string>();
+    for (const m of mvLogs) {
+      if (m.note) mvNoteMap.set(String(m.product_id), m.note);
+    }
+
     return NextResponse.json({
       status: "success",
       data: {
@@ -64,15 +77,25 @@ export async function GET(
               payable_amount: parseFloat(purchase.suppliers.purchase_payable_amount || "0"),
             }
           : null,
-        details: purchase.purchase_order_details.map((d) => ({
-          id: Number(d.id),
-          product_id: Number(d.product_id),
-          product_name: d.products?.product_name || "N/A",
-          quantity: parseFloat(d.quantity || "0"),
-          cost_price: parseFloat(d.cost_price || "0"),
-          subtotal: parseFloat(d.subtotal || "0"),
-          unit: d.products?.units?.unit_name || "Pcs",
-        })),
+        details: purchase.purchase_order_details.map((d) => {
+          const mvNote = mvNoteMap.get(String(d.product_id)) || "";
+          const unitMatch = mvNote.match(/\[UNIT:([^\]]+)\]/);
+          const inputQtyMatch = mvNote.match(/\[INPUT_QTY:([^\]]+)\]/);
+          const inputCostMatch = mvNote.match(/\[INPUT_COST:([^\]]+)\]/);
+          const rawUnit = unitMatch ? unitMatch[1] : d.products?.units?.unit_name || "Pcs";
+          const displayQty = inputQtyMatch ? parseFloat(inputQtyMatch[1]) : parseFloat(d.quantity || "0");
+          const displayCost = inputCostMatch ? parseFloat(inputCostMatch[1]) : parseFloat(d.cost_price || "0");
+
+          return {
+            id: Number(d.id),
+            product_id: Number(d.product_id),
+            product_name: d.products?.product_name || "N/A",
+            quantity: displayQty,
+            cost_price: displayCost,
+            subtotal: parseFloat(d.subtotal || "0"),
+            unit: formatUnitBangla(rawUnit),
+          };
+        }),
         payments: purchase.purchase_payment_details.map((pm) => ({
           id: Number(pm.id),
           paid_amount: Number(pm.paid_amount || 0),
@@ -116,7 +139,7 @@ export async function DELETE(
         const qtyNum = parseFloat(d.quantity || "0");
         const prod = await tx.products.findUnique({
           where: { id: d.product_id },
-          select: { quantity: true },
+          select: { quantity: true, surface_finish: true },
         });
         if (prod) {
           const currentStock = parseFloat(prod.quantity || "0");
@@ -125,6 +148,19 @@ export async function DELETE(
             where: { id: d.product_id },
             data: { quantity: String(revertedStock) },
           });
+          if (prod.surface_finish && prod.surface_finish.startsWith("FLOCK:")) {
+            const fidStr = prod.surface_finish.replace("FLOCK:", "").trim();
+            if (/^\d+$/.test(fidStr)) {
+              const fl = await tx.poultry_flocks.findUnique({ where: { id: BigInt(fidStr) } });
+              if (fl) {
+                const subBirds = Math.round(qtyNum);
+                await tx.poultry_flocks.update({
+                  where: { id: fl.id },
+                  data: { current_birds_count: Math.max(0, fl.current_birds_count - subBirds) },
+                });
+              }
+            }
+          }
         }
       }
 
@@ -156,6 +192,10 @@ export async function DELETE(
 
       await tx.purchase_order_details.deleteMany({
         where: { purchase_id: purchaseId },
+      });
+
+      await tx.stock_movements.deleteMany({
+        where: { reference_type: "PURCHASE", reference_id: purchaseId },
       });
 
       await tx.purchases.delete({

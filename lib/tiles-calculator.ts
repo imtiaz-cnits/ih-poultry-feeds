@@ -68,6 +68,63 @@ export function formatBoxAndPcs(
   return parseBoxAndPcs(qty).formatted;
 }
 
+/**
+ * Convert raw DB/API unit codes (e.g. "Bag", "Kg", "Maund", "বস্তা (Bag)")
+ * into concise clean Bangla unit labels for invoices, memos, bills & tables.
+ */
+export function formatUnitBangla(unit?: string | null): string {
+  const raw = String(unit || "").trim();
+  if (!raw) return "পিস";
+  const lower = raw.toLowerCase();
+
+  if (lower.includes("bag") || raw.includes("বস্তা") || lower.includes("sack")) {
+    return "বস্তা";
+  }
+  if (lower.includes("maund") || lower === "mon" || lower.includes("mon") || raw.includes("মণ")) {
+    return "মণ";
+  }
+  if (lower === "kg" || lower.includes("(kg)") || lower.startsWith("kg ") || raw.includes("কেজি")) {
+    return "কেজি";
+  }
+  if (lower === "gm" || lower.includes("gram") || raw.includes("গ্রাম")) {
+    return "গ্রাম";
+  }
+  if (lower.includes("tray") || lower.includes("khacha") || raw.includes("খাঁচা") || raw.includes("ট্রে")) {
+    return "খাঁচা";
+  }
+  if (lower.includes("hali") || raw.includes("হালি")) {
+    return "হালি";
+  }
+  if (lower.includes("dozen") || raw.includes("ডজন")) {
+    return "ডজন";
+  }
+  if (lower.includes("bottle") || raw.includes("বোতল")) {
+    return "বোতল";
+  }
+  if (lower.includes("liter") || lower.includes("litre") || lower === "ltr" || raw.includes("লিটার")) {
+    return "লিটার";
+  }
+  if (lower.includes("box") || raw.includes("বক্স")) {
+    return "বক্স";
+  }
+  if (lower.includes("packet") || lower.includes("pkt") || raw.includes("প্যাকেট")) {
+    return "প্যাকেট";
+  }
+  if (lower.includes("ton") || raw.includes("টন")) {
+    return "টন";
+  }
+  if (lower.includes("bird") || raw === "টি") {
+    return "টি";
+  }
+  if (lower.includes("piece") || lower === "pcs" || lower.includes("(pcs)") || raw.includes("পিস")) {
+    return "পিস";
+  }
+
+  // Strip English parenthetical fallback like "অন্যান্য (Other)"
+  const clean = raw.replace(/\s*\([^)]*\)\s*/g, "").trim();
+  return clean || raw;
+}
+
 export function formatTileOrItemQty(
   qty: number | string | null | undefined,
   item?: {
@@ -77,7 +134,7 @@ export function formatTileOrItemQty(
   } | null
 ): string {
   const numQty = typeof qty === "number" ? qty : parseFloat(String(qty || 0));
-  const unitLabel = item?.unit ? String(item.unit).trim() : "পিস";
+  const unitLabel = formatUnitBangla(item?.unit);
   if (isNaN(numQty) || numQty <= 0) {
     return `0 ${unitLabel}`;
   }

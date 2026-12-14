@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getAuthUser } from "@/lib/auth";
 import { recordActivity } from "@/lib/audit-service";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 
 export const dynamic = "force-dynamic";
 
@@ -180,17 +181,53 @@ async function saveApplications(apps: any[]) {
   });
 }
 
-// GET: List all medication schedules & applied history
+// GET: List all medication schedules, applied history & live DB medicine stock
 export async function GET(req: NextRequest) {
   try {
-    const [list, applications] = await Promise.all([
+    const [list, applications, rawMedicineProducts] = await Promise.all([
       getStoredSchedules(),
       getStoredApplications(),
+      prisma.products.findMany({
+        where: {
+          status: { not: "deleted" },
+          OR: [
+            { categories: { category_name: { contains: "Medicine" } } },
+            { categories: { category_name: { contains: "ঔষধ" } } },
+            { product_name: { contains: "ভ্যাকসিন" } },
+            { product_name: { contains: "ভিটামিন" } },
+            { product_name: { contains: "নেক্রোসিন" } },
+          ],
+        },
+        orderBy: { id: "desc" },
+        include: {
+          categories: { select: { category_name: true } },
+          units: { select: { unit_name: true } },
+        },
+      }),
     ]);
+
+    const medicine_stock = rawMedicineProducts.map((p) => {
+      const qty = parseFloat(p.quantity || "0") || 0;
+      const costPrice = parseFloat(p.cost_price || "0") || 0;
+      const sellPrice = parseFloat(p.sell_price || "0") || 0;
+      return {
+        id: Number(p.id),
+        product_name: p.product_name,
+        product_code: Array.isArray(p.product_code) ? (p.product_code as string[])[0] : "",
+        quantity: qty,
+        unit: formatUnitBangla(p.units?.unit_name || "বোতল"),
+        cost_price: costPrice,
+        sell_price: sellPrice,
+        stock_value: Number((qty * costPrice).toFixed(2)),
+        category: p.categories?.category_name || "ঔষধ ও ভ্যাকসিন (Medicine)",
+      };
+    });
+
     return NextResponse.json({
       status: "success",
       data: list,
       applications,
+      medicine_stock,
     });
   } catch (error: any) {
     return NextResponse.json(

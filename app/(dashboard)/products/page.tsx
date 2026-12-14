@@ -28,6 +28,7 @@ import {
   SURFACE_FINISHES,
   autoCalculateSqftPerBox,
   formatBoxAndPcs,
+  formatUnitBangla,
 } from "@/lib/tiles-calculator";
 import { CustomSelect, Pagination, DeleteConfirmModal , PageSkeleton } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
@@ -583,7 +584,7 @@ export default function ProductsPage() {
           </div>
           <div>
             <h1 className="text-xl sm:text-2xl font-bold text-slate-800 dark:text-white tracking-tight leading-none m-0 p-0">
-              Product Inventory List
+              পণ্য ও স্টক তালিকা (Products &amp; Stock)
             </h1>
           </div>
         </div>
@@ -882,7 +883,7 @@ export default function ProductsPage() {
                               : "bg-rose-50 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300"
                           }`}
                       >
-                        {`${p.quantity} ${p.unit}`}
+                        {`${p.quantity} ${formatUnitBangla(p.unit)}`}
                       </span>
                     </td>
                     <td className="p-[10px] text-center">
@@ -945,7 +946,7 @@ export default function ProductsPage() {
                     <span>{p.product_name}</span>
                   </div>
                   <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase bg-rose-50 text-rose-700">
-                    Stock: {`${p.quantity} ${p.unit}`}
+                    Stock: {`${p.quantity} ${formatUnitBangla(p.unit)}`}
                   </span>
                 </div>
 
@@ -1041,7 +1042,7 @@ export default function ProductsPage() {
               {/* Sticky Header: Cool Crimson / Ruby Red Gradient, Circular Red Close #dc2626 */}
               <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-6 py-4 flex items-center justify-between shrink-0 shadow-xs">
                 <h3 className="text-base font-bold text-white tracking-tight m-0">
-                  {editingProduct ? "Edit Product Details" : "Add New Product Item"}
+                  {editingProduct ? "পণ্যের তথ্য সম্পাদনা (Edit Product)" : "নতুন পণ্য যোগ করুন (Add Product)"}
                 </h3>
                 <button
                   type="button"
@@ -1065,7 +1066,7 @@ export default function ProductsPage() {
                   {/* Product Name */}
                   <div>
                     <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      Product Name *
+                      পণ্যের নাম (Product Name) *
                     </label>
                     <input
                       type="text"
@@ -1081,7 +1082,7 @@ export default function ProductsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Category *
+                        ক্যাটাগরি / খাত (Category) *
                       </label>
                       <CustomSelect
                         options={categories.map((c) => ({ value: c.id, label: c.category_name || "" }))}
@@ -1173,7 +1174,7 @@ export default function ProductsPage() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <div>
                       <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                        Unit of Measurement
+                        একক / স্টক একক (Unit)
                       </label>
                       <CustomSelect
                         options={units.map((u) => ({ value: u.id, label: u.unit_name || "" }))}
@@ -1817,24 +1818,19 @@ export default function ProductsPage() {
 
       {/* 5. Dedicated Print-Only Report Template */}
       <div className="print-only p-0 text-black bg-white">
-        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3">
-          <div className="flex justify-between items-start gap-3">
-            <div className="flex items-center gap-3">
-              <BrandPrintLogo size="md" />
-              <div>
-                <h1 className="text-xl font-black tracking-tight text-[#1e3a5f] m-0">IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)</h1>
-                <p className="text-[10.5px] text-slate-600 font-medium m-0">
-                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
-                </p>
-                <h2 className="text-sm font-bold text-slate-800 mt-1 uppercase tracking-wider">
-                  Product Inventory Price &amp; Stock List
-                </h2>
-              </div>
-            </div>
-            <div className="text-right text-xs text-slate-600">
-              <p suppressHydrationWarning>Printed: {new Date().toLocaleDateString("en-GB")} {new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</p>
-              <p>Total Products: <strong className="text-slate-900">{filteredProducts.length}</strong></p>
-            </div>
+        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3 text-center space-y-0.5">
+          <div className="flex justify-center">
+            <BrandPrintLogo size="lg" />
+          </div>
+          <p className="text-[10.5px] text-slate-600 font-medium m-0">
+            মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
+          </p>
+          <h2 className="text-sm font-bold text-slate-800 m-0 uppercase tracking-wider">
+            Product Inventory Price &amp; Stock List
+          </h2>
+          <div className="flex justify-center gap-4 text-xs text-slate-600">
+            <span suppressHydrationWarning>Printed: {new Date().toLocaleDateString("en-GB")} {new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}</span>
+            <span>Total Products: <strong className="text-slate-900">{filteredProducts.length}</strong></span>
           </div>
         </div>
 

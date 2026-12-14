@@ -29,8 +29,12 @@ export async function GET(req: NextRequest) {
         select: {
           id: true,
           product_name: true,
+          product_code: true,
           quantity: true,
           cost_price: true,
+          sell_price: true,
+          categories: { select: { category_name: true } },
+          units: { select: { unit_name: true } },
           feed_products: {
             select: {
               bag_weight_kg: true,
@@ -305,19 +309,48 @@ export async function GET(req: NextRequest) {
       })
       .sort((a, b) => b.id - a.id);
 
+    const liveFeedProducts = feedProducts.map((p) => {
+      const qty = parseFloat(p.quantity || "0") || 0;
+      const cost = parseFloat(p.cost_price || "0") || 0;
+      const sell = parseFloat(p.sell_price || "0") || cost;
+      const isFish =
+        p.feed_products?.target_type === "FISH" ||
+        (p.product_name || "").includes("মাছ") ||
+        (p.product_name || "").toLowerCase().includes("fish");
+      const bagWeightKg = p.feed_products?.bag_weight_kg
+        ? Number(p.feed_products.bag_weight_kg)
+        : isFish
+        ? 25
+        : 50;
+      return {
+        id: Number(p.id),
+        product_name: p.product_name,
+        product_code: Array.isArray(p.product_code) ? (p.product_code as string[])[0] : "",
+        quantity: qty,
+        cost_price: cost,
+        sell_price: sell,
+        stock_value: Number((qty * cost).toFixed(2)),
+        unit_name: p.units?.unit_name || "বস্তা (Bag)",
+        category_name: p.categories?.category_name || (isFish ? "মাছের ফিড" : "মুরগির ফিড"),
+        bag_weight_kg: bagWeightKg,
+        target_type: isFish ? "FISH" : "POULTRY",
+      };
+    });
+
+    const liveTotalFeedBags = Number(
+      liveFeedProducts.reduce((s, p) => s + p.quantity, 0).toFixed(2)
+    );
+
     return NextResponse.json({
       status: "success",
       data: {
         ...report,
+        summary: {
+          ...report.summary,
+          expected_inventory_bags: liveTotalFeedBags,
+        },
         feed_stock_entries: feedStockEntries,
-        feed_products: feedProducts.map((p) => ({
-          id: Number(p.id),
-          product_name: p.product_name,
-          quantity: parseFloat(p.quantity || "0"),
-          cost_price: parseFloat(p.cost_price || "0"),
-          bag_weight_kg: p.feed_products?.bag_weight_kg ? Number(p.feed_products.bag_weight_kg) : 50,
-          target_type: p.feed_products?.target_type || "POULTRY",
-        })),
+        feed_products: liveFeedProducts,
       },
     });
   } catch (error: any) {

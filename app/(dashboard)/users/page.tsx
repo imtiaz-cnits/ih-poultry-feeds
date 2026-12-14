@@ -62,6 +62,7 @@ export default function UsersPage() {
   const [submitting, setSubmitting] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [error, setError] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<number | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<string>("");
   const [currentUserEmail, setCurrentUserEmail] = useState<string>("");
 
@@ -120,10 +121,23 @@ export default function UsersPage() {
           window.location.href = "/profile";
           return;
         }
+        if (parsed.id !== undefined) setCurrentUserId(Number(parsed.id));
         if (parsed.email) setCurrentUserEmail(parsed.email);
         if (parsed.role) setCurrentUserRole(parsed.role);
       }
     } catch {}
+
+    // Always sync authenticated user ID from profile API
+    fetch("/api/users/profile", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((res) => {
+        if (res?.status === "success" && res.data) {
+          setCurrentUserId(Number(res.data.id));
+          if (res.data.email) setCurrentUserEmail(res.data.email);
+          if (res.data.role) setCurrentUserRole(res.data.role);
+        }
+      })
+      .catch(() => {});
   }, []);
 
   const resetForm = () => {
@@ -148,7 +162,11 @@ export default function UsersPage() {
 
   const handleOpenEdit = (user: UserItem) => {
     const rawRole = (user.role || "staff").toLowerCase();
-    const isSuperTarget = isProtectedSuperAdmin(user);
+    const isSuperTarget = rawRole === "super_admin" || isProtectedSuperAdmin(user);
+    if (isSuperTarget && (currentUserId === null || Number(user.id) !== currentUserId)) {
+      toast.error("সুপার অ্যাডমিন অ্যাকাউন্ট শুধুমাত্র নিজেই সম্পাদনা করতে পারবেন");
+      return;
+    }
     const cleanRole: SystemRole | "super_admin" = isSuperTarget
       ? "super_admin"
       : rawRole === "admin"
@@ -164,7 +182,7 @@ export default function UsersPage() {
     setSelectedUser(user);
     setFormData({
       name: user.name,
-      email: isSuperTarget ? SUPER_ADMIN_EMAIL : user.email || "",
+      email: isProtectedSuperAdmin(user) ? SUPER_ADMIN_EMAIL : user.email || "",
       mobile: user.mobile,
       password: "",
       role: cleanRole,
@@ -349,8 +367,7 @@ export default function UsersPage() {
     }
   }
 
-  const nonDevUsers: UserItem[] = users.filter((u: UserItem) => !isDevUser(u.email));
-  const filteredUsers: UserItem[] = nonDevUsers.filter((u: UserItem) => {
+  const filteredUsers: UserItem[] = users.filter((u: UserItem) => {
     const q = search.toLowerCase();
     return (
       u.name.toLowerCase().includes(q) ||
@@ -363,12 +380,12 @@ export default function UsersPage() {
   const startIndex = (currentPage - 1) * pageSize;
   const displayedUsers: UserItem[] = filteredUsers.slice(startIndex, startIndex + pageSize);
 
-  const adminCount = nonDevUsers.filter(
+  const adminCount = users.filter(
     (u: UserItem) => u.role.toLowerCase() === "admin" || u.role.toLowerCase() === "super_admin"
   ).length;
-  const managerCount = nonDevUsers.filter((u: UserItem) => u.role.toLowerCase() === "manager").length;
-  const staffCount = nonDevUsers.filter((u: UserItem) => u.role.toLowerCase() === "staff").length;
-  const totalCount = nonDevUsers.length;
+  const managerCount = users.filter((u: UserItem) => u.role.toLowerCase() === "manager").length;
+  const staffCount = users.filter((u: UserItem) => u.role.toLowerCase() === "staff").length;
+  const totalCount = users.length;
 
   const isDevCurrent = isDevUser(currentUserEmail);
   if (!loading && currentUserRole && currentUserRole.toLowerCase() !== "super_admin" && !isDevCurrent) {
@@ -636,14 +653,24 @@ export default function UsersPage() {
                       </td>
                       <td className="text-center p-[10px]">
                         <div className="flex items-center justify-center gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => handleOpenEdit(user)}
-                            className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
-                            title="সম্পাদনা করুন"
-                          >
-                            <Edit2 className="w-3.5 h-3.5" />
-                          </button>
+                          {(!isSuperUser || (currentUserId !== null && Number(user.id) === currentUserId)) ? (
+                            <button
+                              type="button"
+                              onClick={() => handleOpenEdit(user)}
+                              className="w-7 h-7 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-300 flex items-center justify-center transition-colors cursor-pointer"
+                              title="সম্পাদনা করুন"
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </button>
+                          ) : (
+                            <span
+                              className="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[10px] font-bold text-amber-800 dark:text-amber-300 inline-flex items-center gap-1"
+                              title="শুধুমাত্র সুপার অ্যাডমিন নিজেই সম্পাদনা করতে পারবেন"
+                            >
+                              <Lock className="w-3 h-3" />
+                              সংরক্ষিত
+                            </span>
+                          )}
                           {!isSuperUser && (
                             <button
                               type="button"
@@ -666,7 +693,12 @@ export default function UsersPage() {
 
         {/* Mobile View */}
         <div className="block md:hidden divide-y divide-slate-100 dark:divide-slate-800">
-          {displayedUsers.map((user) => (
+          {displayedUsers.map((user) => {
+            const isSuperUser =
+              user.role.toLowerCase() === "super_admin" || isProtectedSuperAdmin(user);
+            const canEditUser =
+              !isSuperUser || (currentUserId !== null && Number(user.id) === currentUserId);
+            return (
             <div key={user.id} className="p-3.5 space-y-2">
               <div className="flex items-start justify-between">
                 <div>
@@ -682,16 +714,23 @@ export default function UsersPage() {
                   স্ট্যাটাস: {user.status === "approved" ? "সক্রিয়" : "অপেক্ষমাণ"}
                 </span>
                 <div className="flex items-center gap-1">
-                  <button
-                    onClick={() => handleOpenEdit(user)}
-                    className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold"
-                  >
-                    Edit
-                  </button>
-                  {!isProtectedSuperAdmin(user) && user.role.toLowerCase() !== "super_admin" && (
+                  {canEditUser ? (
+                    <button
+                      onClick={() => handleOpenEdit(user)}
+                      className="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-bold cursor-pointer"
+                    >
+                      Edit
+                    </button>
+                  ) : (
+                    <span className="px-2 py-1 rounded-lg bg-amber-50 border border-amber-200 text-[10px] font-bold text-amber-800 inline-flex items-center gap-1">
+                      <Lock className="w-3 h-3" />
+                      সংরক্ষিত
+                    </span>
+                  )}
+                  {!isSuperUser && (
                     <button
                       onClick={() => handleDeleteUser(user)}
-                      className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold"
+                      className="px-2.5 py-1 rounded-lg bg-rose-50 text-rose-600 text-xs font-bold cursor-pointer"
                     >
                       Delete
                     </button>
@@ -699,7 +738,8 @@ export default function UsersPage() {
                 </div>
               </div>
             </div>
-          ))}
+            );
+          })}
         </div>
 
         {/* Pagination */}

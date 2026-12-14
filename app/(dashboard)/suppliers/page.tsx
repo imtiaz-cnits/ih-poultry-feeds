@@ -19,6 +19,7 @@ import {
   DollarSign,
   Download,
   Receipt,
+  Archive,
 } from "lucide-react";
 import { formatBdCurrency } from "@/lib/utils";
 import { CustomSelect, CustomDatePicker, Pagination, DeleteConfirmModal, TableSkeleton, CardSkeleton , PageSkeleton } from "@/components/ui";
@@ -35,6 +36,8 @@ interface Supplier {
   purchase_payable_amount: number;
   total_purchases: number;
   status: string;
+  supplier_status?: string;
+  note?: string | null;
 }
 
 export default function SuppliersPage() {
@@ -43,6 +46,7 @@ export default function SuppliersPage() {
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "CLOSED">("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [isPending, startTransition] = useTransition();
@@ -62,6 +66,8 @@ export default function SuppliersPage() {
     address: "",
     email: "",
     purchase_payable_amount: "0",
+    supplier_status: "ACTIVE" as "ACTIVE" | "CLOSED",
+    note: "",
   });
 
   const [paymentData, setPaymentData] = useState({
@@ -70,6 +76,7 @@ export default function SuppliersPage() {
     payment_method: "Cash",
     transaction_id: "",
     due_collection_date: "",
+    note: "",
   });
 
   const [saving, setSaving] = useState(false);
@@ -109,6 +116,8 @@ export default function SuppliersPage() {
       address: s.address,
       email: s.email || "",
       purchase_payable_amount: String(s.purchase_payable_amount),
+      supplier_status: s.supplier_status === "CLOSED" ? "CLOSED" : "ACTIVE",
+      note: s.note || "",
     });
     setIsAddModalOpen(true);
   };
@@ -124,6 +133,7 @@ export default function SuppliersPage() {
       payment_method: "Cash",
       transaction_id: "",
       due_collection_date: todayLocal,
+      note: `Due payment to ${s.name}`,
     });
     setIsPayModalOpen(true);
   };
@@ -131,8 +141,9 @@ export default function SuppliersPage() {
   // Submit Supplier Add/Edit
   const handleSubmitSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.company.trim() || !formData.mobile.trim()) {
-      setErrorMsg("Name, Company, and Mobile number are required!");
+    const isClosed = formData.supplier_status === "CLOSED";
+    if (!formData.name.trim() || (!isClosed && !formData.company.trim()) || !formData.mobile.trim()) {
+      setErrorMsg(isClosed ? "সরবরাহকারীর নাম ও মোবাইল নম্বর আবশ্যক!" : "Name, Company, and Mobile number are required!");
       return;
     }
 
@@ -148,7 +159,10 @@ export default function SuppliersPage() {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          company: formData.company.trim() || (isClosed ? formData.name.trim() : ""),
+        }),
       });
 
       const data = await res.json();
@@ -162,6 +176,8 @@ export default function SuppliersPage() {
           address: "",
           email: "",
           purchase_payable_amount: "0",
+          supplier_status: "ACTIVE",
+          note: "",
         });
         toast.success(
           selectedSupplier
@@ -199,6 +215,7 @@ export default function SuppliersPage() {
           payment_method: paymentData.payment_method,
           transaction_id: paymentData.transaction_id,
           due_collection_date: paymentData.due_collection_date,
+          note: paymentData.note,
         }),
       });
 
@@ -255,13 +272,21 @@ export default function SuppliersPage() {
     }
   };
 
-  const filteredSuppliers = suppliers.filter(
-    (s) =>
+  const closedSuppliers = suppliers.filter((s) => s.supplier_status === "CLOSED");
+  const activeSuppliersCount = suppliers.filter((s) => (s.supplier_status || "ACTIVE") !== "CLOSED").length;
+  const closedDueTotal = closedSuppliers.reduce((sum, s) => sum + s.purchase_payable_amount, 0);
+
+  const filteredSuppliers = suppliers.filter((s) => {
+    const matchesSearch =
       s.name.toLowerCase().includes(search.toLowerCase()) ||
       s.company.toLowerCase().includes(search.toLowerCase()) ||
       s.mobile.includes(search) ||
-      s.supplier_id.toLowerCase().includes(search.toLowerCase())
-  );
+      s.supplier_id.toLowerCase().includes(search.toLowerCase());
+    if (!matchesSearch) return false;
+    if (statusFilter === "ACTIVE") return (s.supplier_status || "ACTIVE") !== "CLOSED";
+    if (statusFilter === "CLOSED") return s.supplier_status === "CLOSED";
+    return true;
+  });
   const startIndex = (currentPage - 1) * pageSize;
   const displayedSuppliers = filteredSuppliers.slice(startIndex, startIndex + pageSize);
 
@@ -291,7 +316,7 @@ export default function SuppliersPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
           {/* Total Due Banner */}
           <div className="h-[38px] px-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900/40 flex items-center gap-2">
             <span className="text-[11px] font-bold text-rose-700 dark:text-rose-400 uppercase">
@@ -303,8 +328,10 @@ export default function SuppliersPage() {
           </div>
 
           <button
+            type="button"
             onClick={() => {
               setSelectedSupplier(null);
+              setErrorMsg(null);
               setFormData({
                 name: "",
                 company: "",
@@ -312,6 +339,31 @@ export default function SuppliersPage() {
                 address: "",
                 email: "",
                 purchase_payable_amount: "0",
+                supplier_status: "CLOSED",
+                note: "আগের ক্লোজড সাপ্লায়ারের বকেয়া",
+              });
+              setIsAddModalOpen(true);
+            }}
+            className="h-[38px] px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer shrink-0"
+          >
+            <Archive className="w-3.5 h-3.5" />
+            <span>+ ক্লোজড সাপ্লায়ার বকেয়া</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedSupplier(null);
+              setErrorMsg(null);
+              setFormData({
+                name: "",
+                company: "",
+                mobile: "",
+                address: "",
+                email: "",
+                purchase_payable_amount: "0",
+                supplier_status: "ACTIVE",
+                note: "",
               });
               setIsAddModalOpen(true);
             }}
@@ -320,6 +372,35 @@ export default function SuppliersPage() {
             <Plus className="w-4 h-4" />
             <span>নতুন সরবরাহকারী<span className="hidden sm:inline"> (Add Supplier)</span></span>
           </button>
+        </div>
+      </div>
+
+      {/* Status Filter Tabs (Active / Closed Old Dues) */}
+      <div className="flex flex-wrap items-center justify-between gap-2 bg-white dark:bg-[#0f172a] p-2.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155]">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {[
+            { id: "ALL", label: `সকল (${suppliers.length})` },
+            { id: "ACTIVE", label: `সক্রিয় সরবরাহকারী (${activeSuppliersCount})` },
+            { id: "CLOSED", label: `আগের ক্লোজড সাপ্লায়ার (${closedSuppliers.length}) • ${formatBdCurrency(closedDueTotal)}` },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setStatusFilter(tab.id as "ALL" | "ACTIVE" | "CLOSED");
+                setCurrentPage(1);
+              }}
+              className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all ${
+                statusFilter === tab.id
+                  ? tab.id === "CLOSED"
+                    ? "bg-amber-600 text-white shadow-xs"
+                    : "bg-[#1e3a5f] text-white shadow-xs"
+                  : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -339,7 +420,7 @@ export default function SuppliersPage() {
           <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
         </div>
         <span className="text-xs font-bold text-slate-500">
-          Total: {suppliers.length} Supplier(s)
+          প্রদর্শিত: {filteredSuppliers.length} জন সরবরাহকারী
         </span>
       </div>
 
@@ -367,10 +448,10 @@ export default function SuppliersPage() {
                     <span>Loading suppliers...</span>
                   </td>
                 </tr>
-              ) : suppliers.length === 0 ? (
+              ) : displayedSuppliers.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="text-center text-slate-400 font-bold p-[10px]">
-                    No suppliers found. Click "+ Add Supplier" to create one.
+                    কোনো সরবরাহকারী পাওয়া যায়নি।
                   </td>
                 </tr>
               ) : (
@@ -383,21 +464,29 @@ export default function SuppliersPage() {
                       {startIndex + idx + 1}
                     </td>
                     <td className="p-[10px]">
-                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs">
+                      <div className="font-bold text-slate-800 dark:text-slate-100 text-xs flex items-center gap-1.5 flex-wrap">
                         <Link
                           href={`/suppliers/${s.id}`}
                           className="hover:text-rose-600 transition-colors cursor-pointer"
                         >
                           {s.name}
                         </Link>
+                        {s.supplier_status === "CLOSED" && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9.5px] font-black">
+                            ক্লোজড (আগের বকেয়া)
+                          </span>
+                        )}
                       </div>
-                      <div className="text-[10px] text-slate-400 font-mono mt-0.5">
+                      <div className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
                         <Link
                           href={`/suppliers/${s.id}`}
                           className="text-rose-600 hover:underline font-mono font-bold cursor-pointer"
                         >
                           {s.supplier_id}
                         </Link>
+                        {s.note && (
+                          <span className="font-sans text-slate-500 truncate max-w-[180px]">• {s.note}</span>
+                        )}
                       </div>
                     </td>
                     <td className="font-semibold text-slate-700 dark:text-slate-200 p-[10px]">
@@ -486,9 +575,9 @@ export default function SuppliersPage() {
       <div className="block md:hidden space-y-2.5">
         {loading ? (
           <CardSkeleton count={4} />
-        ) : suppliers.length === 0 ? (
+        ) : displayedSuppliers.length === 0 ? (
           <div className="p-6 text-center text-slate-400 font-bold bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155]">
-            No suppliers found.
+            কোনো সরবরাহকারী পাওয়া যায়নি।
           </div>
         ) : (
           displayedSuppliers.map((s) => (
@@ -496,18 +585,23 @@ export default function SuppliersPage() {
               key={s.id}
               className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs space-y-2"
             >
-              <div className="flex items-start justify-between">
+              <div className="flex items-start justify-between gap-2">
                 <div>
-                  <h3 className="text-xs font-bold text-slate-900 dark:text-white">
+                  <h3 className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5 flex-wrap">
                     <Link href={`/suppliers/${s.id}`} className="hover:text-rose-600 transition-colors">
                       {s.name}
                     </Link>
+                    {s.supplier_status === "CLOSED" && (
+                      <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9.5px] font-black">
+                        ক্লোজড
+                      </span>
+                    )}
                   </h3>
                   <p className="text-[11px] font-semibold text-[#1e3a5f]">{s.company}</p>
                 </div>
                 <Link
                   href={`/suppliers/${s.id}`}
-                  className="text-[10px] font-mono text-rose-600 font-bold hover:underline"
+                  className="text-[10px] font-mono text-rose-600 font-bold hover:underline shrink-0"
                 >
                   {s.supplier_id}
                 </Link>
@@ -587,7 +681,11 @@ export default function SuppliersPage() {
               <div className="flex items-center gap-2">
                 <Truck className="w-5 h-5 text-white" />
                 <h3 className="text-sm font-bold tracking-wide uppercase m-0 text-white">
-                  {selectedSupplier ? "সরবরাহকারী সম্পাদনা (Edit Supplier)" : "নতুন সরবরাহকারী যোগ (Add New Supplier)"}
+                  {selectedSupplier
+                    ? "সরবরাহকারী সম্পাদনা (Edit Supplier)"
+                    : formData.supplier_status === "CLOSED"
+                      ? "আগের ক্লোজড সাপ্লায়ার বকেয়া যোগ করুন"
+                      : "নতুন সরবরাহকারী যোগ (Add New Supplier)"}
                 </h3>
               </div>
               <button
@@ -624,12 +722,13 @@ export default function SuppliersPage() {
 
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    কোম্পানি / প্রতিষ্ঠান (Company) <span className="text-red-500">*</span>
+                    কোম্পানি / প্রতিষ্ঠান (Company){" "}
+                    {formData.supplier_status !== "CLOSED" && <span className="text-red-500">*</span>}
                   </label>
                   <input
                     type="text"
-                    required
-                    placeholder="e.g. RFL Hardware Ltd"
+                    required={formData.supplier_status !== "CLOSED"}
+                    placeholder={formData.supplier_status === "CLOSED" ? "ঐচ্ছিক (ফাঁকা রাখলে নাম ব্যবহৃত হবে)" : "e.g. CP Bangladesh Co. Ltd."}
                     value={formData.company}
                     onChange={(e) => setFormData({ ...formData, company: e.target.value })}
                     className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
@@ -680,7 +779,23 @@ export default function SuppliersPage() {
                   />
                 </div>
 
-                <div className="sm:col-span-2 space-y-1">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    সাপ্লায়ার স্ট্যাটাস
+                  </label>
+                  <CustomSelect
+                    value={formData.supplier_status}
+                    onChange={(v) =>
+                      setFormData({ ...formData, supplier_status: String(v) as "ACTIVE" | "CLOSED" })
+                    }
+                    options={[
+                      { value: "ACTIVE", label: "সক্রিয় সাপ্লায়ার (Active)" },
+                      { value: "CLOSED", label: "ক্লোজড সাপ্লায়ার (আগের বকেয়া)" },
+                    ]}
+                  />
+                </div>
+
+                <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
                     ইমেইল এড্রেস (ঐচ্ছিক)
                   </label>
@@ -689,6 +804,19 @@ export default function SuppliersPage() {
                     placeholder="supplier@company.com"
                     value={formData.email}
                     onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
+                  />
+                </div>
+
+                <div className="sm:col-span-2 space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    নোট / মন্তব্য (ক্লোজড সাপ্লায়ার বা পুরোনো খাতার বিবরণ)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="যেমন: আগের খাতার ক্লোজড বকেয়া..."
+                    value={formData.note}
+                    onChange={(e) => setFormData({ ...formData, note: e.target.value })}
                     className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
                   />
                 </div>
@@ -723,7 +851,7 @@ export default function SuppliersPage() {
       {/* 6. PAY SUPPLIER DUE MODAL */}
       {isPayModalOpen && selectedSupplier && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
             <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Wallet className="w-5 h-5 text-white" />
@@ -741,9 +869,9 @@ export default function SuppliersPage() {
             </div>
 
             <form onSubmit={handleSubmitPayment} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-            <div className="p-5 space-y-3.5 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+            <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
               {/* Supplier Info Badge */}
-              <div className="bg-slate-50 dark:bg-[#1e293b] p-3 rounded-xl border border-[#cbd5e1] dark:border-[#334155] space-y-1 text-xs">
+              <div className="bg-slate-50 dark:bg-[#1e293b] p-3.5 rounded-xl border border-[#cbd5e1] dark:border-[#334155] grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
                 <div className="flex justify-between">
                   <span className="text-slate-500">সরবরাহকারী:</span>
                   <strong className="font-bold text-slate-800 dark:text-white">
@@ -756,92 +884,127 @@ export default function SuppliersPage() {
                     {formatBdCurrency(selectedSupplier.purchase_payable_amount)}
                   </strong>
                 </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">মোবাইল:</span>
+                  <span className="font-semibold text-slate-700 dark:text-slate-300">{selectedSupplier.mobile}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-slate-500">অবশিষ্ট প্রদেয়:</span>
+                  <strong className="font-black text-[#1e3a5f] dark:text-sky-400">
+                    {formatBdCurrency(
+                      Math.max(
+                        0,
+                        selectedSupplier.purchase_payable_amount -
+                          (parseFloat(paymentData.paid_amount || "0") || 0) -
+                          (parseFloat(paymentData.discount_amount || "0") || 0)
+                      )
+                    )}
+                  </strong>
+                </div>
               </div>
 
-              {/* Amount to pay */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  পরিশোধের পরিমাণ (৳) <span className="text-red-500">*</span>
-                </label>
-                <input
-                  type="number"
-                  required
-                  min="1"
-                  step="any"
-                  value={paymentData.paid_amount}
-                  onChange={(e) => setPaymentData({ ...paymentData, paid_amount: e.target.value })}
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {/* Amount to pay */}
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    পরিশোধের পরিমাণ (৳) <span className="text-red-500">*</span>
+                  </label>
+                  <input
+                    type="number"
+                    required
+                    min="1"
+                    step="any"
+                    value={paymentData.paid_amount}
+                    onChange={(e) => setPaymentData({ ...paymentData, paid_amount: e.target.value })}
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-black text-[#1e3a5f] focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                  />
+                </div>
 
-              {/* Discount / Adjustment */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  ছাড় / সমন্বয় (৳)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="any"
-                  value={paymentData.discount_amount}
-                  onChange={(e) =>
-                    setPaymentData({ ...paymentData, discount_amount: e.target.value })
-                  }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                />
-              </div>
+                {/* Discount / Adjustment */}
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    ছাড় / সমন্বয় (৳)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={paymentData.discount_amount}
+                    onChange={(e) =>
+                      setPaymentData({ ...paymentData, discount_amount: e.target.value })
+                    }
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                  />
+                </div>
 
-              {/* Payment Date */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  পরিশোধের তারিখ
-                </label>
-                <CustomDatePicker
-                  value={paymentData.due_collection_date}
-                  onChange={(val) =>
-                    setPaymentData({ ...paymentData, due_collection_date: val })
-                  }
-                  placement="auto"
-                  placeholder="পরিশোধের তারিখ নির্বাচন করুন"
-                />
-              </div>
+                {/* Payment Date */}
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    পরিশোধের তারিখ
+                  </label>
+                  <CustomDatePicker
+                    value={paymentData.due_collection_date}
+                    onChange={(val) =>
+                      setPaymentData({ ...paymentData, due_collection_date: val })
+                    }
+                    placement="auto"
+                    placeholder="পরিশোধের তারিখ নির্বাচন করুন"
+                  />
+                </div>
 
-              {/* Payment Method */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  পেমেন্ট পদ্ধতি
-                </label>
-                <CustomSelect
-                  value={paymentData.payment_method}
-                  onChange={(val) =>
-                    setPaymentData({ ...paymentData, payment_method: val })
-                  }
-                  options={[
-                    { value: "Cash", label: "নগদ (Cash)" },
-                    { value: "Bank", label: "ব্যাংক (Bank Transfer)" },
-                    { value: "bKash", label: "বিকাশ (bKash)" },
-                    { value: "Nagad", label: "নগদ (Nagad)" },
-                    { value: "Rocket", label: "রকেট (Rocket)" },
-                    { value: "Card", label: "কার্ড (Card)" },
-                  ]}
-                  placeholder="পেমেন্ট পদ্ধতি নির্বাচন করুন"
-                />
-              </div>
+                {/* Payment Method */}
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    পেমেন্ট পদ্ধতি
+                  </label>
+                  <CustomSelect
+                    value={paymentData.payment_method}
+                    onChange={(val) =>
+                      setPaymentData({ ...paymentData, payment_method: val })
+                    }
+                    options={[
+                      { value: "Cash", label: "নগদ (Cash)" },
+                      { value: "Bank", label: "ব্যাংক (Bank Transfer)" },
+                      { value: "bKash", label: "বিকাশ (bKash)" },
+                      { value: "Nagad", label: "নগদ (Nagad)" },
+                      { value: "Rocket", label: "রকেট (Rocket)" },
+                      { value: "Card", label: "কার্ড (Card)" },
+                    ]}
+                    placeholder="পেমেন্ট পদ্ধতি নির্বাচন করুন"
+                  />
+                </div>
 
-              {/* Trx ID */}
-              <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                  ট্রানজেকশন / চেক নং (ঐচ্ছিক)
-                </label>
-                <input
-                  type="text"
-                  placeholder="ঐচ্ছিক চেক বা ট্রানজেকশন আইডি..."
-                  value={paymentData.transaction_id}
-                  onChange={(e) =>
-                    setPaymentData({ ...paymentData, transaction_id: e.target.value })
-                  }
-                  className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                />
+                {/* Trx ID */}
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    ট্রানজেকশন / চেক নং (ঐচ্ছিক)
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="ঐচ্ছিক চেক বা ট্রানজেকশন আইডি..."
+                    value={paymentData.transaction_id}
+                    onChange={(e) =>
+                      setPaymentData({ ...paymentData, transaction_id: e.target.value })
+                    }
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                  />
+                </div>
+
+                {/* Note */}
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    নোট / মন্তব্য
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="পরিশোধ সংক্রান্ত নোট লিখুন..."
+                    value={paymentData.note}
+                    onChange={(e) =>
+                      setPaymentData({ ...paymentData, note: e.target.value })
+                    }
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                  />
+                </div>
               </div>
 
               </div>

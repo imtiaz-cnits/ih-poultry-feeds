@@ -33,6 +33,18 @@ export async function PUT(
       return NextResponse.json({ status: "fail", message: "User not found" }, { status: 404 });
     }
 
+    const targetIsSuperAdmin =
+      existingUser.role.toLowerCase() === "super_admin" || isProtectedSuperAdmin(existingUser);
+    if (targetIsSuperAdmin && BigInt(authUser.id) !== targetUserId) {
+      return NextResponse.json(
+        {
+          status: "fail",
+          message: "অননুমোদিত: সুপার অ্যাডমিন অ্যাকাউন্ট শুধুমাত্র নিজেই সম্পাদনা করতে পারবেন",
+        },
+        { status: 403 }
+      );
+    }
+
     const body = await req.json();
     const { name, email, mobile, password, role, status, permissions, img_url } = body;
 
@@ -53,6 +65,10 @@ export async function PUT(
       data.role = "super_admin";
       data.status = "approved";
       data.email = SUPER_ADMIN_EMAIL;
+    } else if (existingUser.role.toLowerCase() === "super_admin") {
+      data.role = "super_admin";
+      data.status = "approved";
+      if (email !== undefined) data.email = email ? email.trim() : null;
     } else {
       if (email !== undefined) data.email = email ? email.trim() : null;
       if (role) data.role = role;

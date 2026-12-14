@@ -19,6 +19,11 @@ export async function GET(
       include: {
         purchases: {
           orderBy: { id: "desc" },
+          include: {
+            purchase_payment_details: {
+              orderBy: { id: "asc" },
+            },
+          },
         },
         supplier_due_collections: {
           orderBy: { id: "desc" },
@@ -42,6 +47,25 @@ export async function GET(
     const currentPayable = Number(parseFloat(supplier.purchase_payable_amount || "0").toFixed(2));
     const totalPurchases = supplier.purchases.length;
 
+    const purLedgerMap = new Map<number, { credit: number; debit: number }>();
+    for (const ple of supplier.party_ledger_entries || []) {
+      if (ple.reference_type === "PURCHASE" && ple.reference_id) {
+        purLedgerMap.set(Number(ple.reference_id), {
+          credit: parseFloat(String(ple.credit || "0")) || 0,
+          debit: parseFloat(String(ple.debit || "0")) || 0,
+        });
+      }
+    }
+
+    const returnByPurchaseMap = new Map<number, number>();
+    for (const pr of supplier.purchase_returns || []) {
+      const pid = Number(pr.purchase_id);
+      returnByPurchaseMap.set(
+        pid,
+        (returnByPurchaseMap.get(pid) || 0) + (Number(pr.amount || 0) || 0)
+      );
+    }
+
     // 1. Build accurate net purchase total (grand_subtotal + delivery_charge, respecting settlement discounts)
     const purchaseRows = supplier.purchases.map((p) => {
       const baseSub = parseFloat(p.grand_subtotal || "0") || 0;
@@ -53,6 +77,16 @@ export async function GET(
         rawPaid + rawDue > 0 && rawPaid + rawDue < grossTotal
           ? Number((rawPaid + rawDue).toFixed(2))
           : grossTotal;
+      const ledgerInfo = purLedgerMap.get(Number(p.id));
+      const paidAtPurchase = ledgerInfo
+        ? ledgerInfo.debit
+        : p.purchase_payment_details?.[0]
+        ? Math.min(rawPaid, parseFloat(String(p.purchase_payment_details[0].paid_amount || "0")) || 0)
+        : 0;
+      const retAmt = returnByPurchaseMap.get(Number(p.id)) || 0;
+      const initialPurchaseDue = Number(
+        Math.max(0, (ledgerInfo ? ledgerInfo.credit : grossTotal) - paidAtPurchase - retAmt).toFixed(2)
+      );
       return {
         id: Number(p.id),
         entry_type: "PURCHASE" as "PURCHASE" | "EXCHANGE" | "OPENING_DUE",
@@ -63,17 +97,19 @@ export async function GET(
         grand_subtotal: netTotal,
         paid_amount: rawPaid,
         due_amount: rawDue,
+        _initial_due: initialPurchaseDue,
         date: p.date ? p.date.toISOString().split("T")[0] : null,
         created_at: p.created_at,
       };
     });
 
-    // 2. Include Feed/Egg Exchange ledger transactions (reference_type === "EXCHANGE") that affect supplier payable
+    // 2. Include Feed/Egg & General Product Exchange ledger transactions that affect supplier payable
     const exchangeRows = (supplier.party_ledger_entries || [])
       .filter(
         (ple) =>
           ple.reference_type === "EXCHANGE" ||
-          (ple.reference_no && ple.reference_no.startsWith("EXC-"))
+          ple.reference_type === "PRODUCT_EXCHANGE" ||
+          (ple.reference_no && (ple.reference_no.startsWith("EXC-") || ple.reference_no.startsWith("PEX-")))
       )
       .map((ple) => {
         const totalAmt = Number(parseFloat(String(ple.credit || "0")).toFixed(2));
@@ -90,6 +126,7 @@ export async function GET(
           grand_subtotal: totalAmt,
           paid_amount: paidAmt,
           due_amount: dueAmt,
+          _initial_due: dueAmt,
           date: d ? new Date(d).toISOString().split("T")[0] : null,
           created_at: d,
         };
@@ -104,7 +141,7 @@ export async function GET(
 
     // 3. Reconcile against authoritative currentPayable:
     //    - If raw combined due > currentPayable: allocate cleared amount FIFO (oldest first)
-    //    - If currentPayable > raw combined due: add explicit Opening / Previous Payable row so Σ due === currentPayable
+    //    - Reconstruct full Opening / Previous Payable (original = remaining + cleared) so historical total stays intact after payments
     const rawCombinedDue = Number(
       computedPurchases.reduce((acc, p) => acc + p.due_amount, 0).toFixed(2)
     );
@@ -119,18 +156,65 @@ export async function GET(
         pur.due_amount = Number(Math.max(0, pur.due_amount - alloc).toFixed(2));
         unallocatedCleared = Number(Math.max(0, unallocatedCleared - alloc).toFixed(2));
       }
-    } else if (currentPayable > rawCombinedDue + 0.005) {
-      const openingPayable = Number((currentPayable - rawCombinedDue).toFixed(2));
+    }
+
+    const postFifoCombinedDue = Number(
+      computedPurchases.reduce((acc, p) => acc + p.due_amount, 0).toFixed(2)
+    );
+    const settledLaterTotal = Number(
+      computedPurchases
+        .reduce((acc, p) => acc + Math.max(0, (p._initial_due ?? p.due_amount) - p.due_amount), 0)
+        .toFixed(2)
+    );
+    const totalDueCollectionsApplied = Number(
+      supplier.supplier_due_collections
+        .reduce((acc, dc) => {
+          const paid = parseFloat(dc.paid_amount || "0") || 0;
+          const disc = parseFloat(dc.discount_amount || "0") || 0;
+          const tot = paid + disc;
+          const prev = parseFloat(dc.purchase_payable_amount || "");
+          const after = parseFloat(dc.due_amount || "");
+          if (!isNaN(prev) && prev > 0 && !isNaN(after)) {
+            return acc + Math.min(tot, Math.max(0, prev - after));
+          }
+          return acc + tot;
+        }, 0)
+        .toFixed(2)
+    );
+    const totalFeedEggExchangeDebit = Number(
+      (supplier.party_ledger_entries || [])
+        .filter((ple) => ple.reference_type === "FEED_EGG_EXCHANGE")
+        .reduce((acc, ple) => acc + (parseFloat(String(ple.debit || "0")) || 0), 0)
+        .toFixed(2)
+    );
+    const totalFeedEggSettlementCredit = Number(
+      (supplier.party_ledger_entries || [])
+        .filter((ple) => ple.reference_type === "FEED_EGG_SETTLEMENT")
+        .reduce((acc, ple) => acc + (parseFloat(String(ple.credit || "0")) || 0), 0)
+        .toFixed(2)
+    );
+
+    const openingPayableRemaining = Number(Math.max(0, currentPayable - postFifoCombinedDue).toFixed(2));
+    const openingPayableCleared = Number(
+      Math.max(
+        0,
+        totalDueCollectionsApplied + totalFeedEggExchangeDebit - totalFeedEggSettlementCredit - settledLaterTotal
+      ).toFixed(2)
+    );
+    const openingPayableOriginal = Number((openingPayableRemaining + openingPayableCleared).toFixed(2));
+
+    if (openingPayableOriginal > 0.005) {
       computedPurchases.push({
         id: 0,
         entry_type: "OPENING_DUE",
         purchase_id: "পূর্বের বকেয়া দেনা",
         referance_no: "Opening Balance",
-        base_subtotal: openingPayable,
+        base_subtotal: openingPayableOriginal,
         delivery_charge: 0,
-        grand_subtotal: openingPayable,
-        paid_amount: 0,
-        due_amount: openingPayable,
+        grand_subtotal: openingPayableOriginal,
+        paid_amount: openingPayableCleared,
+        due_amount: openingPayableRemaining,
+        _initial_due: openingPayableOriginal,
         date: supplier.created_at ? new Date(supplier.created_at).toISOString().split("T")[0] : null,
         created_at: supplier.created_at,
       });
@@ -158,6 +242,9 @@ export async function GET(
         ...supplier,
         id: Number(supplier.id),
         purchase_payable_amount: currentPayable,
+        supplier_status: supplier.supplier_status || "ACTIVE",
+        closed_at: supplier.closed_at,
+        note: supplier.note || "",
         kpi: {
           total_purchases: totalPurchases,
           total_purchase_amount: totalPurchaseAmount,
@@ -165,7 +252,7 @@ export async function GET(
           total_purchase_due: totalPurchaseDue,
           current_payable: currentPayable,
         },
-        purchases: computedPurchases,
+        purchases: computedPurchases.map(({ _initial_due, ...rest }) => rest),
         supplier_due_collections: supplier.supplier_due_collections.map((dc) => ({
           ...dc,
           id: Number(dc.id),
@@ -214,21 +301,44 @@ export async function PUT(
     const supplierId = BigInt(id);
     const body = await req.json();
 
-    const { name, company, mobile, address, email, purchase_payable_amount, status } = body;
+    const { name, company, mobile, address, email, purchase_payable_amount, status, supplier_status, note } = body;
 
-    const updated = await prisma.suppliers.update({
-      where: { id: supplierId },
-      data: {
-        name: name !== undefined ? name.trim() : undefined,
-        company: company !== undefined ? company.trim() : undefined,
-        mobile: mobile !== undefined ? mobile.trim() : undefined,
-        address: address !== undefined ? address.trim() : undefined,
-        email: email !== undefined ? (email ? email.trim() : null) : undefined,
-        purchase_payable_amount:
-          purchase_payable_amount !== undefined ? String(purchase_payable_amount) : undefined,
-        status: status !== undefined ? status : undefined,
-      },
-    });
+    const effStatus =
+      supplier_status !== undefined
+        ? String(supplier_status).toUpperCase() === "CLOSED"
+          ? "CLOSED"
+          : "ACTIVE"
+        : undefined;
+
+    const baseUpdateData: any = {
+      name: name !== undefined ? name.trim() : undefined,
+      company: company !== undefined ? company.trim() : undefined,
+      mobile: mobile !== undefined ? mobile.trim() : undefined,
+      address: address !== undefined ? address.trim() : undefined,
+      email: email !== undefined ? (email ? email.trim() : null) : undefined,
+      purchase_payable_amount:
+        purchase_payable_amount !== undefined ? String(purchase_payable_amount) : undefined,
+      status: status !== undefined ? status : undefined,
+      note: note !== undefined ? (note ? String(note).trim() : null) : undefined,
+    };
+
+    let updated: any;
+    try {
+      updated = await prisma.suppliers.update({
+        where: { id: supplierId },
+        data: {
+          ...baseUpdateData,
+          supplier_status: effStatus,
+          closed_at:
+            effStatus === "CLOSED" ? new Date() : effStatus === "ACTIVE" ? null : undefined,
+        },
+      });
+    } catch {
+      updated = await prisma.suppliers.update({
+        where: { id: supplierId },
+        data: baseUpdateData,
+      });
+    }
 
     try {
       const authUser = await getAuthUser(req);
@@ -250,6 +360,8 @@ export async function PUT(
         id: Number(updated.id),
         user_id: Number(updated.user_id),
         purchase_payable_amount: parseFloat(updated.purchase_payable_amount || "0"),
+        supplier_status: updated.supplier_status || "ACTIVE",
+        note: updated.note || "",
       },
     });
 

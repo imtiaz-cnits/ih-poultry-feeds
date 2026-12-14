@@ -413,30 +413,24 @@ export default function IncomeExpensePage() {
       </div>
 
       {/* DEDICATED PRINT-ONLY LAYOUT (Strict 10px margin, heading details & tables only) */}
-      <div className="print-only text-black bg-white">
-        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3">
-          <div className="flex justify-between items-start gap-3">
-            <div className="flex items-center gap-3">
-              <BrandPrintLogo size="md" />
-              <div>
-                <h1 className="text-lg font-black tracking-tight text-[#1e3a5f] m-0">
-                  মেসার্স ইমাম হাসমী (IH Poultry Feeds)
-                </h1>
-                <p className="text-[10.5px] text-slate-600 font-medium m-0">
-                  মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
-                </p>
-                <h2 className="text-xs font-bold text-slate-800 mt-1 uppercase tracking-wider">
-                  প্রাপ্তি ও পরিশোধ বিবরণী
-                </h2>
-              </div>
-            </div>
-            <div className="text-right text-[10px] text-slate-600">
-              <p suppressHydrationWarning>
-                প্রিন্ট তারিখ: {new Date().toLocaleDateString("en-GB")} {new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
-              </p>
-              <p>সময়কাল: <strong className="text-slate-900">{startDate} to {endDate}</strong></p>
-              <p>মুদ্রা: <strong className="text-slate-900">BDT (৳)</strong></p>
-            </div>
+      <div className="print-only print-flex text-black bg-white">
+        <div>
+        <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3 text-center space-y-0.5">
+          <div className="flex justify-center">
+            <BrandPrintLogo size="lg" />
+          </div>
+          <p className="text-[10.5px] text-slate-600 font-medium m-0">
+            মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • ০১৭৮৭-২২২৫৯৪, ০১৭২১-৭৯০০৮৮
+          </p>
+          <h2 className="text-xs font-bold text-slate-800 m-0 uppercase tracking-wider">
+            প্রাপ্তি ও পরিশোধ বিবরণী
+          </h2>
+          <div className="flex justify-center gap-4 text-[10px] text-slate-600">
+            <span suppressHydrationWarning>
+              প্রিন্ট তারিখ: {new Date().toLocaleDateString("en-GB")} {new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" })}
+            </span>
+            <span>সময়কাল: <strong className="text-slate-900">{startDate} to {endDate}</strong></span>
+            <span>মুদ্রা: <strong className="text-slate-900">BDT (৳)</strong></span>
           </div>
         </div>
 
@@ -492,6 +486,7 @@ export default function IncomeExpensePage() {
             </tr>
           </tbody>
         </table>
+        </div>
 
         {/* Signatures & Universal Copyright */}
         <div className="mt-auto pt-6 text-[10px] text-slate-800 break-inside-avoid">

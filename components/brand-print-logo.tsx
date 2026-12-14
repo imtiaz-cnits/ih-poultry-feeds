@@ -5,18 +5,21 @@ import { BRAND } from "@/lib/brand";
 interface BrandPrintLogoProps {
   /** Compact icon+text lockup matching the Sidebar header */
   size?: "sm" | "md" | "lg";
-  /** Show only the crisp sidebar emblem square when the full letterhead title is already right beside/below it */
+  /** Show only the crisp logo mark when the full title is already rendered beside it */
   iconOnly?: boolean;
+  /** Adapt text colors when previewed on dark-mode cards on screen */
+  adaptiveDark?: boolean;
   className?: string;
 }
 
 /**
- * Unified Sidebar Brand Logo for all print headers, Cash Memos, Challans,
+ * Clean Boxless Brand Logo for all print headers, Cash Memos, Challans,
  * Statements, Reports, and Daily Collection Khata.
  */
 export function BrandPrintLogo({
   size = "md",
   iconOnly = false,
+  adaptiveDark = false,
   className = "",
 }: BrandPrintLogoProps) {
   const iconBox =
@@ -30,53 +33,45 @@ export function BrandPrintLogo({
     size === "sm"
       ? "text-xs"
       : size === "lg"
-      ? "text-lg"
-      : "text-sm";
+      ? "text-xl sm:text-2xl"
+      : "text-base";
 
   const bnText =
     size === "sm"
-      ? "text-[10px]"
+      ? "text-[11px]"
       : size === "lg"
-      ? "text-xs"
-      : "text-[11px]";
+      ? "text-base sm:text-lg"
+      : "text-[13px]";
 
   if (iconOnly) {
     return (
-      <div
-        className={`inline-flex items-center justify-center bg-[#132642] ring-2 ring-amber-500/70 overflow-hidden shadow-xs shrink-0 ${iconBox} ${className}`}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={BRAND.FAVICON}
-          alt={BRAND.NAME_EN}
-          className="w-full h-full object-cover"
-        />
-      </div>
+      /* eslint-disable-next-line @next/next/no-img-element */
+      <img
+        src={BRAND.FAVICON}
+        alt={BRAND.NAME_EN}
+        className={`${iconBox} object-contain shrink-0 ${className}`}
+      />
     );
   }
 
   return (
     <div
-      className={`inline-flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-[#132642] text-white border border-amber-500/60 shadow-xs ${className}`}
+      className={`inline-flex flex-col items-center justify-center text-center leading-tight bg-transparent ${className}`}
       style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
     >
       <div
-        className={`${iconBox} bg-white/10 ring-1 ring-amber-400/60 flex items-center justify-center shrink-0 overflow-hidden`}
+        className={`${enText} font-black tracking-wide leading-none whitespace-nowrap ${
+          adaptiveDark ? "text-[#1e3a5f] dark:text-white print:text-[#1e3a5f]" : "text-[#1e3a5f]"
+        }`}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          src={BRAND.FAVICON}
-          alt={BRAND.NAME_EN}
-          className="w-full h-full object-cover rounded-md"
-        />
+        {BRAND.NAME_EN}
       </div>
-      <div className="text-left leading-tight">
-        <div className={`${enText} font-black tracking-wider text-white leading-none`}>
-          {BRAND.NAME_EN}
-        </div>
-        <div className={`${bnText} font-bold text-amber-300 mt-0.5 leading-none`}>
-          {BRAND.NAME_BN}
-        </div>
+      <div
+        className={`${bnText} font-bold mt-1 leading-none whitespace-nowrap ${
+          adaptiveDark ? "text-amber-700 dark:text-amber-300 print:text-amber-700" : "text-amber-700"
+        }`}
+      >
+        {BRAND.NAME_BN}
       </div>
     </div>
   );

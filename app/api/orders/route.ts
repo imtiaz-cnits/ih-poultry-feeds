@@ -186,7 +186,7 @@ export async function POST(req: NextRequest) {
       const lineSourceMeta = new Map<
         number,
         {
-          sourceType: "CHICKEN" | "EGG" | "FEED";
+          sourceType: "CHICKEN" | "EGG" | "FEED" | "CORN";
           entityId: number;
           stage?: string;
           pieces?: number;
@@ -214,6 +214,7 @@ export async function POST(req: NextRequest) {
           const reqPieces = Math.max(1, Math.round(rawQty * mult));
           const gradeTag = src.egg_grade ? ` [${src.egg_grade}]` : "";
           const eggRes = await deductUnifiedEggStock(tx, {
+            productId: src.source_id > 0 ? src.source_id : item.product_id > 0 ? item.product_id : null,
             pieces: reqPieces,
             unitPrice: reqPieces > 0 ? (rawQty * item.selling_price) / reqPieces : item.selling_price,
             referenceType: "ORDER",
@@ -307,34 +308,42 @@ export async function POST(req: NextRequest) {
             pieces: birdsSold,
           });
           sourceSyncedIndices.add(i);
-        } else if (src.source_type === "FEED" && item.product_id > 0) {
-          // Handle Feed sales in Bag, Kg, or Maund (1 মণ = 40 Kg) cleanly!
+        } else if ((src.source_type === "FEED" || src.source_type === "CORN") && item.product_id > 0) {
+          // Handle Feed & Corn sales in Bag, Kg, or Maund (1 মণ = 40 Kg) cleanly!
           const prod = await tx.products.findUnique({
             where: { id: BigInt(item.product_id) },
-            include: { feed_products: true },
+            include: { feed_products: true, units: true },
           });
-          if (!prod) throw new Error(`ফিড পণ্য #${item.product_id} পাওয়া যায়নি`);
-          const bagWeight = Number(prod.feed_products?.bag_weight_kg || src.bag_weight_kg || 50);
-          const bagsToDeduct =
-            u === "maund" || u === "mon" || u === "মণ"
-              ? Number(((rawQty * 40) / bagWeight).toFixed(3))
-              : u === "kg" || u === "কেজি"
-              ? Number((rawQty / bagWeight).toFixed(3))
+          if (!prod) throw new Error(`পণ্য #${item.product_id} পাওয়া যায়নি`);
+          const defaultBagMatch = prod.product_name.match(/(\d+)\s*(?:কেজি|kg)/i);
+          const inferredBagKg = defaultBagMatch ? Number(defaultBagMatch[1]) : 50;
+          const bagWeight = Number(prod.feed_products?.bag_weight_kg || src.bag_weight_kg || inferredBagKg || 50);
+          const dbUnitLower = String(prod.units?.unit_name || "").toLowerCase();
+          const isBagStock = src.source_type === "FEED" || dbUnitLower.includes("bag") || dbUnitLower.includes("বস্তা");
+          const bagsToDeduct = !isBagStock
+            ? u === "maund" || u === "mon" || u === "মণ"
+              ? Number((rawQty * 40).toFixed(3))
               : u === "gram" || u === "গ্রাম"
-              ? Number((rawQty / 1000 / bagWeight).toFixed(3))
-              : rawQty;
+              ? Number((rawQty / 1000).toFixed(3))
+              : rawQty
+            : u === "maund" || u === "mon" || u === "মণ"
+            ? Number(((rawQty * 40) / bagWeight).toFixed(3))
+            : u === "kg" || u === "কেজি"
+            ? Number((rawQty / bagWeight).toFixed(3))
+            : u === "gram" || u === "গ্রাম"
+            ? Number((rawQty / 1000 / bagWeight).toFixed(3))
+            : rawQty;
           const availBags = parseFloat(prod.quantity || "0") || 0;
           if (bagsToDeduct > availBags + 0.001) {
             throw new Error(
-              `"${prod.product_name}" পর্যাপ্ত ফিড মজুত নেই! বর্তমান স্টক: ${availBags.toFixed(2)} বস্তা, চাওয়া হয়েছে: ${bagsToDeduct.toFixed(2)} বস্তা`
+              `"${prod.product_name}" পর্যাপ্ত মজুত নেই! বর্তমান স্টক: ${availBags.toFixed(2)} ${isBagStock ? "বস্তা" : "কেজি"}, চাওয়া হয়েছে: ${bagsToDeduct.toFixed(2)}`
             );
           }
           lineSourceMeta.set(i, {
-            sourceType: "FEED",
+            sourceType: src.source_type === "CORN" ? "CORN" : "FEED",
             entityId: Number(prod.id),
             unitLabel: item.unit,
           });
-          // Let Step 5 deduct exact `bagsToDeduct` via stock_movements!
           (item as any)._computed_deduct_qty = bagsToDeduct;
           sourceSyncedIndices.add(i);
         }
@@ -449,7 +458,7 @@ export async function POST(req: NextRequest) {
 
         const metaTag =
           srcMeta?.sourceType === "CHICKEN"
-            ? ` | [FLOCK:${srcMeta.entityId}][STAGE:${srcMeta.stage}][SOLD_PCS:${srcMeta.pieces}]`
+            ? ` | [FLOCK:${srcMeta.entityId}][STAGE:${srcMeta.stage}][SOLD_PCS:${srcMeta.pieces}][UNIT:${item.unit || "পিস"}]`
             : srcMeta?.sourceType === "EGG"
             ? ` | [EGG_GRADE:${srcMeta.gradeLabel || "ডিম"}][UNIT:${item.unit}][PIECES:${srcMeta.pieces}]`
             : ` | [UNIT:${item.unit}][NAME:${item.product_name}]`;

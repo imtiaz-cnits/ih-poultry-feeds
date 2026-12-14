@@ -21,6 +21,7 @@ import {
   Hash,
   Printer,
   FileSpreadsheet,
+  ArrowRightLeft,
 } from "lucide-react";
 
 interface LedgerItem {
@@ -86,6 +87,8 @@ interface SupplierData {
   address: string;
   purchase_payable_amount: number;
   status: string;
+  supplier_status?: string;
+  note?: string | null;
   created_at: string;
   kpi: {
     total_purchases: number;
@@ -98,6 +101,61 @@ interface SupplierData {
   supplier_due_collections: PaymentItem[];
   purchase_returns: ReturnItem[];
   party_ledger_entries?: LedgerItem[];
+}
+
+function parseMetaTag(raw: string | null | undefined, tag: string) {
+  if (!raw) return null;
+  const marker = `[${tag}:`;
+  const i = raw.indexOf(marker);
+  if (i === -1) return null;
+  const end = raw.lastIndexOf("]");
+  if (end <= i + marker.length) return null;
+  try {
+    return JSON.parse(raw.slice(i + marker.length, end));
+  } catch {
+    return null;
+  }
+}
+
+function parseSupplierLedgerEntry(ple: LedgerItem) {
+  const eexMeta = parseMetaTag(ple.note, "EEX_META");
+  const eesMeta = parseMetaTag(ple.note, "EES_META");
+  const cleanRawNote = (ple.note || "")
+    .replace(/\|\s*\[EEX_META:[\s\S]*\]/g, "")
+    .replace(/\|\s*\[EES_META:[\s\S]*\]/g, "")
+    .replace(/\|\s*\[PEX_META:[\s\S]*\]/g, "")
+    .replace(/\[EEX_META:[\s\S]*\]/g, "")
+    .replace(/\[EES_META:[\s\S]*\]/g, "")
+    .replace(/\[PEX_META:[\s\S]*\]/g, "")
+    .trim();
+  const unitBn =
+    eexMeta?.unit === "khacha"
+      ? "খাঁচা"
+      : eexMeta?.unit === "hali"
+      ? "হালি"
+      : "পিস";
+  const isEggExchange =
+    ple.reference_type === "FEED_EGG_EXCHANGE" ||
+    ple.reference_no?.startsWith("EEX-") ||
+    Boolean(eexMeta);
+  const isEggSettlement =
+    ple.reference_type === "FEED_EGG_SETTLEMENT" ||
+    ple.reference_no?.startsWith("EES-") ||
+    Boolean(eesMeta);
+  const isEggCarryover = ple.reference_type === "FEED_EGG_CARRYOVER";
+  const isFeedPurchase =
+    ple.reference_type === "PURCHASE" && ple.reference_no?.startsWith("FEED-");
+
+  return {
+    eexMeta,
+    eesMeta,
+    cleanRawNote,
+    unitBn,
+    isEggExchange,
+    isEggSettlement,
+    isEggCarryover,
+    isFeedPurchase,
+  };
 }
 
 export default function SupplierProfilePage({
@@ -124,6 +182,7 @@ export default function SupplierProfilePage({
   const [discountAmount, setDiscountAmount] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
   const [transactionId, setTransactionId] = useState("");
+  const [payNote, setPayNote] = useState("");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split("T")[0]);
   const [submittingPayment, setSubmittingPayment] = useState(false);
 
@@ -154,6 +213,7 @@ export default function SupplierProfilePage({
     setDiscountAmount("");
     setPaymentMethod("Cash");
     setTransactionId("");
+    setPayNote(supplier ? `Due payment to ${supplier.name}` : "");
     setPaymentDate(new Date().toISOString().split("T")[0]);
     setIsPayModalOpen(true);
   };
@@ -182,6 +242,7 @@ export default function SupplierProfilePage({
           payment_method: paymentMethod,
           transaction_id: transactionId,
           due_collection_date: paymentDate,
+          note: payNote,
         }),
       });
 
@@ -250,13 +311,18 @@ export default function SupplierProfilePage({
             <ArrowLeft className="w-5 h-5" />
           </Link>
           <div>
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-base sm:text-xl font-bold text-slate-800 dark:text-white tracking-tight leading-tight m-0">
                 {supplier.name}
               </h1>
               <span className="px-2 py-0.5 rounded-md bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 font-mono text-[11px] font-bold border border-rose-200 dark:border-rose-900">
                 {supplier.supplier_id}
               </span>
+              {supplier.supplier_status === "CLOSED" && (
+                <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[11px] font-black border border-amber-300">
+                  আগের ক্লোজড সাপ্লায়ার
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 m-0">
               {supplier.company ? `${supplier.company} — ` : ""}Supplier Ledger &amp; Due Payment
@@ -264,8 +330,15 @@ export default function SupplierProfilePage({
           </div>
         </div>
 
-        {/* Action Buttons: Print Statement & Pay Due */}
-        <div className="flex items-center gap-2 self-start md:self-auto print:hidden">
+        {/* Action Buttons: Print Statement, Exchange & Pay Due */}
+        <div className="flex flex-wrap items-center gap-2 self-start md:self-auto print:hidden">
+          <Link
+            href={`/feed-egg-exchange?action=general&party_type=SUPPLIER&party_id=${supplier.id}`}
+            className="h-[38px] px-3 rounded-xl border border-[#1e3a5f] dark:border-sky-700 bg-sky-50 dark:bg-sky-950/30 hover:bg-sky-100 text-[#1e3a5f] dark:text-sky-300 text-xs font-bold transition-all shadow-xs flex items-center gap-1.5"
+          >
+            <ArrowRightLeft className="w-4 h-4" />
+            <span>পণ্য বিনিময়</span>
+          </Link>
           <button
             type="button"
             onClick={() => window.print()}
@@ -399,7 +472,7 @@ export default function SupplierProfilePage({
       </div>
 
       {/* 4. Tab Switcher */}
-      <div className="flex items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-1">
+      <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
         <button
           type="button"
           onClick={() => setActiveTab("purchases")}
@@ -445,380 +518,606 @@ export default function SupplierProfilePage({
       {/* 5. Tab Content: Table */}
       <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
         {activeTab === "purchases" && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
-                  <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
-                  <th className="p-[10px]">ক্রয় মেমো</th>
-                  <th className="p-[10px]">রেফারেন্স নং</th>
-                  <th className="p-[10px]">তারিখ</th>
-                  <th className="text-right p-[10px]">মোট টাকা</th>
-                  <th className="text-right p-[10px]">পরিশোধিত</th>
-                  <th className="text-right p-[10px]">বকেয়া দেনা</th>
-                  <th className="text-center p-[10px]">অ্যাকশন</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
-                {supplier.purchases.length === 0 ? (
-                  <tr>
-                    <td colSpan={8} className="text-center text-slate-400 font-medium p-[10px]">
-                      No purchase records found for this supplier.
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
+                    <th className="p-[10px]">ক্রয় মেমো</th>
+                    <th className="p-[10px]">রেফারেন্স নং</th>
+                    <th className="p-[10px]">তারিখ</th>
+                    <th className="text-right p-[10px]">মোট টাকা</th>
+                    <th className="text-right p-[10px]">পরিশোধিত</th>
+                    <th className="text-right p-[10px]">বকেয়া দেনা</th>
+                    <th className="text-center p-[10px]">অ্যাকশন</th>
                   </tr>
-                ) : (
-                  supplier.purchases.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((p, idx) => (
-                    <tr
-                      key={p.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                    >
-                      <td className="text-center font-bold text-slate-400 p-[10px]">{(currentPage - 1) * pageSize + idx + 1}</td>
-                      <td className="font-mono font-bold text-slate-800 dark:text-white whitespace-nowrap p-[10px]">
-                        <span
-                          className={`px-2 py-0.5 rounded-md border ${
-                            p.entry_type === "EXCHANGE"
-                              ? "bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
-                              : p.entry_type === "OPENING_DUE"
-                              ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-sans"
-                              : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
-                          }`}
-                        >
-                          {p.purchase_id}
-                        </span>
-                      </td>
-                      <td className="text-slate-500 font-mono p-[10px]">
-                        {p.referance_no || "-"}
-                      </td>
-                      <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
-                        {p.date ? new Date(p.date).toLocaleDateString("en-GB") : new Date(p.created_at).toLocaleDateString("en-GB")}
-                      </td>
-                      <td className="text-right font-bold text-slate-800 dark:text-white p-[10px]">
-                        {formatBdCurrency(p.grand_subtotal)}
-                      </td>
-                      <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
-                        {formatBdCurrency(p.paid_amount)}
-                      </td>
-                      <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
-                        {formatBdCurrency(p.due_amount)}
-                      </td>
-                      <td className="text-center p-[10px]">
-                        {p.entry_type === "EXCHANGE" ? (
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab("ledger")}
-                            className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 text-[11px] font-bold transition-all inline-block border border-amber-200 dark:border-amber-800 cursor-pointer"
-                          >
-                            লেজার দেখুন
-                          </button>
-                        ) : p.entry_type === "OPENING_DUE" ? (
-                          <span className="text-[11px] text-slate-400 font-semibold">—</span>
-                        ) : (
-                          <Link
-                            href={`/purchases/${p.id}`}
-                            className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-[11px] font-bold transition-all inline-block border border-rose-200 dark:border-rose-900/50"
-                          >
-                            View Bill
-                          </Link>
-                        )}
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                  {supplier.purchases.length === 0 ? (
+                    <tr>
+                      <td colSpan={8} className="text-center text-slate-400 font-medium p-[10px]">
+                        No purchase records found for this supplier.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    supplier.purchases.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((p, idx) => (
+                      <tr
+                        key={p.id}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                      >
+                        <td className="text-center font-bold text-slate-400 p-[10px]">{(currentPage - 1) * pageSize + idx + 1}</td>
+                        <td className="font-mono font-bold text-slate-800 dark:text-white whitespace-nowrap p-[10px]">
+                          <span
+                            className={`px-2 py-0.5 rounded-md border ${
+                              p.entry_type === "EXCHANGE"
+                                ? "bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
+                                : p.entry_type === "OPENING_DUE"
+                                ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-sans"
+                                : "bg-slate-100 dark:bg-slate-800 border-slate-200 dark:border-slate-700"
+                            }`}
+                          >
+                            {p.purchase_id}
+                          </span>
+                        </td>
+                        <td className="text-slate-500 font-mono p-[10px]">
+                          {p.referance_no || "-"}
+                        </td>
+                        <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
+                          {p.date ? new Date(p.date).toLocaleDateString("en-GB") : new Date(p.created_at).toLocaleDateString("en-GB")}
+                        </td>
+                        <td className="text-right font-bold text-slate-800 dark:text-white p-[10px]">
+                          {formatBdCurrency(p.grand_subtotal)}
+                        </td>
+                        <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px]">
+                          {formatBdCurrency(p.paid_amount)}
+                        </td>
+                        <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
+                          {formatBdCurrency(p.due_amount)}
+                        </td>
+                        <td className="text-center p-[10px]">
+                          {p.entry_type === "EXCHANGE" ? (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab("ledger")}
+                              className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 text-[11px] font-bold transition-all inline-block border border-amber-200 dark:border-amber-800 cursor-pointer"
+                            >
+                              লেজার দেখুন
+                            </button>
+                          ) : p.entry_type === "OPENING_DUE" ? (
+                            <span className="text-[11px] text-slate-400 font-semibold">—</span>
+                          ) : (
+                            <Link
+                              href={`/purchases/${p.id}`}
+                              className="px-2.5 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-700 dark:bg-rose-950/40 dark:text-rose-300 text-[11px] font-bold transition-all inline-block border border-rose-200 dark:border-rose-900/50"
+                            >
+                              View Bill
+                            </Link>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Compact Mobile Cards - Purchases */}
+            <div className="block md:hidden space-y-2 p-2.5">
+              {supplier.purchases.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                  No purchase records found for this supplier.
+                </div>
+              ) : (
+                supplier.purchases.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((p) => (
+                  <div
+                    key={p.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/60 p-2.5 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span
+                            className={`px-2 py-0.5 rounded-md border text-[11px] font-bold font-mono ${
+                              p.entry_type === "EXCHANGE"
+                                ? "bg-amber-50 dark:bg-amber-950/50 border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300"
+                                : p.entry_type === "OPENING_DUE"
+                                ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-sans"
+                                : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-800 dark:text-white"
+                            }`}
+                          >
+                            {p.purchase_id}
+                          </span>
+                          {p.referance_no && (
+                            <span className="text-[10px] font-mono text-slate-500">
+                              Ref: {p.referance_no}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-1">
+                          {p.date ? new Date(p.date).toLocaleDateString("en-GB") : new Date(p.created_at).toLocaleDateString("en-GB")}
+                        </div>
+                      </div>
+
+                      {p.entry_type === "EXCHANGE" ? (
+                        <button
+                          type="button"
+                          onClick={() => setActiveTab("ledger")}
+                          className="px-2 py-1 rounded-lg bg-amber-50 text-amber-800 border border-amber-200 text-[10px] font-bold shrink-0 cursor-pointer"
+                        >
+                          লেজার
+                        </button>
+                      ) : p.entry_type !== "OPENING_DUE" ? (
+                        <Link
+                          href={`/purchases/${p.id}`}
+                          className="px-2 py-1 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[10px] font-bold shrink-0"
+                        >
+                          View Bill
+                        </Link>
+                      ) : null}
+                    </div>
+
+                    <div className="grid grid-cols-3 gap-1.5 bg-white dark:bg-[#0f172a] rounded-lg border border-slate-200/80 dark:border-slate-800 p-2 text-[11px]">
+                      <div>
+                        <span className="block text-[9.5px] text-slate-400">মোট টাকা</span>
+                        <span className="font-bold text-slate-800 dark:text-white">{formatBdCurrency(p.grand_subtotal)}</span>
+                      </div>
+                      <div className="text-center">
+                        <span className="block text-[9.5px] text-slate-400">পরিশোধিত</span>
+                        <span className="font-bold text-[#1e3a5f] dark:text-sky-400">{formatBdCurrency(p.paid_amount)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-[9.5px] text-slate-400">বকেয়া দেনা</span>
+                        <span className="font-black text-rose-600 dark:text-rose-400">{formatBdCurrency(p.due_amount)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         )}
 
         {activeTab === "payments" && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
-                  <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
-                  <th className="p-[10px]">পরিশোধের তারিখ</th>
-                  <th className="text-right p-[10px]">পূর্বের দেনা</th>
-                  <th className="text-right p-[10px]">পরিশোধিত</th>
-                  <th className="text-right p-[10px]">Discount</th>
-                  <th className="text-right p-[10px]">অবশিষ্ট দেনা</th>
-                  <th className="text-center p-[10px]">মাধ্যম</th>
-                  <th className="text-center p-[10px]">ট্রানজেকশন আইডি</th>
-                  <th className="text-center p-[10px]">স্ট্যাটাস</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
-                {supplier.supplier_due_collections.length === 0 ? (
-                  <tr>
-                    <td colSpan={9} className="text-center text-slate-400 font-medium p-[10px]">
-                      No due payment records found for this supplier.
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
+                    <th className="p-[10px]">পরিশোধের তারিখ</th>
+                    <th className="text-right p-[10px]">পূর্বের দেনা</th>
+                    <th className="text-right p-[10px]">পরিশোধিত</th>
+                    <th className="text-right p-[10px]">Discount</th>
+                    <th className="text-right p-[10px]">অবশিষ্ট দেনা</th>
+                    <th className="text-center p-[10px]">মাধ্যম</th>
+                    <th className="text-center p-[10px]">ট্রানজেকশন আইডি</th>
+                    <th className="text-center p-[10px]">স্ট্যাটাস</th>
                   </tr>
-                ) : (
-                  supplier.supplier_due_collections.map((p, idx) => (
-                    <tr
-                      key={p.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                    >
-                      <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
-                      <td className="font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap p-[10px]">
-                        <div className="flex items-center gap-1">
-                          <Calendar className="w-3.5 h-3.5 text-rose-600" />
-                          <span>
-                            {p.due_collection_date
-                              ? new Date(p.due_collection_date).toLocaleDateString("en-GB")
-                              : new Date(p.created_at).toLocaleDateString("en-GB")}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="text-right font-medium text-slate-600 dark:text-slate-400 p-[10px]">
-                        {formatBdCurrency(p.purchase_payable_amount)}
-                      </td>
-                      <td className="text-right font-black text-[#1e3a5f] dark:text-sky-400 p-[10px]">
-                        {formatBdCurrency(p.paid_amount)}
-                      </td>
-                      <td className="text-right text-amber-600 dark:text-amber-400 p-[10px]">
-                        {p.discount_amount > 0 ? formatBdCurrency(p.discount_amount) : "-"}
-                      </td>
-                      <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px]">
-                        {formatBdCurrency(p.due_amount)}
-                      </td>
-                      <td className="text-center font-medium p-[10px]">
-                        <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
-                          {p.payment_method || "Cash"}
-                        </span>
-                      </td>
-                      <td className="text-center font-mono text-[11px] text-slate-500 p-[10px]">
-                        {p.transaction_id || "-"}
-                      </td>
-                      <td className="text-center p-[10px]">
-                        <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300">
-                          {p.payment_status || "Paid"}
-                        </span>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                  {supplier.supplier_due_collections.length === 0 ? (
+                    <tr>
+                      <td colSpan={9} className="text-center text-slate-400 font-medium p-[10px]">
+                        No due payment records found for this supplier.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    supplier.supplier_due_collections.map((p, idx) => (
+                      <tr
+                        key={p.id}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                      >
+                        <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
+                        <td className="font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap p-[10px]">
+                          <div className="flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5 text-rose-600" />
+                            <span>
+                              {p.due_collection_date
+                                ? new Date(p.due_collection_date).toLocaleDateString("en-GB")
+                                : new Date(p.created_at).toLocaleDateString("en-GB")}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="text-right font-medium text-slate-600 dark:text-slate-400 p-[10px]">
+                          {formatBdCurrency(p.purchase_payable_amount)}
+                        </td>
+                        <td className="text-right font-black text-[#1e3a5f] dark:text-sky-400 p-[10px]">
+                          {formatBdCurrency(p.paid_amount)}
+                        </td>
+                        <td className="text-right text-amber-600 dark:text-amber-400 p-[10px]">
+                          {p.discount_amount > 0 ? formatBdCurrency(p.discount_amount) : "-"}
+                        </td>
+                        <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px]">
+                          {formatBdCurrency(p.due_amount)}
+                        </td>
+                        <td className="text-center font-medium p-[10px]">
+                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                            {p.payment_method || "Cash"}
+                          </span>
+                        </td>
+                        <td className="text-center font-mono text-[11px] text-slate-500 p-[10px]">
+                          {p.transaction_id || "-"}
+                        </td>
+                        <td className="text-center p-[10px]">
+                          <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300">
+                            {p.payment_status || "Paid"}
+                          </span>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Compact Mobile Cards - Payments */}
+            <div className="block md:hidden space-y-2 p-2.5">
+              {supplier.supplier_due_collections.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                  No due payment records found for this supplier.
+                </div>
+              ) : (
+                supplier.supplier_due_collections.map((p) => (
+                  <div
+                    key={p.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/60 p-2.5 space-y-2"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-1 text-[11px] font-bold text-slate-700 dark:text-slate-200">
+                        <Calendar className="w-3.5 h-3.5 text-rose-600" />
+                        <span>
+                          {p.due_collection_date
+                            ? new Date(p.due_collection_date).toLocaleDateString("en-GB")
+                            : new Date(p.created_at).toLocaleDateString("en-GB")}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10px] font-bold text-slate-700 dark:text-slate-300">
+                          {p.payment_method || "Cash"}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full text-[9.5px] font-bold bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/60 dark:text-sky-300">
+                          {p.payment_status || "Paid"}
+                        </span>
+                      </div>
+                    </div>
+
+                    {p.transaction_id && (
+                      <div className="text-[10px] font-mono text-slate-500">
+                        Trx: {p.transaction_id}
+                      </div>
+                    )}
+
+                    <div className="grid grid-cols-3 gap-1.5 bg-white dark:bg-[#0f172a] rounded-lg border border-slate-200/80 dark:border-slate-800 p-2 text-[11px]">
+                      <div>
+                        <span className="block text-[9.5px] text-slate-400">পূর্বের দেনা</span>
+                        <span className="font-semibold text-slate-600 dark:text-slate-300">{formatBdCurrency(p.purchase_payable_amount)}</span>
+                      </div>
+                      <div className="text-center">
+                        <span className="block text-[9.5px] text-slate-400">পরিশোধিত</span>
+                        <span className="font-black text-[#1e3a5f] dark:text-sky-400">{formatBdCurrency(p.paid_amount)}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="block text-[9.5px] text-slate-400">অবশিষ্ট</span>
+                        <span className="font-bold text-rose-600 dark:text-rose-400">{formatBdCurrency(p.due_amount)}</span>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         )}
 
         {activeTab === "returns" && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
-                  <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
-                  <th className="p-[10px]">ফেরতের তারিখ</th>
-                  <th className="p-[10px]">ক্রয় আইডি</th>
-                  <th className="p-[10px]">ফেরতকৃত পণ্য</th>
-                  <th className="text-center p-[10px]">পরিমাণ</th>
-                  <th className="text-right p-[10px]">ফেরত / সমন্বয় মূল্য</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
-                {supplier.purchase_returns.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="text-center text-slate-400 font-medium p-[10px]">
-                      No purchase return records found for this supplier.
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
+                    <th className="p-[10px]">ফেরতের তারিখ</th>
+                    <th className="p-[10px]">ক্রয় আইডি</th>
+                    <th className="p-[10px]">ফেরতকৃত পণ্য</th>
+                    <th className="text-center p-[10px]">পরিমাণ</th>
+                    <th className="text-right p-[10px]">ফেরত / সমন্বয় মূল্য</th>
                   </tr>
-                ) : (
-                  supplier.purchase_returns.map((r, idx) => (
-                    <tr
-                      key={r.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                    >
-                      <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
-                      <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
-                        {r.date ? new Date(r.date).toLocaleDateString("en-GB") : "N/A"}
-                      </td>
-                      <td className="font-mono font-bold text-slate-800 dark:text-white p-[10px]">
-                        #{r.purchase_id}
-                      </td>
-                      <td className="p-[10px]">
-                        <div className="font-bold text-slate-800 dark:text-white">{r.product_name}</div>
-                      </td>
-                      <td className="text-center font-bold text-slate-800 dark:text-white p-[10px]">
-                        {r.quantity} pcs
-                      </td>
-                      <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
-                        {formatBdCurrency(r.amount)}
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                  {supplier.purchase_returns.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="text-center text-slate-400 font-medium p-[10px]">
+                        No purchase return records found for this supplier.
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
+                  ) : (
+                    supplier.purchase_returns.map((r, idx) => (
+                      <tr
+                        key={r.id}
+                        className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                      >
+                        <td className="text-center font-bold text-slate-400 p-[10px]">{idx + 1}</td>
+                        <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
+                          {r.date ? new Date(r.date).toLocaleDateString("en-GB") : "N/A"}
+                        </td>
+                        <td className="font-mono font-bold text-slate-800 dark:text-white p-[10px]">
+                          #{r.purchase_id}
+                        </td>
+                        <td className="p-[10px]">
+                          <div className="font-bold text-slate-800 dark:text-white">{r.product_name}</div>
+                        </td>
+                        <td className="text-center font-bold text-slate-800 dark:text-white p-[10px]">
+                          {r.quantity} pcs
+                        </td>
+                        <td className="text-right font-black text-rose-600 dark:text-rose-400 p-[10px]">
+                          {formatBdCurrency(r.amount)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Compact Mobile Cards - Returns */}
+            <div className="block md:hidden space-y-2 p-2.5">
+              {supplier.purchase_returns.length === 0 ? (
+                <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                  No purchase return records found for this supplier.
+                </div>
+              ) : (
+                supplier.purchase_returns.map((r) => (
+                  <div
+                    key={r.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/60 p-2.5 flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold text-xs text-slate-800 dark:text-white truncate">{r.product_name}</div>
+                      <div className="text-[10px] text-slate-500">
+                        #{r.purchase_id} • {r.date ? new Date(r.date).toLocaleDateString("en-GB") : "N/A"} • {r.quantity} pcs
+                      </div>
+                    </div>
+                    <div className="font-black text-xs text-rose-600 dark:text-rose-400 shrink-0">
+                      {formatBdCurrency(r.amount)}
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </>
         )}
 
         {activeTab === "ledger" && (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs border-collapse">
-              <thead>
-                <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
-                  <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
-                  <th className="p-[10px]">তারিখ</th>
-                  <th className="p-[10px]">ভাউচার / রেফারেন্স নং</th>
-                  <th className="p-[10px]">লেনদেনের ধরন</th>
-                  <th className="p-[10px]">বিবরণ / নোট</th>
-                  <th className="text-right p-[10px]">ডেবিট (৳)</th>
-                  <th className="text-right p-[10px]">ক্রেডিট (৳)</th>
-                  <th className="text-right p-[10px]">অবশিষ্ট পাওনা (৳)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
-                {(!supplier.party_ledger_entries || supplier.party_ledger_entries.length === 0) ? (
-                  <tr>
-                    <td colSpan={8} className="text-center text-slate-400 font-medium p-[10px]">
-                      এই সরবরাহকারীর কোনো লেজার রেকর্ড পাওয়া যায়নি।
-                    </td>
+          <>
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-semibold uppercase tracking-wider whitespace-nowrap">
+                    <th className="text-center w-[45px] p-[10px]">ক্র: নং</th>
+                    <th className="p-[10px]">তারিখ</th>
+                    <th className="p-[10px]">ভাউচার / রেফারেন্স নং</th>
+                    <th className="p-[10px]">লেনদেনের ধরন</th>
+                    <th className="p-[10px]">বিবরণ / নোট</th>
+                    <th className="text-right p-[10px]">ডেবিট (৳)</th>
+                    <th className="text-right p-[10px]">ক্রেডিট (৳)</th>
+                    <th className="text-right p-[10px]">অবশিষ্ট পাওনা (৳)</th>
                   </tr>
-                ) : (
-                  supplier.party_ledger_entries.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((ple, idx) => {
-                    const parseMeta = (raw: string | null | undefined, tag: string) => {
-                      if (!raw) return null;
-                      const marker = `[${tag}:`;
-                      const i = raw.indexOf(marker);
-                      if (i === -1) return null;
-                      const end = raw.lastIndexOf("]");
-                      if (end <= i + marker.length) return null;
-                      try {
-                        return JSON.parse(raw.slice(i + marker.length, end));
-                      } catch {
-                        return null;
-                      }
-                    };
-                    const eexMeta = parseMeta(ple.note, "EEX_META");
-                    const eesMeta = parseMeta(ple.note, "EES_META");
-                    const cleanRawNote = (ple.note || "")
-                      .replace(/\|\s*\[EEX_META:[\s\S]*\]/g, "")
-                      .replace(/\|\s*\[EES_META:[\s\S]*\]/g, "")
-                      .replace(/\[EEX_META:[\s\S]*\]/g, "")
-                      .replace(/\[EES_META:[\s\S]*\]/g, "")
-                      .trim();
-                    const unitBn =
-                      eexMeta?.unit === "khacha"
-                        ? "খাঁচা"
-                        : eexMeta?.unit === "hali"
-                        ? "হালি"
-                        : "পিস";
-                    const isEggExchange =
-                      ple.reference_type === "FEED_EGG_EXCHANGE" ||
-                      ple.reference_no?.startsWith("EEX-") ||
-                      Boolean(eexMeta);
-                    const isEggSettlement =
-                      ple.reference_type === "FEED_EGG_SETTLEMENT" ||
-                      ple.reference_no?.startsWith("EES-") ||
-                      Boolean(eesMeta);
-                    const isEggCarryover = ple.reference_type === "FEED_EGG_CARRYOVER";
-                    const isFeedPurchase =
-                      ple.reference_type === "PURCHASE" && ple.reference_no?.startsWith("FEED-");
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-slate-700 dark:text-slate-200">
+                  {(!supplier.party_ledger_entries || supplier.party_ledger_entries.length === 0) ? (
+                    <tr>
+                      <td colSpan={8} className="text-center text-slate-400 font-medium p-[10px]">
+                        এই সরবরাহকারীর কোনো লেজার রেকর্ড পাওয়া যায়নি।
+                      </td>
+                    </tr>
+                  ) : (
+                    supplier.party_ledger_entries.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((ple, idx) => {
+                      const {
+                        eexMeta,
+                        eesMeta,
+                        cleanRawNote,
+                        unitBn,
+                        isEggExchange,
+                        isEggSettlement,
+                        isEggCarryover,
+                        isFeedPurchase,
+                      } = parseSupplierLedgerEntry(ple);
 
-                    return (
-                      <tr
-                        key={ple.id || idx}
-                        className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
-                      >
-                        <td className="text-center font-bold text-slate-400 p-[10px]">
-                          {(currentPage - 1) * pageSize + idx + 1}
-                        </td>
-                        <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
-                          {ple.date ? new Date(ple.date).toLocaleDateString("en-GB") : "-"}
-                        </td>
-                        <td className="font-mono font-bold text-slate-800 dark:text-white whitespace-nowrap p-[10px]">
-                          <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                            {ple.reference_no || "-"}
+                      return (
+                        <tr
+                          key={ple.id || idx}
+                          className="hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors"
+                        >
+                          <td className="text-center font-bold text-slate-400 p-[10px]">
+                            {(currentPage - 1) * pageSize + idx + 1}
+                          </td>
+                          <td className="text-slate-600 dark:text-slate-300 whitespace-nowrap p-[10px]">
+                            {ple.date ? new Date(ple.date).toLocaleDateString("en-GB") : "-"}
+                          </td>
+                          <td className="font-mono font-bold text-slate-800 dark:text-white whitespace-nowrap p-[10px]">
+                            <span className="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                              {ple.reference_no || "-"}
+                            </span>
+                          </td>
+                          <td className="font-bold text-slate-700 dark:text-slate-300 p-[10px]">
+                            {isEggExchange ? (
+                              <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 gap-1">
+                                🥚 ডিম বিনিময় (Egg Barter)
+                              </span>
+                            ) : isEggSettlement ? (
+                              <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-[#1e3a5f] dark:bg-sky-950/70 dark:text-sky-300 border border-sky-300 dark:border-[#1e3a5f]/60 gap-1">
+                                💵 অতিরিক্ত পাওনা শোধ
+                              </span>
+                            ) : isEggCarryover ? (
+                              <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300 border border-sky-300 dark:border-sky-700/60 gap-1">
+                                🔁 পরবর্তী ফিডে সমন্বয়
+                              </span>
+                            ) : isFeedPurchase ? (
+                              <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-[#1e3a5f] gap-1">
+                                📦 ফিড ক্রয়
+                              </span>
+                            ) : ple.reference_type === "PRODUCT_EXCHANGE" || ple.reference_no?.startsWith("PEX-") || ple.reference_no?.startsWith("EXC-") || ple.note?.includes("বিনিময়") ? (
+                              <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 gap-1">
+                                🔄 পণ্য বিনিময় (Exchange)
+                              </span>
+                            ) : (
+                              ple.transaction_type
+                            )}
+                          </td>
+                          <td className="text-slate-700 dark:text-slate-300 min-w-[260px] whitespace-normal break-words p-[10px]">
+                            {isEggExchange && eexMeta ? (
+                              <div className="space-y-1">
+                                <div className="font-bold text-slate-800 dark:text-white flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                                  <span className="text-sky-700 dark:text-sky-400">
+                                    প্রদত্ত ডিম: {eexMeta.qty} {unitBn} ({Number(eexMeta.pieces || 0).toLocaleString("en-US")} পিস)
+                                  </span>
+                                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                                  <span>
+                                    দর: ৳{Number(eexMeta.rate || 0).toFixed(2)}/{unitBn}
+                                  </span>
+                                  <span className="text-slate-300 dark:text-slate-600">•</span>
+                                  <span className="text-[#1e3a5f] dark:text-sky-400">
+                                    মোট: {formatBdCurrency(Number(eexMeta.total_value || ple.debit || 0))}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+                                  {eexMeta.month && (
+                                    <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold">
+                                      চুক্তির মাস: {eexMeta.month}
+                                    </span>
+                                  )}
+                                  {eexMeta.deducted_stock && (
+                                    <span className="px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-950/50 text-[#1e3a5f] dark:text-sky-300 font-semibold">
+                                      ডিম স্টক থেকে সমন্বয়
+                                    </span>
+                                  )}
+                                  {eexMeta.user_note && (
+                                    <span className="text-slate-600 dark:text-slate-300">
+                                      নোট: {eexMeta.user_note}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            ) : isEggSettlement && eesMeta ? (
+                              <div className="space-y-0.5">
+                                <div className="font-bold text-slate-800 dark:text-white">
+                                  সরবরাহকারী {eesMeta.payment_method || "Cash"} মাধ্যমে অতিরিক্ত ডিমের পাওনা নগদ শোধ করেছেন
+                                </div>
+                                <div className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  মাস: {eesMeta.month || "—"}{eesMeta.user_note ? ` • ${eesMeta.user_note}` : ""}
+                                </div>
+                              </div>
+                            ) : (
+                              cleanRawNote || "-"
+                            )}
+                          </td>
+                          <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px] whitespace-nowrap">
+                            {ple.debit > 0 ? formatBdCurrency(ple.debit) : "-"}
+                          </td>
+                          <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px] whitespace-nowrap">
+                            {ple.credit > 0 ? formatBdCurrency(ple.credit) : "-"}
+                          </td>
+                          <td className="text-right font-black text-slate-900 dark:text-white p-[10px] whitespace-nowrap">
+                            {formatBdCurrency(ple.balance)}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Compact Mobile Cards - Ledger */}
+            <div className="block md:hidden space-y-2 p-2.5">
+              {(!supplier.party_ledger_entries || supplier.party_ledger_entries.length === 0) ? (
+                <div className="py-6 text-center text-xs text-slate-400 font-medium">
+                  এই সরবরাহকারীর কোনো লেজার রেকর্ড পাওয়া যায়নি।
+                </div>
+              ) : (
+                supplier.party_ledger_entries.slice((currentPage - 1) * pageSize, currentPage * pageSize).map((ple, idx) => {
+                  const {
+                    eexMeta,
+                    eesMeta,
+                    cleanRawNote,
+                    unitBn,
+                    isEggExchange,
+                    isEggSettlement,
+                    isEggCarryover,
+                    isFeedPurchase,
+                  } = parseSupplierLedgerEntry(ple);
+
+                  return (
+                    <div
+                      key={ple.id || idx}
+                      className="rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50/60 dark:bg-slate-900/60 p-2.5 space-y-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <span className="px-2 py-0.5 rounded-md bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-[10.5px] font-mono font-bold text-slate-800 dark:text-white">
+                              {ple.reference_no || "-"}
+                            </span>
+                            {isEggExchange ? (
+                              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-amber-100 text-amber-800 border border-amber-300">
+                                🥚 ডিম বিনিময়
+                              </span>
+                            ) : isEggSettlement ? (
+                              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-sky-100 text-[#1e3a5f] border border-sky-300">
+                                💵 অতিরিক্ত শোধ
+                              </span>
+                            ) : isEggCarryover ? (
+                              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-sky-100 text-sky-800 border border-sky-300">
+                                🔁 সমন্বয়
+                              </span>
+                            ) : isFeedPurchase ? (
+                              <span className="px-2 py-0.5 rounded-full text-[9.5px] font-black bg-sky-50 text-[#1e3a5f] border border-sky-200">
+                                📦 ফিড ক্রয়
+                              </span>
+                            ) : (
+                              <span className="text-[10.5px] font-bold text-slate-600 dark:text-slate-300">
+                                {ple.transaction_type}
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] text-slate-500">
+                            {ple.date ? new Date(ple.date).toLocaleDateString("en-GB") : "-"}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="text-[11px] text-slate-600 dark:text-slate-300 break-words">
+                        {isEggExchange && eexMeta
+                          ? `ডিম: ${eexMeta.qty} ${unitBn} • দর ৳${Number(eexMeta.rate || 0).toFixed(2)}/${unitBn}${eexMeta.user_note ? ` • ${eexMeta.user_note}` : ""}`
+                          : isEggSettlement && eesMeta
+                          ? `${eesMeta.payment_method || "Cash"} মাধ্যমে অতিরিক্ত ডিমের পাওনা নগদ শোধ (${eesMeta.month || "—"})`
+                          : cleanRawNote || "-"}
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-1.5 bg-white dark:bg-[#0f172a] rounded-lg border border-slate-200/80 dark:border-slate-800 p-2 text-[11px]">
+                        <div>
+                          <span className="block text-[9.5px] text-slate-400">ডেবিট</span>
+                          <span className="font-bold text-[#1e3a5f] dark:text-sky-400">
+                            {ple.debit > 0 ? formatBdCurrency(ple.debit) : "-"}
                           </span>
-                        </td>
-                        <td className="font-bold text-slate-700 dark:text-slate-300 p-[10px]">
-                          {isEggExchange ? (
-                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 gap-1">
-                              🥚 ডিম বিনিময় (Egg Barter)
-                            </span>
-                          ) : isEggSettlement ? (
-                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-[#1e3a5f] dark:bg-sky-950/70 dark:text-sky-300 border border-sky-300 dark:border-[#1e3a5f]/60 gap-1">
-                              💵 অতিরিক্ত পাওনা শোধ
-                            </span>
-                          ) : isEggCarryover ? (
-                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-100 text-sky-800 dark:bg-sky-950/70 dark:text-sky-300 border border-sky-300 dark:border-sky-700/60 gap-1">
-                              🔁 পরবর্তী ফিডে সমন্বয়
-                            </span>
-                          ) : isFeedPurchase ? (
-                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2.5 py-0.5 rounded-full text-[10px] font-black bg-sky-50 text-[#1e3a5f] dark:bg-sky-950/50 dark:text-sky-300 border border-sky-200 dark:border-[#1e3a5f] gap-1">
-                              📦 ফিড ক্রয়
-                            </span>
-                          ) : ple.reference_no?.startsWith("EXC-") || ple.note?.includes("বিনিময়") ? (
-                            <span className="whitespace-nowrap inline-flex items-center shrink-0 px-2 py-0.5 rounded-full text-[10px] font-black bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300 border border-amber-300 dark:border-amber-700/60 gap-1">
-                              🔄 পণ্য বিনিময় (Exchange)
-                            </span>
-                          ) : (
-                            ple.transaction_type
-                          )}
-                        </td>
-                        <td className="text-slate-700 dark:text-slate-300 min-w-[260px] whitespace-normal break-words p-[10px]">
-                          {isEggExchange && eexMeta ? (
-                            <div className="space-y-1">
-                              <div className="font-bold text-slate-800 dark:text-white flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                                <span className="text-sky-700 dark:text-sky-400">
-                                  প্রদত্ত ডিম: {eexMeta.qty} {unitBn} ({Number(eexMeta.pieces || 0).toLocaleString("en-US")} পিস)
-                                </span>
-                                <span className="text-slate-300 dark:text-slate-600">•</span>
-                                <span>
-                                  দর: ৳{Number(eexMeta.rate || 0).toFixed(2)}/{unitBn}
-                                </span>
-                                <span className="text-slate-300 dark:text-slate-600">•</span>
-                                <span className="text-[#1e3a5f] dark:text-sky-400">
-                                  মোট: {formatBdCurrency(Number(eexMeta.total_value || ple.debit || 0))}
-                                </span>
-                              </div>
-                              <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
-                                {eexMeta.month && (
-                                  <span className="px-1.5 py-0.2 rounded bg-slate-100 dark:bg-slate-800 font-semibold">
-                                    চুক্তির মাস: {eexMeta.month}
-                                  </span>
-                                )}
-                                {eexMeta.deducted_stock && (
-                                  <span className="px-1.5 py-0.2 rounded bg-sky-50 dark:bg-sky-950/50 text-[#1e3a5f] dark:text-sky-300 font-semibold">
-                                    ডিম স্টক থেকে সমন্বয়
-                                  </span>
-                                )}
-                                {eexMeta.user_note && (
-                                  <span className="text-slate-600 dark:text-slate-300">
-                                    নোট: {eexMeta.user_note}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-                          ) : isEggSettlement && eesMeta ? (
-                            <div className="space-y-0.5">
-                              <div className="font-bold text-slate-800 dark:text-white">
-                                সরবরাহকারী {eesMeta.payment_method || "Cash"} মাধ্যমে অতিরিক্ত ডিমের পাওনা নগদ শোধ করেছেন
-                              </div>
-                              <div className="text-[11px] text-slate-500 dark:text-slate-400">
-                                মাস: {eesMeta.month || "—"}{eesMeta.user_note ? ` • ${eesMeta.user_note}` : ""}
-                              </div>
-                            </div>
-                          ) : (
-                            cleanRawNote || "-"
-                          )}
-                        </td>
-                        <td className="text-right font-bold text-[#1e3a5f] dark:text-sky-400 p-[10px] whitespace-nowrap">
-                          {ple.debit > 0 ? formatBdCurrency(ple.debit) : "-"}
-                        </td>
-                        <td className="text-right font-bold text-rose-600 dark:text-rose-400 p-[10px] whitespace-nowrap">
-                          {ple.credit > 0 ? formatBdCurrency(ple.credit) : "-"}
-                        </td>
-                        <td className="text-right font-black text-slate-900 dark:text-white p-[10px] whitespace-nowrap">
-                          {formatBdCurrency(ple.balance)}
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
+                        </div>
+                        <div className="text-center">
+                          <span className="block text-[9.5px] text-slate-400">ক্রেডিট</span>
+                          <span className="font-bold text-rose-600 dark:text-rose-400">
+                            {ple.credit > 0 ? formatBdCurrency(ple.credit) : "-"}
+                          </span>
+                        </div>
+                        <div className="text-right">
+                          <span className="block text-[9.5px] text-slate-400">ব্যালেন্স</span>
+                          <span className="font-black text-slate-900 dark:text-white">{formatBdCurrency(ple.balance)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </>
         )}
       </div>
 
@@ -827,22 +1126,17 @@ export default function SupplierProfilePage({
       {/* PRINT-ONLY STATEMENT SHEET */}
       <div id="supplierPrintStatement" className="hidden print:flex flex-col justify-between min-h-[268mm] p-2 text-black bg-white">
         <div>
-          {/* Header */}
-          <div className="flex justify-between items-start pb-3 border-b-2 border-black">
-            <div className="flex items-center gap-3">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <BrandPrintLogo size="md" />
-              <div>
-                <h2 className="text-base font-black text-black leading-tight">মেসার্স ইমাম হাসমী (IH Poultry Feeds)</h2>
-                <p className="text-[10px] text-slate-700">গুণগত মানসম্মত পণ্য ও বিশ্বস্ত সেবা | পাইকারি ও খুচরা বিক্রেতা</p>
-                <p className="text-[9px] text-slate-600">মোবাইল: ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান) | ইমেইল: info@ihpoultryfeeds.com</p>
-              </div>
+          {/* Centered Official Header */}
+          <div className="text-center pb-3 border-b-2 border-black space-y-1">
+            <div className="flex justify-center">
+              <BrandPrintLogo size="lg" />
             </div>
-            <div className="text-right">
-              <span className="inline-block px-3 py-1 bg-[#1e3a5f] text-white font-bold text-xs rounded">
+            <p className="text-[10px] text-slate-700 m-0">মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • মোবাইল: ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান)</p>
+            <div className="flex items-center justify-center gap-3 pt-1">
+              <span className="inline-block px-3 py-0.5 bg-[#1e3a5f] text-white font-bold text-xs rounded">
                 সরবরাহকারী লেজার স্টেটমেন্ট
               </span>
-              <p className="text-[10px] text-slate-600 mt-1">প্রিন্ট তারিখ: {new Date().toLocaleDateString("en-GB")}</p>
+              <span className="text-[10px] text-slate-600">প্রিন্ট তারিখ: {new Date().toLocaleDateString("en-GB")}</span>
             </div>
           </div>
 
@@ -965,7 +1259,7 @@ export default function SupplierProfilePage({
       {/* 6. PAY DUE MODAL */}
       {isPayModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5 overflow-y-auto animate-in fade-in duration-200">
-          <div className="bg-white dark:bg-[#0f172a] w-full max-w-lg rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden">
+          <div className="bg-white dark:bg-[#0f172a] w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 flex flex-col max-h-[90vh] overflow-hidden">
             {/* Header */}
             <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shadow-sm shrink-0">
               <div className="flex items-center gap-2.5">
@@ -1064,7 +1358,7 @@ export default function SupplierProfilePage({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                    ট্রানজেকশন আইডি / নোট
+                    ট্রানজেকশন আইডি / চেক নং
                   </label>
                   <input
                     type="text"
@@ -1076,15 +1370,30 @@ export default function SupplierProfilePage({
                 </div>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                  পরিশোধের তারিখ <span className="text-rose-600">*</span>
-                </label>
-                <CustomDatePicker
-                  value={paymentDate}
-                  onChange={(val) => setPaymentDate(val)}
-                  placement="auto"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    পরিশোধের তারিখ <span className="text-rose-600">*</span>
+                  </label>
+                  <CustomDatePicker
+                    value={paymentDate}
+                    onChange={(val) => setPaymentDate(val)}
+                    placement="auto"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    নোট / মন্তব্য
+                  </label>
+                  <input
+                    type="text"
+                    value={payNote}
+                    onChange={(e) => setPayNote(e.target.value)}
+                    placeholder="পরিশোধ সংক্রান্ত নোট লিখুন..."
+                    className="w-full h-[42px] px-3 rounded-xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] bg-white dark:bg-slate-800/90 text-xs text-slate-800 dark:text-white outline-none focus:border-[#1e3a5f]"
+                  />
+                </div>
               </div>
 
               {/* Remaining calculation banner */}

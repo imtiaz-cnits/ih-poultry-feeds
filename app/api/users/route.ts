@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { getAuthUser, hashPassword } from "@/lib/auth";
-import { isAdminRole, isSuperAdminRole, isDevUser, DEV_EMAILS } from "@/lib/roles";
+import { isSuperAdminRole, isDevUser } from "@/lib/roles";
 import { recordActivity } from "@/lib/audit-service";
 
 export const dynamic = "force-dynamic";
@@ -15,7 +15,6 @@ export async function GET(req: NextRequest) {
     }
 
     const users = await prisma.users.findMany({
-      where: { NOT: { email: { in: DEV_EMAILS } } },
       orderBy: { id: "desc" },
       select: {
         id: true,
@@ -30,7 +29,7 @@ export async function GET(req: NextRequest) {
       },
     });
 
-    const serializedUsers = users.filter((u) => !isDevUser(u.email)).map((u) => ({
+    const serializedUsers = users.map((u) => ({
       ...u,
       id: Number(u.id),
       permissions: u.permissions ? JSON.parse(u.permissions) : null,

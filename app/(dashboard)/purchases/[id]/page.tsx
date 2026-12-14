@@ -8,6 +8,7 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { Printer, ArrowLeft, Loader2 } from "lucide-react";
 import { numberToBanglaWords } from "@/lib/utils";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 
 interface PurchaseDetail {
   id: number;
@@ -195,33 +196,25 @@ export default function PurchaseBillPage({
       {/* 2. INVOICE SHEET PAPER (Full width) */}
       <div
         id="purchasePrintSheet"
-        className="invoice-paper bg-white text-black p-4 sm:p-8 border border-slate-300 w-full min-h-[297mm] shadow-md relative flex flex-col justify-between overflow-hidden"
+        className="invoice-paper bg-white text-black p-4 sm:p-8 border border-slate-300 w-full min-h-[297mm] shadow-md relative flex flex-col justify-between overflow-hidden print:overflow-visible print:border-none print:shadow-none"
         style={{
           fontFamily: "'Valley Sans', Arial, sans-serif",
           boxSizing: "border-box",
         }}
       >
         <div className="sheet-top-content">
-          {/* Header: Responsive on Mobile, Horizontal on Desktop & Print */}
-          <div className="flex flex-col sm:flex-row print:flex-row justify-between items-center sm:items-start print:items-start gap-3 sm:gap-2 print:gap-0 pb-2 border-b border-slate-200">
-            {/* Brand Logo (Enlarged, Official) */}
-            <div className="flex items-center">
-              <BrandPrintLogo size="md" />
+          {/* Centered Official Letterhead */}
+          <div className="text-center pb-2.5 border-b border-slate-200 space-y-1">
+            <div className="flex justify-center">
+              <BrandPrintLogo size="lg" />
             </div>
-
-            {/* Middle "Purchase Bill" Badge */}
-            <div className="self-center">
-              <span className="px-4 sm:px-5 py-0.5 sm:py-1 print:py-1 rounded bg-[#1e3a5f] text-white font-serif font-black text-base sm:text-lg print:text-lg tracking-wider">
+            <p className="text-[11px] text-slate-700 m-0">
+              মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা • মোবাইল: ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান)
+            </p>
+            <div className="pt-1 flex justify-center">
+              <span className="px-4 py-0.5 rounded bg-[#1e3a5f] text-white font-serif font-black text-sm tracking-wider">
                 ক্রয় মেমো
               </span>
-            </div>
-
-            {/* Office Info */}
-            <div className="text-center sm:text-right print:text-right text-[11px] text-slate-800 leading-tight max-w-[240px]">
-              <div><strong>প্রতিষ্ঠান:</strong> মেসার্স ইমাম হাসমী (IH Poultry Feeds)</div>
-              <div>গুণগত মানসম্মত পণ্য ও বিশ্বস্ত সেবা</div>
-              <div><strong>মোবাইল:</strong> ০১৭৮৭-২২২৫৯৪ (ওয়াসিম), ০১৭২১-৭৯০০৮৮ (হাসান)</div>
-              <div><strong>ইমেইল:</strong> info@ihpoultryfeeds.com</div>
             </div>
           </div>
 
@@ -299,7 +292,7 @@ export default function PurchaseBillPage({
                       {item.product_name}
                       {item.unit && (
                         <span className="text-[10px] text-slate-600 block">
-                          একক: {item.unit}
+                          একক: {formatUnitBangla(item.unit)}
                         </span>
                       )}
                     </td>
@@ -307,7 +300,7 @@ export default function PurchaseBillPage({
                       {item.cost_price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                     </td>
                     <td className="border border-black py-1 px-2 text-center font-bold whitespace-nowrap">
-                      {item.quantity} {item.unit || "একক"}
+                      {item.quantity} {formatUnitBangla(item.unit)}
                     </td>
                     <td className="border border-black py-1 px-3 text-right font-mono font-bold">
                       {item.subtotal.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -398,7 +391,7 @@ export default function PurchaseBillPage({
           </div>
 
           {/* Bottom Dual Color Accent Bar */}
-          <div className="flex h-2.5 w-[calc(100%+2rem)] sm:w-[calc(100%+4rem)] -mx-4 sm:-mx-8 -mb-4 sm:-mb-8 mt-3">
+          <div className="flex h-2.5 w-[calc(100%+2rem)] sm:w-[calc(100%+4rem)] -mx-4 sm:-mx-8 -mb-4 sm:-mb-8 print:w-full print:mx-0 print:mb-1 mt-3">
             <div className="w-1/2 bg-[#dc2626]"></div>
             <div className="w-1/2 bg-[#274c77]"></div>
           </div>

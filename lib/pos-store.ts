@@ -1,7 +1,7 @@
 import { create } from "zustand";
 
 export interface StockSourceMeta {
-  source_type: "EGG" | "CHICKEN" | "FEED" | "PRODUCT";
+  source_type: "EGG" | "CHICKEN" | "FEED" | "CORN" | "PRODUCT";
   source_id: number;
   egg_grade?: string;
   bag_weight_kg?: number;

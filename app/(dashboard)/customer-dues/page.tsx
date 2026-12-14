@@ -399,7 +399,7 @@ export default function CustomerDuesPage() {
       {/* Collect Modal */}
       {isCollectModalOpen && selectedCustomer && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-md bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
+          <div className="w-full max-w-2xl bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
             <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
               <div className="flex items-center gap-2">
                 <Wallet className="w-5 h-5 text-amber-300" />
@@ -419,8 +419,8 @@ export default function CustomerDuesPage() {
             </div>
 
             <form onSubmit={handleSubmitCollection} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-              <div className="p-5 space-y-3.5 flex-1 min-h-0 overflow-y-auto">
-                <div className="bg-slate-50 dark:bg-[#1e293b] p-3 rounded-xl border border-[#cbd5e1] dark:border-[#334155] space-y-1 text-xs">
+              <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto custom-scrollbar">
+                <div className="bg-slate-50 dark:bg-[#1e293b] p-3.5 rounded-xl border border-[#cbd5e1] dark:border-[#334155] grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-1.5 text-xs">
                   <div className="flex justify-between">
                     <span className="text-slate-500">কাস্টমার:</span>
                     <strong className="font-bold text-slate-800 dark:text-white">
@@ -433,78 +433,113 @@ export default function CustomerDuesPage() {
                       {formatBdCurrency(selectedCustomer.previous_due_amount)}
                     </strong>
                   </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">আইডি:</span>
+                    <span className="font-mono font-semibold text-slate-700 dark:text-slate-300">
+                      {selectedCustomer.customer_id}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500">অবশিষ্ট বকেয়া:</span>
+                    <strong className="font-black text-[#1e3a5f] dark:text-sky-400">
+                      {formatBdCurrency(
+                        Math.max(
+                          0,
+                          selectedCustomer.previous_due_amount -
+                            (parseFloat(collectionData.paid_amount || "0") || 0) -
+                            (parseFloat(collectionData.discount_amount || "0") || 0)
+                        )
+                      )}
+                    </strong>
+                  </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    আদায়ের তারিখ
-                  </label>
-                  <CustomDatePicker
-                    value={collectionData.due_collection_date}
-                    onChange={(d) => setCollectionData({ ...collectionData, due_collection_date: d })}
-                  />
-                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      আদায়কৃত টাকা (৳) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min="1"
+                      step="any"
+                      value={collectionData.paid_amount}
+                      onChange={(e) => setCollectionData({ ...collectionData, paid_amount: e.target.value })}
+                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl font-black text-[#1e3a5f] dark:text-sky-300 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                    />
+                  </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    আদায়কৃত টাকা (৳) <span className="text-red-500">*</span>
-                  </label>
-                  <input
-                    type="number"
-                    required
-                    min="1"
-                    step="any"
-                    value={collectionData.paid_amount}
-                    onChange={(e) => setCollectionData({ ...collectionData, paid_amount: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl font-black text-[#1e3a5f] dark:text-sky-300 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                  />
-                </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      ছাড় / সমন্বয় (৳)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={collectionData.discount_amount}
+                      onChange={(e) => setCollectionData({ ...collectionData, discount_amount: e.target.value })}
+                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                    />
+                  </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    ছাড় / সমন্বয় (৳)
-                  </label>
-                  <input
-                    type="number"
-                    min="0"
-                    step="any"
-                    value={collectionData.discount_amount}
-                    onChange={(e) => setCollectionData({ ...collectionData, discount_amount: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                  />
-                </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      আদায়ের তারিখ
+                    </label>
+                    <CustomDatePicker
+                      value={collectionData.due_collection_date}
+                      onChange={(d) => setCollectionData({ ...collectionData, due_collection_date: d })}
+                      placement="auto"
+                    />
+                  </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    পেমেন্ট পদ্ধতি
-                  </label>
-                  <CustomSelect
-                    value={collectionData.payment_method}
-                    onChange={(val) => setCollectionData({ ...collectionData, payment_method: val })}
-                    options={[
-                      { value: "Cash", label: "Cash (নগদ)" },
-                      { value: "bKash", label: "bKash (বিকাশ)" },
-                      { value: "Nagad", label: "Nagad (নগদ MFS)" },
-                      { value: "Rocket", label: "Rocket" },
-                      { value: "Bank", label: "Bank Transfer (ব্যাংক)" },
-                      { value: "Card", label: "Card" },
-                    ]}
-                    placeholder="পেমেন্ট পদ্ধতি নির্বাচন করুন"
-                    searchThreshold={5}
-                  />
-                </div>
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      পেমেন্ট পদ্ধতি
+                    </label>
+                    <CustomSelect
+                      value={collectionData.payment_method}
+                      onChange={(val) => setCollectionData({ ...collectionData, payment_method: val })}
+                      options={[
+                        { value: "Cash", label: "Cash (নগদ)" },
+                        { value: "bKash", label: "bKash (বিকাশ)" },
+                        { value: "Nagad", label: "Nagad (নগদ MFS)" },
+                        { value: "Rocket", label: "Rocket" },
+                        { value: "Bank", label: "Bank Transfer (ব্যাংক)" },
+                        { value: "Card", label: "Card" },
+                      ]}
+                      placeholder="পেমেন্ট পদ্ধতি নির্বাচন করুন"
+                      searchThreshold={5}
+                    />
+                  </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    ট্রানজেকশন আইডি / রেফারেন্স
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="ঐচ্ছিক রেফারেন্স"
-                    value={collectionData.transaction_id}
-                    onChange={(e) => setCollectionData({ ...collectionData, transaction_id: e.target.value })}
-                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                  />
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      ট্রানজেকশন আইডি / রেফারেন্স
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="ঐচ্ছিক রেফারেন্স"
+                      value={collectionData.transaction_id}
+                      onChange={(e) => setCollectionData({ ...collectionData, transaction_id: e.target.value })}
+                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-mono focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      নোট / মন্তব্য
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="ঐচ্ছিক মন্তব্য"
+                      value={collectionData.note}
+                      onChange={(e) => setCollectionData({ ...collectionData, note: e.target.value })}
+                      className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 font-medium focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                    />
+                  </div>
                 </div>
               </div>
 

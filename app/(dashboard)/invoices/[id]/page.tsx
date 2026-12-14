@@ -5,6 +5,7 @@ import { useEffect, useState, use } from "react";
 import { useRouter } from "next/navigation";
 import { Printer, ArrowLeft, Loader2, Truck, MapPin, Users, User } from "lucide-react";
 import { numberToBanglaWords, formatBdCurrency } from "@/lib/utils";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 import { BRAND } from "@/lib/brand";
 
 interface InvoiceDetail {
@@ -167,38 +168,34 @@ export default function InvoiceBillPage({
       {/* Official Cash Memo Paper (Modeled after M/S Imam Hasmi Cash Memo) */}
       <div
         id="invoicePrintSheet"
-        className="invoice-paper bg-white text-black p-5 sm:p-8 border-2 border-[#1e3a5f] w-full max-w-4xl mx-auto min-h-[275mm] shadow-md relative flex flex-col justify-between overflow-hidden"
+        className="invoice-paper bg-white text-black p-5 sm:p-8 border-2 border-[#1e3a5f] w-full min-h-[275mm] shadow-md relative flex flex-col justify-between overflow-hidden print:overflow-visible print:border-none print:shadow-none"
         style={{ fontFamily: "'Valley Sans', 'Baloo Da 2', sans-serif", boxSizing: "border-box" }}
       >
         <div>
-          {/* 1. Top Bismillah & Contact Phones Row */}
-          <div className="flex items-center justify-between text-[11px] font-bold text-[#1e3a5f] border-b border-slate-200 pb-1.5 mb-2">
+          {/* 1. Top Bismillah & Contact Phones Row (No divider bar below Bismillah) */}
+          <div className="flex items-center justify-between text-[11px] font-bold text-[#1e3a5f] mb-1.5">
             <span>মোবাইল: {BRAND.PHONE_HASAN}</span>
-            <span className="text-center">
-              <span className="block text-[10px] text-slate-600 font-semibold">বিসমিল্লাহির রাহমানির রাহীম</span>
-              <span className="inline-block mt-0.5 px-4 py-0.5 rounded-full bg-[#1e3a5f] text-white text-xs font-black tracking-wider">
-                ক্যাশ মেমো
-              </span>
+            <span className="text-[11px] text-slate-700 font-semibold text-center">
+              বিসমিল্লাহির রাহমানির রাহীম
             </span>
             <span>মোবাইল: {BRAND.PHONE_WASIM}</span>
           </div>
 
-          {/* 2. Main Business Letterhead */}
-          <div className="flex flex-col sm:flex-row print:flex-row items-center justify-between gap-3 pb-2.5 border-b-2 border-[#1e3a5f]">
-            <div className="flex items-center gap-3">
-              <BrandPrintLogo size="md" />
+          {/* 2. Centered Business Letterhead (Boxless Logo + Tag below special note) */}
+          <div className="flex flex-col items-center text-center pb-2.5 border-b-2 border-[#1e3a5f]">
+            <div className="flex justify-center mb-1">
+              <BrandPrintLogo size="lg" />
             </div>
-
-            <div className="text-center flex-1">
-              <h1 className="text-2xl sm:text-3xl font-black text-[#1e3a5f] leading-none tracking-tight">
-                {BRAND.NAME_BN}
-              </h1>
-              <div className="inline-block mt-1 px-4 py-0.5 rounded-full bg-[#1e3a5f] text-white text-[11px] font-bold">
-                {BRAND.PROPRIETOR_BN}
-              </div>
-              <p className="text-xs font-black text-amber-800 mt-1">{BRAND.DEALER_BN}</p>
-              <p className="text-[10.5px] text-slate-700 leading-tight mt-0.5">{BRAND.DESC_BN}</p>
-              <p className="text-[10px] text-slate-600 font-semibold">{BRAND.SPECIAL_NOTE_BN}</p>
+            <div className="inline-block mt-1 px-4 py-0.5 rounded-full bg-[#1e3a5f] text-white text-[11px] font-bold">
+              {BRAND.PROPRIETOR_BN}
+            </div>
+            <p className="text-xs font-black text-amber-800 mt-1">{BRAND.DEALER_BN}</p>
+            <p className="text-[10.5px] text-slate-700 leading-tight mt-0.5">{BRAND.DESC_BN}</p>
+            <p className="text-[10px] text-slate-600 font-semibold">{BRAND.SPECIAL_NOTE_BN}</p>
+            <div className="mt-1.5 flex justify-center">
+              <span className="inline-block px-4 py-0.5 rounded-full bg-[#1e3a5f] text-white text-xs font-black tracking-wider">
+                ক্যাশ মেমো
+              </span>
             </div>
           </div>
 
@@ -303,14 +300,14 @@ export default function InvoiceBillPage({
                     </td>
                     <td className="border border-[#1e3a5f]/40 py-1.5 px-3 font-bold">
                       {item.product_name}
-                      {item.pieces_total && item.pieces_total > 0 && item.unit !== "Piece" && item.unit !== "পিস" && (
+                      {item.pieces_total && item.pieces_total > 0 && formatUnitBangla(item.unit) !== "পিস" && (
                         <span className="text-[10.5px] text-slate-600 font-semibold ml-1.5">
-                          ({item.quantity} {item.unit} = {item.pieces_total.toLocaleString("en-US")} পিস)
+                          ({item.quantity} {formatUnitBangla(item.unit)} = {item.pieces_total.toLocaleString("en-US")} পিস)
                         </span>
                       )}
                     </td>
                     <td className="border border-[#1e3a5f]/40 py-1.5 px-2 text-center font-bold whitespace-nowrap">
-                      {item.quantity} {item.unit || "পিস"}
+                      {item.quantity} {formatUnitBangla(item.unit)}
                     </td>
                     <td className="border border-[#1e3a5f]/40 py-1.5 px-2 text-right font-mono font-semibold">
                       {item.selling_price.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
@@ -455,7 +452,7 @@ export default function InvoiceBillPage({
             </div>
           </div>
 
-          <div className="flex h-2.5 w-[calc(100%+2.5rem)] sm:w-[calc(100%+4rem)] -mx-5 sm:-mx-8 -mb-5 sm:-mb-8 mt-2">
+          <div className="flex h-2.5 w-[calc(100%+2.5rem)] sm:w-[calc(100%+4rem)] -mx-5 sm:-mx-8 -mb-5 sm:-mb-8 print:w-full print:mx-0 print:mb-1 mt-2">
             <div className="w-1/2 bg-[#1e3a5f]"></div>
             <div className="w-1/2 bg-[#d97706]"></div>
           </div>

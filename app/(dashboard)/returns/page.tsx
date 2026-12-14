@@ -1,5 +1,6 @@
 "use client";
 import { BrandPrintLogo } from "@/components/brand-print-logo";
+import { PrintModalPortal } from "@/components/print-modal-portal";
 
 import { useEffect, useState, useMemo, Suspense } from "react";
 import { useSearchParams } from "next/navigation";
@@ -1560,46 +1561,15 @@ function ReturnsManagementContent() {
       )}
 
       {/* 9. Printable Return Document Voucher Modal */}
-      {selectedReturnForPrint && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto print:p-0 print:bg-white print:static print:inset-auto">
-          <div className="bg-white text-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh] print:max-h-none print:border-none print:shadow-none print:w-full">
-            {/* Top Bar - Hidden in Print */}
-            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shrink-0 print:hidden">
-              <div className="flex items-center gap-2">
-                <Printer className="w-4 h-4 text-white" />
-                <h3 className="text-sm font-bold tracking-tight text-white m-0 uppercase">
-                  {selectedReturnForPrint.type === "purchase" ? "Purchase Return Voucher" : "Sales Return Voucher"}: #RET{String(selectedReturnForPrint.id).padStart(5, "0")}
-                </h3>
-              </div>
-              <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="h-[32px] px-3.5 rounded-lg bg-white/20 hover:bg-white/30 text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" />
-                  <span>Print Voucher</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedReturnForPrint(null)}
-                  className="w-7 h-7 rounded-full bg-[#dc2626] hover:bg-red-700 text-white flex items-center justify-center cursor-pointer transition-colors shadow-xs"
-                >
-                  <X className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-
-            {/* Printable Voucher Body */}
-            <div data-print-modal="true" className="p-6 sm:p-8 overflow-y-auto flex-1 space-y-5 print:p-0 print:overflow-visible">
+      {selectedReturnForPrint && (() => {
+        const returnVoucherSheet = (
+          <div className="bg-white text-slate-900 space-y-5 flex flex-col justify-between print:min-h-[calc(297mm-16mm)]">
+            <div className="space-y-5">
               {/* Company Header */}
               <div className="text-center pb-3 border-b-2 border-[#1e3a5f]">
                 <div className="flex justify-center mb-1.5">
-                  <BrandPrintLogo size="md" />
+                  <BrandPrintLogo size="lg" />
                 </div>
-                <h1 className="text-2xl font-black tracking-wider uppercase text-[#1e3a5f]">
-                  IH POULTRY FEEDS (মেসার্স ইমাম হাসমী)
-                </h1>
                 <p className="text-xs font-semibold text-slate-600 mt-0.5">
                   মেরিল রোড, সরদারপাড়া, পাবনা সদর, পাবনা
                 </p>
@@ -1655,10 +1625,10 @@ function ReturnsManagementContent() {
               </div>
 
               {/* Items Table */}
-              <div className="border border-slate-300 rounded-lg overflow-hidden">
+              <div className="border border-slate-300 rounded-lg print:rounded-none overflow-hidden print:overflow-visible">
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
-                    <tr className="bg-slate-100 border-b border-slate-300 font-bold text-slate-700">
+                    <tr className="bg-[#1e3a5f] text-white font-bold">
                       <th className="text-center w-[40px] p-[10px]">ক্র: নং</th>
                       <th className="p-[10px]">পণ্যের বিবরণ</th>
                       <th className="text-center w-[100px] p-[10px]">পরিমাণ</th>
@@ -1722,9 +1692,11 @@ function ReturnsManagementContent() {
                   </tfoot>
                 </table>
               </div>
+            </div>
 
-              {/* Signatures */}
-              <div className="pt-12 grid grid-cols-2 gap-8 text-xs">
+            {/* Bottom Signatures & Copyright */}
+            <div className="mt-auto pt-10 break-inside-avoid space-y-3">
+              <div className="grid grid-cols-2 gap-8 text-xs pt-6">
                 <div className="text-center">
                   <div className="border-t border-slate-400 pt-1.5 font-semibold text-slate-700">
                     {selectedReturnForPrint.type === "purchase" ? "সরবরাহকারীর স্বাক্ষর" : "গ্রাহকের স্বাক্ষর"}
@@ -1738,12 +1710,52 @@ function ReturnsManagementContent() {
               </div>
 
               <div className="text-center text-[10px] text-slate-400 pt-2 border-t border-dashed border-slate-200">
-                © 2026 IH POULTRY FEEDS (মেসার্স ইমাম হাসমী) | Software By: CodeNext IT
+                © {new Date().getFullYear()} IH POULTRY FEEDS (মেসার্স ইমাম হাসমী) | Software By: CodeNext IT
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+
+        return (
+          <>
+            <div className="no-print fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-3 sm:p-5 overflow-y-auto">
+              <div className="bg-white text-slate-900 w-full max-w-2xl rounded-2xl shadow-2xl border border-slate-200 overflow-hidden flex flex-col max-h-[92vh]">
+                <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white px-5 py-3.5 flex items-center justify-between shrink-0">
+                  <div className="flex items-center gap-2">
+                    <Printer className="w-4 h-4 text-white" />
+                    <h3 className="text-sm font-bold tracking-tight text-white m-0 uppercase">
+                      {selectedReturnForPrint.type === "purchase" ? "Purchase Return Voucher" : "Sales Return Voucher"}: #RET{String(selectedReturnForPrint.id).padStart(5, "0")}
+                    </h3>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="h-[32px] px-3.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0f1f38] text-xs font-black flex items-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>Print Voucher</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedReturnForPrint(null)}
+                      className="w-7 h-7 rounded-full bg-[#dc2626] hover:bg-red-700 text-white flex items-center justify-center cursor-pointer transition-colors shadow-xs"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-6 sm:p-8 overflow-y-auto flex-1">
+                  {returnVoucherSheet}
+                </div>
+              </div>
+            </div>
+
+            <PrintModalPortal isOpen={true}>{returnVoucherSheet}</PrintModalPortal>
+          </>
+        );
+      })()}
     </div>
   );
 }

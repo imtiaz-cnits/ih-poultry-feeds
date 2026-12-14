@@ -23,6 +23,7 @@ import {
   Pencil,
 } from "lucide-react";
 import Link from "next/link";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 import { formatBdCurrency } from "@/lib/utils";
 import { isProtectedSuperAdmin } from "@/lib/roles";
 import { formatBoxAndPcs, formatTileOrItemQty, formatOrderQty } from "@/lib/tiles-calculator";
@@ -1127,7 +1128,7 @@ export default function InvoicesPage() {
                             )}
                           </td>
                           <td className="p-[10px] text-center font-bold whitespace-nowrap">
-                            {d.quantity} {d.unit || ""}
+                            {d.quantity} {formatUnitBangla(d.unit)}
                           </td>
                           <td className="p-[10px] text-right font-mono">
                             {formatBdCurrency(Number(d.selling_price || 0))}

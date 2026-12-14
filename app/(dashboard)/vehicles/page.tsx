@@ -1,5 +1,6 @@
 "use client";
 import { BrandPrintLogo } from "@/components/brand-print-logo";
+import { PrintModalPortal } from "@/components/print-modal-portal";
 
 import { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
@@ -588,20 +589,13 @@ export default function VehiclesPage() {
   return (
     <div className="space-y-4">
       {/* Print-Only Official IH Poultry Feeds Header (visible when printing full vehicles report) */}
-      <div className="print-only hidden print:block border-b-2 border-[#1e3a5f] pb-2 mb-3">
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <BrandPrintLogo size="md" />
-            <div>
-              <h1 className="text-lg font-black text-[#1e3a5f] m-0">{BRAND.NAME_BN} ({BRAND.NAME_EN})</h1>
-              <p className="text-[10.5px] text-slate-600 m-0">{BRAND.ADDRESS_BN} • {BRAND.PHONES_COMBINED}</p>
-            </div>
-          </div>
-          <div className="text-right text-[10px] text-slate-600">
-            <div className="font-black text-[#1e3a5f] text-xs">নিজস্ব গাড়ি, ড্রাইভার, লোডার ও পরিবহন হিসাব</div>
-            <div>তারিখ: {startDate || "শুরু"} — {endDate || "আজ"}</div>
-          </div>
+      <div className="print-only hidden print:block border-b-2 border-[#1e3a5f] pb-2 mb-3 text-center space-y-0.5">
+        <div className="flex justify-center">
+          <BrandPrintLogo size="lg" />
         </div>
+        <p className="text-[10.5px] text-slate-600 m-0">{BRAND.ADDRESS_BN} • {BRAND.PHONES_COMBINED}</p>
+        <div className="font-black text-[#1e3a5f] text-xs">নিজস্ব গাড়ি, ড্রাইভার, লোডার ও পরিবহন হিসাব</div>
+        <div className="text-[10px] text-slate-600">তারিখ: {startDate || "শুরু"} — {endDate || "আজ"}</div>
       </div>
 
       {/* 1. Header Banner */}
@@ -668,7 +662,7 @@ export default function VehiclesPage() {
       </div>
 
       {/* 2. Separate Vehicle Financial KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
+      <div className="no-print grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-2.5 sm:gap-3">
         <div className="bg-white dark:bg-[#111827] p-3.5 rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 text-[11px] font-bold">
             <span>মোট গাড়ির আয় (ভাড়া)</span>
@@ -806,16 +800,9 @@ export default function VehiclesPage() {
         </div>
       </div>
 
-      {/* Print Header */}
-      <div className="hidden print:block text-center pb-3 border-b-2 border-black mb-3">
-        <h2 className="text-lg font-black">{BRAND.NAME_BN} ({BRAND.NAME_EN})</h2>
-        <p className="text-xs">{BRAND.ADDRESS_BN} | {BRAND.PHONES_COMBINED}</p>
-        <p className="text-xs font-bold mt-1">নিজস্ব গাড়ি, ডেলিভারি ট্রিপ ও পরিবহন লাভ-ক্ষতি প্রতিবেদন</p>
-      </div>
-
       {/* 4. TAB 1: TRIPS & DELIVERIES */}
       {activeTab === "trips" && (
-        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs overflow-hidden">
+        <div className="bg-white dark:bg-[#111827] rounded-2xl border border-[#d6d0c4] dark:border-[#263449] shadow-xs overflow-hidden print:border-none print:rounded-none print:shadow-none print:overflow-visible">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
@@ -1922,211 +1909,232 @@ export default function VehiclesPage() {
         const totalExpBill = staffExpenses.reduce((s, e) => s + e.amount, 0);
         const grandTotal = totalTripBill + totalExpBill;
 
-        return (
-          <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
-            <div className="bg-white dark:bg-[#111827] rounded-2xl w-full max-w-4xl max-h-[92vh] shadow-2xl border border-[#d6d0c4] dark:border-[#263449] flex flex-col overflow-hidden">
-              {/* Header (hidden in print) */}
-              <div className="no-print modal-header-brand px-5 py-3.5 flex items-center justify-between gap-2 shrink-0">
-                <div>
-                  <h3 className="text-sm font-black m-0 text-white">
-                    {isDriver ? "ড্রাইভার" : "লোডার"} বিস্তারিত বিল ও খরচ হিসাব — {selectedStaffDetail.name}
-                  </h3>
-                  <p className="text-[11px] text-amber-200 m-0">
-                    মোবাইল: {selectedStaffDetail.mobile} • মাসিক বেতন: {formatBdCurrency(selectedStaffDetail.monthly_salary)} • প্রতি ট্রিপ: {formatBdCurrency(selectedStaffDetail.per_trip_rate)}
-                  </p>
+        const staffPrintSheet = (
+          <div className="bg-white text-slate-900 space-y-4 text-xs flex flex-col justify-between print:min-h-[calc(297mm-16mm)]">
+            <div className="space-y-4">
+              {/* IH Poultry Feeds Letterhead */}
+              <div className="border-b-2 border-[#1e3a5f] pb-2 mb-3 text-center space-y-0.5">
+                <div className="flex justify-center">
+                  <BrandPrintLogo size="lg" />
                 </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const st = selectedStaffDetail;
-                      setSelectedStaffDetail(null);
-                      setExpenseForm((p) => ({
-                        ...p,
-                        vehicle_id: vehicles[0] ? String(vehicles[0].id) : "",
-                        staff_id: String(st.id),
-                        expense_category: st.staff_role === "DRIVER" ? "DRIVER_SALARY" : "LOADER_WAGE",
-                        amount: "",
-                        note: `${st.name} (${st.staff_role === "DRIVER" ? "ড্রাইভার" : "লোডার"}) বিল/মজুরি`,
-                      }));
-                      setIsExpenseModalOpen(true);
-                    }}
-                    className="h-8 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0f1f38] text-xs font-black flex items-center gap-1 cursor-pointer"
-                  >
-                    <Plus className="w-3.5 h-3.5" />
-                    <span>নতুন বিল / খরচ</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => window.print()}
-                    className="h-8 px-3 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" />
-                    <span>প্রিন্ট</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedStaffDetail(null)}
-                    className="w-7 h-7 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
+                <p className="text-[10px] text-slate-600 m-0">{BRAND.ADDRESS_BN} • {BRAND.PHONES_COMBINED}</p>
+                <div className="font-black text-[#1e3a5f] text-xs">
+                  {isDriver ? "ড্রাইভার" : "লোডার"} বিল ও খরচের বিবরণী
+                </div>
+                <div className="flex justify-center gap-4 text-[10px]">
+                  <span>নাম: <strong>{selectedStaffDetail.name}</strong> ({selectedStaffDetail.mobile})</span>
+                  <span>তারিখ: {startDate || "সকল"} — {endDate || "আজ"}</span>
                 </div>
               </div>
 
-              {/* Printable Body (Clean white sheet via data-print-modal!) */}
-              <div data-print-modal="true" className="flex-1 overflow-y-auto p-5 space-y-4 text-xs">
-                {/* Print-Only IH Poultry Feeds Letterhead */}
-                <div className="hidden print:block border-b-2 border-[#1e3a5f] pb-2 mb-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-3">
-                      <BrandPrintLogo size="md" />
-                      <div>
-                        <h1 className="text-base font-black text-[#1e3a5f] m-0">{BRAND.NAME_BN} ({BRAND.NAME_EN})</h1>
-                        <p className="text-[10px] text-slate-600 m-0">{BRAND.ADDRESS_BN} • {BRAND.PHONES_COMBINED}</p>
-                      </div>
-                    </div>
-                    <div className="text-right text-[10px]">
-                      <div className="font-black text-[#1e3a5f] text-xs">
-                        {isDriver ? "ড্রাইভার" : "লোডার"} বিল ও খরচের বিবরণী
-                      </div>
-                      <div>নাম: <strong>{selectedStaffDetail.name}</strong> ({selectedStaffDetail.mobile})</div>
-                      <div>তারিখ: {startDate || "সকল"} — {endDate || "আজ"}</div>
-                    </div>
+              {/* 4 Dynamic Summary Cards */}
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="p-3 rounded-xl print:rounded-none bg-sky-50/70 border border-[#1e3a5f]/20">
+                  <div className="text-[10px] font-bold text-slate-500">মোট ট্রিপ সংখ্যা</div>
+                  <div className="text-lg font-black text-[#1e3a5f] mt-0.5">{staffTrips.length} টি</div>
+                </div>
+                <div className="p-3 rounded-xl print:rounded-none bg-amber-50/70 border border-amber-300/60">
+                  <div className="text-[10px] font-bold text-slate-500">
+                    {isDriver ? "মোট ড্রাইভার ভাতা (ট্রিপ)" : "মোট লোডিং বিল (ট্রিপ)"}
+                  </div>
+                  <div className="text-lg font-black text-amber-800 mt-0.5">
+                    {formatBdCurrency(totalTripBill)}
                   </div>
                 </div>
-
-                {/* 4 Dynamic Summary Cards */}
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                  <div className="p-3 rounded-xl bg-sky-50/70 dark:bg-slate-800 border border-[#1e3a5f]/20">
-                    <div className="text-[10px] font-bold text-slate-500">মোট ট্রিপ সংখ্যা</div>
-                    <div className="text-lg font-black text-[#1e3a5f] dark:text-white mt-0.5">{staffTrips.length} টি</div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-amber-50/70 dark:bg-slate-800 border border-amber-300/60">
-                    <div className="text-[10px] font-bold text-slate-500">
-                      {isDriver ? "মোট ড্রাইভার ভাতা (ট্রিপ)" : "মোট লোডিং বিল (ট্রিপ)"}
-                    </div>
-                    <div className="text-lg font-black text-amber-800 dark:text-amber-300 mt-0.5">
-                      {formatBdCurrency(totalTripBill)}
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
-                    <div className="text-[10px] font-bold text-slate-500">বেতন / মজুরি ও আলাদা খরচ</div>
-                    <div className="text-lg font-black text-[#1e3a5f] dark:text-sky-300 mt-0.5">
-                      {formatBdCurrency(totalExpBill)}
-                    </div>
-                  </div>
-                  <div className="p-3 rounded-xl bg-[#1e3a5f] text-white">
-                    <div className="text-[10px] font-bold text-amber-200">সর্বমোট বিল ও খরচ</div>
-                    <div className="text-lg font-black text-white mt-0.5">{formatBdCurrency(grandTotal)}</div>
-                    {isDriver && totalFuelToll > 0 && (
-                      <div className="text-[9.5px] text-sky-200">ট্রিপ তেল/টোল: {formatBdCurrency(totalFuelToll)}</div>
-                    )}
+                <div className="p-3 rounded-xl print:rounded-none bg-slate-50 border border-slate-200">
+                  <div className="text-[10px] font-bold text-slate-500">বেতন / মজুরি ও আলাদা খরচ</div>
+                  <div className="text-lg font-black text-[#1e3a5f] mt-0.5">
+                    {formatBdCurrency(totalExpBill)}
                   </div>
                 </div>
+                <div className="p-3 rounded-xl print:rounded-none bg-[#1e3a5f] text-white">
+                  <div className="text-[10px] font-bold text-amber-200">সর্বমোট বিল ও খরচ</div>
+                  <div className="text-lg font-black text-white mt-0.5">{formatBdCurrency(grandTotal)}</div>
+                  {isDriver && totalFuelToll > 0 && (
+                    <div className="text-[9.5px] text-sky-200">ট্রিপ তেল/টোল: {formatBdCurrency(totalFuelToll)}</div>
+                  )}
+                </div>
+              </div>
 
-                {/* Table 1: Trip-wise Bill & Costs */}
-                <div>
-                  <h4 className="text-xs font-black text-[#1e3a5f] dark:text-amber-300 mb-1.5">
-                    ১. ট্রিপ ভিত্তিক {isDriver ? "ড্রাইভার ভাতা ও পথ খরচ" : "লোডিং বিল"} ({staffTrips.length} টি ট্রিপ)
-                  </h4>
-                  <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="table-header-brand">
-                          <th className="p-2">তারিখ ও ট্রিপ নং</th>
-                          <th className="p-2">গাড়ি</th>
-                          <th className="p-2">মালামাল ও গন্তব্য</th>
-                          <th className="p-2 text-right">গাড়ি ভাড়া</th>
-                          <th className="p-2 text-right">{isDriver ? "ড্রাইভার ভাতা" : "লোডিং বিল"}</th>
-                          {isDriver && <th className="p-2 text-right">জ্বালানি ও টোল</th>}
+              {/* Table 1: Trip-wise Bill & Costs */}
+              <div>
+                <h4 className="text-xs font-black text-[#1e3a5f] mb-1.5">
+                  ১. ট্রিপ ভিত্তিক {isDriver ? "ড্রাইভার ভাতা ও পথ খরচ" : "লোডিং বিল"} ({staffTrips.length} টি ট্রিপ)
+                </h4>
+                <div className="border border-slate-300 rounded-xl print:rounded-none overflow-x-auto print:overflow-visible">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="table-header-brand">
+                        <th className="p-2">তারিখ ও ট্রিপ নং</th>
+                        <th className="p-2">গাড়ি</th>
+                        <th className="p-2">মালামাল ও গন্তব্য</th>
+                        <th className="p-2 text-right">গাড়ি ভাড়া</th>
+                        <th className="p-2 text-right">{isDriver ? "ড্রাইভার ভাতা" : "লোডিং বিল"}</th>
+                        {isDriver && <th className="p-2 text-right">জ্বালানি ও টোল</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {staffTrips.length === 0 ? (
+                        <tr>
+                          <td colSpan={isDriver ? 6 : 5} className="p-5 text-center text-slate-400">
+                            এই সময়ের মধ্যে কোনো ট্রিপ রেকর্ড নেই।
+                          </td>
                         </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {staffTrips.length === 0 ? (
-                          <tr>
-                            <td colSpan={isDriver ? 6 : 5} className="p-5 text-center text-slate-400">
-                              এই সময়ের মধ্যে কোনো ট্রিপ রেকর্ড নেই।
+                      ) : (
+                        staffTrips.map((t) => (
+                          <tr key={t.id}>
+                            <td className="p-2 whitespace-nowrap">
+                              <div className="font-mono font-bold text-[#1e3a5f]">{t.trip_no}</div>
+                              <div className="text-[10px] text-slate-500">{formatBdDate(t.trip_date)}</div>
+                            </td>
+                            <td className="p-2 font-semibold">{t.vehicle_no}</td>
+                            <td className="p-2">
+                              <div className="font-bold">{t.cargo_summary || t.cargo_type}</div>
+                              <div className="text-[10px] text-slate-500">গন্তব্য: {t.destination}</div>
+                            </td>
+                            <td className="p-2 text-right font-mono">{formatBdCurrency(t.delivery_charge)}</td>
+                            <td className="p-2 text-right font-mono font-black text-[#1e3a5f]">
+                              {formatBdCurrency(isDriver ? t.driver_allowance : t.loading_cost)}
+                            </td>
+                            {isDriver && (
+                              <td className="p-2 text-right font-mono text-rose-600">
+                                {formatBdCurrency(t.fuel_cost + t.toll_other_cost)}
+                              </td>
+                            )}
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Table 2: Individual Salary, Wage & Other Expenses */}
+              <div>
+                <h4 className="text-xs font-black text-[#1e3a5f] mb-1.5">
+                  ২. বেতন, মজুরি ও অন্যান্য আলাদা খরচ ({staffExpenses.length} টি ভাউচার)
+                </h4>
+                <div className="border border-slate-300 rounded-xl print:rounded-none overflow-x-auto print:overflow-visible">
+                  <table className="w-full text-left text-xs border-collapse">
+                    <thead>
+                      <tr className="table-header-brand">
+                        <th className="p-2">তারিখ ও ভাউচার</th>
+                        <th className="p-2">খাত</th>
+                        <th className="p-2">গাড়ি ও নোট</th>
+                        <th className="p-2 text-center">মাধ্যম</th>
+                        <th className="p-2 text-right">টাকা (৳)</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-200">
+                      {staffExpenses.length === 0 ? (
+                        <tr>
+                          <td colSpan={5} className="p-5 text-center text-slate-400">
+                            কোনো আলাদা বেতন/মজুরি/খরচ ভাউচার নেই।
+                          </td>
+                        </tr>
+                      ) : (
+                        staffExpenses.map((ex) => (
+                          <tr key={ex.id}>
+                            <td className="p-2 whitespace-nowrap">
+                              <div className="font-mono font-bold">{ex.expense_no}</div>
+                              <div className="text-[10px] text-slate-500">{formatBdDate(ex.date)}</div>
+                            </td>
+                            <td className="p-2 font-bold">{ex.expense_category}</td>
+                            <td className="p-2">
+                              <div className="font-semibold">{ex.vehicle_no}</div>
+                              {ex.note && <div className="text-[10px] text-slate-500">{ex.note}</div>}
+                            </td>
+                            <td className="p-2 text-center font-bold">{ex.payment_method}</td>
+                            <td className="p-2 text-right font-mono font-black text-rose-600">
+                              {formatBdCurrency(ex.amount)}
                             </td>
                           </tr>
-                        ) : (
-                          staffTrips.map((t) => (
-                            <tr key={t.id}>
-                              <td className="p-2 whitespace-nowrap">
-                                <div className="font-mono font-bold text-[#1e3a5f] dark:text-amber-300">{t.trip_no}</div>
-                                <div className="text-[10px] text-slate-500">{formatBdDate(t.trip_date)}</div>
-                              </td>
-                              <td className="p-2 font-semibold">{t.vehicle_no}</td>
-                              <td className="p-2">
-                                <div className="font-bold">{t.cargo_summary || t.cargo_type}</div>
-                                <div className="text-[10px] text-slate-500">গন্তব্য: {t.destination}</div>
-                              </td>
-                              <td className="p-2 text-right font-mono">{formatBdCurrency(t.delivery_charge)}</td>
-                              <td className="p-2 text-right font-mono font-black text-[#1e3a5f] dark:text-sky-300">
-                                {formatBdCurrency(isDriver ? t.driver_allowance : t.loading_cost)}
-                              </td>
-                              {isDriver && (
-                                <td className="p-2 text-right font-mono text-rose-600">
-                                  {formatBdCurrency(t.fuel_cost + t.toll_other_cost)}
-                                </td>
-                              )}
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </div>
-
-                {/* Table 2: Individual Salary, Wage & Other Expenses */}
-                <div>
-                  <h4 className="text-xs font-black text-[#1e3a5f] dark:text-amber-300 mb-1.5">
-                    ২. বেতন, মজুরি ও অন্যান্য আলাদা খরচ ({staffExpenses.length} টি ভাউচার)
-                  </h4>
-                  <div className="border border-slate-200 dark:border-slate-700 rounded-xl overflow-x-auto">
-                    <table className="w-full text-left text-xs border-collapse">
-                      <thead>
-                        <tr className="table-header-brand">
-                          <th className="p-2">তারিখ ও ভাউচার</th>
-                          <th className="p-2">খাত</th>
-                          <th className="p-2">গাড়ি ও নোট</th>
-                          <th className="p-2 text-center">মাধ্যম</th>
-                          <th className="p-2 text-right">টাকা (৳)</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {staffExpenses.length === 0 ? (
-                          <tr>
-                            <td colSpan={5} className="p-5 text-center text-slate-400">
-                              কোনো আলাদা বেতন/মজুরি/খরচ ভাউচার নেই।
-                            </td>
-                          </tr>
-                        ) : (
-                          staffExpenses.map((ex) => (
-                            <tr key={ex.id}>
-                              <td className="p-2 whitespace-nowrap">
-                                <div className="font-mono font-bold">{ex.expense_no}</div>
-                                <div className="text-[10px] text-slate-500">{formatBdDate(ex.date)}</div>
-                              </td>
-                              <td className="p-2 font-bold">{ex.expense_category}</td>
-                              <td className="p-2">
-                                <div className="font-semibold">{ex.vehicle_no}</div>
-                                {ex.note && <div className="text-[10px] text-slate-500">{ex.note}</div>}
-                              </td>
-                              <td className="p-2 text-center font-bold">{ex.payment_method}</td>
-                              <td className="p-2 text-right font-mono font-black text-rose-600">
-                                {formatBdCurrency(ex.amount)}
-                              </td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
                 </div>
               </div>
             </div>
+
+            {/* Bottom Signatures */}
+            <div className="mt-auto pt-8 break-inside-avoid space-y-2 hidden print:block">
+              <div className="grid grid-cols-2 gap-10 pt-6 text-center text-[11px] font-bold text-[#1e3a5f]">
+                <div className="border-t border-dotted border-slate-600 pt-1">
+                  {isDriver ? "ড্রাইভারের স্বাক্ষর" : "লোডারের স্বাক্ষর"}
+                </div>
+                <div className="border-t border-dotted border-slate-600 pt-1">
+                  অনুমোদনকারীর স্বাক্ষর
+                </div>
+              </div>
+              <div className="text-center text-[9.5px] text-slate-500">
+                © {new Date().getFullYear()} {BRAND.COPYRIGHT_OWNER} | Software By: {BRAND.SOFTWARE_BY}
+              </div>
+            </div>
           </div>
+        );
+
+        return (
+          <>
+            <div className="no-print fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
+              <div className="bg-white rounded-2xl w-full max-w-4xl max-h-[92vh] shadow-2xl border border-[#d6d0c4] flex flex-col overflow-hidden">
+                {/* Header */}
+                <div className="modal-header-brand px-5 py-3.5 flex items-center justify-between gap-2 shrink-0">
+                  <div>
+                    <h3 className="text-sm font-black m-0 text-white">
+                      {isDriver ? "ড্রাইভার" : "লোডার"} বিস্তারিত বিল ও খরচ হিসাব — {selectedStaffDetail.name}
+                    </h3>
+                    <p className="text-[11px] text-amber-200 m-0">
+                      মোবাইল: {selectedStaffDetail.mobile} • মাসিক বেতন: {formatBdCurrency(selectedStaffDetail.monthly_salary)} • প্রতি ট্রিপ: {formatBdCurrency(selectedStaffDetail.per_trip_rate)}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const st = selectedStaffDetail;
+                        setSelectedStaffDetail(null);
+                        setExpenseForm((p) => ({
+                          ...p,
+                          vehicle_id: vehicles[0] ? String(vehicles[0].id) : "",
+                          staff_id: String(st.id),
+                          expense_category: st.staff_role === "DRIVER" ? "DRIVER_SALARY" : "LOADER_WAGE",
+                          amount: "",
+                          note: `${st.name} (${st.staff_role === "DRIVER" ? "ড্রাইভার" : "লোডার"}) বিল/মজুরি`,
+                        }));
+                        setIsExpenseModalOpen(true);
+                      }}
+                      className="h-8 px-3 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0f1f38] text-xs font-black flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>নতুন বিল / খরচ</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => window.print()}
+                      className="h-8 px-3 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      <span>প্রিন্ট</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setSelectedStaffDetail(null)}
+                      className="w-7 h-7 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center cursor-pointer"
+                    >
+                      <X className="w-4 h-4" />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="flex-1 overflow-y-auto p-5">
+                  {staffPrintSheet}
+                </div>
+              </div>
+            </div>
+
+            <PrintModalPortal isOpen={true}>{staffPrintSheet}</PrintModalPortal>
+          </>
         );
       })()}
 

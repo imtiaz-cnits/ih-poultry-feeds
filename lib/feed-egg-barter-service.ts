@@ -1,5 +1,4 @@
 import prisma from "@/lib/prisma";
-import { Prisma } from "@prisma/client";
 import { recordPartyTransaction } from "@/lib/party-ledger-service";
 import { recordFinancialTransaction, getAccountByPaymentMethod } from "@/lib/financial-service";
 import { deductUnifiedEggStock, ensureUnifiedEggProduct } from "@/lib/egg-service";
@@ -25,6 +24,39 @@ export interface CustomerEggSettlementMeta {
   month: string;
   payment_method: string;
   user_note?: string;
+}
+
+export interface GeneralExchangeSideItem {
+  product_id?: number | null;
+  item_name: string;
+  qty: number;
+  unit: string;
+  rate: number;
+  total: number;
+  add_or_deduct_stock: boolean;
+}
+
+export interface GeneralExchangeMeta {
+  party_type: "CUSTOMER" | "SUPPLIER";
+  given: GeneralExchangeSideItem | null;
+  received: GeneralExchangeSideItem | null;
+  cash_amount: number;
+  cash_direction: "NONE" | "PAID" | "RECEIVED";
+  payment_method: string;
+  user_note?: string;
+}
+
+export function isCashOnlyExchangeBlocked(text?: string | null): boolean {
+  const s = String(text || "").trim().toLowerCase();
+  if (!s) return false;
+  if (s.includes("ফিড") || s.includes("feed")) return false;
+  return (
+    s.includes("ভুট্টা") ||
+    s.includes("corn") ||
+    s.includes("maize") ||
+    s.includes("বাচ্চা") ||
+    s.includes("chick")
+  );
 }
 
 export function eggUnitToPieces(qty: number, unit: EggBarterUnit): number {
@@ -82,6 +114,8 @@ export interface CustomerBarterOverview {
   month_egg_pieces: number;
   month_egg_trays: number;
   month_egg_value: number;
+  month_installment_count?: number;
+  egg_installment_count?: number;
   total_sales_bill: number;
   total_cash_paid: number;
   total_egg_pieces: number;
@@ -171,6 +205,8 @@ export async function getCustomerFeedEggBarterSummary(
   let totalExcessPaidBack = 0;
   let monthEggPieces = 0;
   let monthEggValue = 0;
+  let eggInstallmentCount = 0;
+  let monthInstallmentCount = 0;
 
   for (const e of ledgerEntries) {
     if (e.reference_type === "CUSTOMER_EGG_EXCHANGE") {
@@ -180,9 +216,11 @@ export async function getCustomerFeedEggBarterSummary(
       const eMonth = meta?.month || getMonthKey(e.date || e.created_at);
       totalEggPieces += pcs;
       totalEggValue += val;
+      eggInstallmentCount += 1;
       if (eMonth === targetMonth) {
         monthEggPieces += pcs;
         monthEggValue += val;
+        monthInstallmentCount += 1;
       }
     } else if (e.reference_type === "CUSTOMER_EGG_SETTLEMENT") {
       totalExcessPaidBack += Number(e.debit || 0);
@@ -211,6 +249,8 @@ export async function getCustomerFeedEggBarterSummary(
     month_egg_pieces: monthEggPieces,
     month_egg_trays: Number((monthEggPieces / 30).toFixed(2)),
     month_egg_value: Number(monthEggValue.toFixed(2)),
+    month_installment_count: monthInstallmentCount,
+    egg_installment_count: eggInstallmentCount,
     total_sales_bill: Number(totalSalesBill.toFixed(2)),
     total_cash_paid: Number(totalCashPaid.toFixed(2)),
     total_egg_pieces: totalEggPieces,
@@ -224,8 +264,84 @@ export async function getCustomerFeedEggBarterSummary(
 }
 
 /**
+ * Resolve target DB Egg product based on grade ("বড় ডিম" -> EGG-UNIFIED, "ছোট ডিম" -> EGG-GRADE-B)
+ */
+async function ensureTargetEggProductByGrade(
+  tx: any,
+  eggGrade: string,
+  userId: bigint
+): Promise<{ id: bigint; sellPrice: number }> {
+  const lower = String(eggGrade || "").toLowerCase();
+  const isSmallEgg =
+    lower.includes("ছোট") || lower.includes("small") || lower.includes("grade b") || lower.includes("সাদা");
+
+  if (!isSmallEgg) {
+    return ensureUnifiedEggProduct(tx, userId);
+  }
+
+  const allEggProds = await tx.products.findMany({
+    where: {
+      status: "active",
+      OR: [
+        { surface_finish: { startsWith: "EGG_GRADE:" } },
+        { product_name: { contains: "ছোট" } },
+        { product_name: { contains: "ডিম" } },
+        { product_name: { contains: "Egg" } },
+      ],
+    },
+    orderBy: { id: "asc" },
+  });
+
+  const smallMatch = allEggProds.find((p: any) => {
+    const n = String(p.product_name || "").toLowerCase();
+    const codes = Array.isArray(p.product_code) ? p.product_code.join(" ") : String(p.product_code || "");
+    return (
+      codes.includes("EGG-GRADE-B") ||
+      p.surface_finish === "EGG_GRADE:MEDIUM" ||
+      n.includes("ছোট") ||
+      n.includes("grade b") ||
+      n.includes("small")
+    );
+  });
+
+  if (smallMatch) {
+    return {
+      id: smallMatch.id,
+      sellPrice: parseFloat(smallMatch.sell_price || "8.80") || 8.8,
+    };
+  }
+
+  const brand = (await tx.brands.findFirst()) || (await tx.brands.create({ data: { name: "General", status: "active", user_id: userId } }));
+  const cat =
+    (await tx.categories.findFirst({ where: { OR: [{ category_name: { contains: "ডিম" } }, { category_name: { contains: "Egg" } }] } })) ||
+    (await tx.categories.findFirst());
+  const unit =
+    (await tx.units.findFirst({ where: { OR: [{ unit_name: { contains: "পিস" } }, { unit_name: { contains: "Pcs" } }] } })) ||
+    (await tx.units.findFirst());
+
+  const created = await tx.products.create({
+    data: {
+      product_name: "ছোট / সাদা ডিম (Grade B - খামার স্টক)",
+      product_code: ["EGG-GRADE-B"],
+      quantity: "0",
+      cost_price: "8.10",
+      sell_price: "8.80",
+      status: "active",
+      brand_id: brand.id,
+      category_id: cat.id,
+      unit_id: unit?.id || null,
+      user_id: userId,
+      grade: "MEDIUM",
+      surface_finish: "EGG_GRADE:MEDIUM",
+      img_url: "/images/products/egg-large.svg",
+    },
+  });
+  return { id: created.id, sellPrice: 8.8 };
+}
+
+/**
  * Record Customer Egg Delivery in Exchange for Feed!
- * 1) INCREASES IH Poultry Feeds' sellable Egg Stock (+pieces)
+ * 1) INCREASES IH Poultry Feeds' sellable Egg Stock (+pieces) for the selected grade (বড় ডিম / ছোট ডিম)
  * 2) REDUCES Customer's Due Balance (credits customer ledger)
  */
 export async function recordCustomerEggExchange(params: {
@@ -265,12 +381,12 @@ export async function recordCustomerEggExchange(params: {
     const eggBu = await tx.business_units.findUnique({ where: { code: "EGG" } });
     const feedBu = await tx.business_units.findUnique({ where: { code: "FEED" } });
 
-    // 1. ADD received eggs to IH Poultry Feeds' Unified Egg Stock (ready to sell!)
+    // 1. ADD received eggs to matched IH Poultry Feeds DB Egg Stock (বড় ডিম or ছোট ডিম)
     if (addToStock) {
-      const master = await ensureUnifiedEggProduct(tx, BigInt(params.userId));
+      const targetEgg = await ensureTargetEggProductByGrade(tx, eggGrade, BigInt(params.userId));
       await recordStockMovement(
         {
-          productId: master.id,
+          productId: targetEgg.id,
           businessUnitId: eggBu?.id || null,
           movementType: "PURCHASE_INWARD",
           quantity: pieces,
@@ -355,9 +471,19 @@ export async function deleteCustomerEggExchange(
 
     const meta = parseTaggedMeta<CustomerEggExchangeMeta>(entry.note, "CEEX_META");
 
-    // 1. Reverse added egg stock
+    // 1. Reverse added egg stock from exact Egg product credited
     if (meta?.added_to_stock && meta.pieces > 0) {
+      const origMv = entry.reference_no
+        ? await tx.stock_movements.findFirst({
+            where: {
+              reference_type: "CUSTOMER_EGG_EXCHANGE",
+              reference_no: entry.reference_no,
+            },
+            select: { product_id: true },
+          })
+        : null;
       await deductUnifiedEggStock(tx, {
+        productId: origMv?.product_id || null,
         pieces: meta.pieces,
         unitPrice: meta.rate_per_piece || 9.5,
         referenceType: "ADJUSTMENT",
@@ -467,5 +593,368 @@ export async function recordExcessEggPayoutToCustomer(params: {
       amount,
       newCustomerBalance: ledgerRes.newBalance,
     };
+  });
+}
+
+function convertExchangeProductQty(qty: number, unit: string, prodName: string, dbUnit: string): number {
+  const u = String(unit || "").trim().toLowerCase();
+  const dbLower = String(dbUnit || "").trim().toLowerCase();
+  const bagMatch = prodName.match(/(\d+(?:\.\d+)?)\s*(?:কেজি|kg)/i);
+  const bagKg = bagMatch ? Number(bagMatch[1]) : 50;
+
+  // Egg conversions -> Pcs
+  if (dbLower.includes("পিস") || dbLower.includes("pcs") || dbLower.includes("piece")) {
+    if (u.includes("হালি") || u === "hali") return Math.round(qty * 4);
+    if (u.includes("ডজন") || u === "dozen") return Math.round(qty * 12);
+    if (u.includes("খাঁচা") || u === "khacha" || u === "tray" || u.includes("ট্রে")) return Math.round(qty * 30);
+    return qty;
+  }
+
+  // Bagged product conversions -> Bag
+  if (dbLower.includes("বস্তা") || dbLower.includes("bag")) {
+    if (u.includes("মণ") || u === "mon" || u === "maund") return Number(((qty * 40) / bagKg).toFixed(3));
+    if (u.includes("কেজি") || u === "kg") return Number((qty / bagKg).toFixed(3));
+    if (u.includes("গ্রাম") || u === "gram") return Number((qty / 1000 / bagKg).toFixed(3));
+    return qty;
+  }
+
+  // Kg conversions
+  if (dbLower.includes("কেজি") || dbLower.includes("kg")) {
+    if (u.includes("মণ") || u === "mon" || u === "maund") return qty * 40;
+    if (u.includes("বস্তা") || u === "bag") return qty * bagKg;
+    if (u.includes("গ্রাম") || u === "gram") return qty / 1000;
+    return qty;
+  }
+
+  return qty;
+}
+
+/**
+ * General Product / Multi-Item Exchange with Customer or Supplier.
+ * Strictly blocks Day-Old Chicks (বাচ্চা) & Corn (ভুট্টা) — Cash-Only sectors!
+ */
+export async function recordGeneralExchange(params: {
+  partyType: "CUSTOMER" | "SUPPLIER";
+  partyId: bigint | number;
+  given?: {
+    product_id?: number | null;
+    item_name: string;
+    qty: number;
+    unit: string;
+    rate: number;
+    adjust_stock?: boolean;
+  } | null;
+  received?: {
+    product_id?: number | null;
+    item_name: string;
+    qty: number;
+    unit: string;
+    rate: number;
+    adjust_stock?: boolean;
+  } | null;
+  cashAmount?: number;
+  cashDirection?: "NONE" | "PAID" | "RECEIVED";
+  paymentMethod?: string;
+  date?: Date;
+  note?: string;
+  userId: bigint | number;
+}) {
+  const partyType = params.partyType === "SUPPLIER" ? "SUPPLIER" : "CUSTOMER";
+  const partyId = BigInt(params.partyId);
+  const exDate = params.date || new Date();
+  const refNo = `PEX-${exDate.toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(1000 + Math.random() * 9000)}`;
+  const cashAmt = Math.max(0, Number(params.cashAmount || 0));
+  const cashDir = cashAmt > 0 && (params.cashDirection === "PAID" || params.cashDirection === "RECEIVED")
+    ? params.cashDirection
+    : "NONE";
+  const payMethod = params.paymentMethod || "Cash";
+
+  if (params.given && isCashOnlyExchangeBlocked(params.given.item_name)) {
+    throw new Error("১ দিনের বাচ্চা ও ভুট্টা শুধুমাত্র নগদ/ক্যাশ লেনদেন — বিনিময় প্রযোজ্য নয়!");
+  }
+  if (params.received && isCashOnlyExchangeBlocked(params.received.item_name)) {
+    throw new Error("১ দিনের বাচ্চা ও ভুট্টা শুধুমাত্র নগদ/ক্যাশ লেনদেন — বিনিময় প্রযোজ্য নয়!");
+  }
+
+  const givenTotal = params.given && Number(params.given.qty) > 0 && Number(params.given.rate) >= 0
+    ? Number((Number(params.given.qty) * Number(params.given.rate)).toFixed(2))
+    : 0;
+  const receivedTotal = params.received && Number(params.received.qty) > 0 && Number(params.received.rate) >= 0
+    ? Number((Number(params.received.qty) * Number(params.received.rate)).toFixed(2))
+    : 0;
+
+  if (givenTotal <= 0 && receivedTotal <= 0 && cashAmt <= 0) {
+    throw new Error("বিনিময়ের জন্য অন্তত একটি পণ্য বা টাকার তথ্য দিন");
+  }
+
+  return prisma.$transaction(async (tx) => {
+    const genBu =
+      (await tx.business_units.findUnique({ where: { code: "FEED" } })) ||
+      (await tx.business_units.findUnique({ where: { code: "GENERAL" } }));
+
+    let partyName = "";
+    if (partyType === "CUSTOMER") {
+      const c = await tx.customers.findUnique({ where: { id: partyId } });
+      if (!c) throw new Error("কাস্টমার পাওয়া যায়নি");
+      partyName = c.customer_name;
+    } else {
+      const s = await tx.suppliers.findUnique({ where: { id: partyId } });
+      if (!s) throw new Error("সরবরাহকারী পাওয়া যায়নি");
+      partyName = s.name;
+    }
+
+    let givenMeta: GeneralExchangeSideItem | null = null;
+    if (params.given && Number(params.given.qty) > 0) {
+      let stockAdjusted = false;
+      if (params.given.product_id && params.given.adjust_stock !== false) {
+        const prod = await tx.products.findUnique({
+          where: { id: BigInt(params.given.product_id) },
+          include: { categories: { select: { category_name: true } }, units: { select: { unit_name: true } } },
+        });
+        if (!prod) throw new Error("নির্বাচিত প্রদত্ত পণ্য পাওয়া যায়নি");
+        if (isCashOnlyExchangeBlocked(`${prod.product_name} ${prod.categories?.category_name || ""}`)) {
+          throw new Error("১ দিনের বাচ্চা ও ভুট্টা শুধুমাত্র নগদ লেনদেন — বিনিময় প্রযোজ্য নয়!");
+        }
+        const stockDecQty = convertExchangeProductQty(
+          Number(params.given.qty),
+          params.given.unit,
+          prod.product_name,
+          prod.units?.unit_name || "পিস"
+        );
+        await recordStockMovement(
+          {
+            productId: prod.id,
+            businessUnitId: genBu?.id || null,
+            movementType: "SALE_OUTWARD",
+            quantity: stockDecQty,
+            unitPrice: Number(params.given.rate || 0),
+            referenceType: "PRODUCT_EXCHANGE",
+            referenceNo: refNo,
+            date: exDate,
+            note: `বিনিময় প্রদান (${partyName}): ${params.given.qty} ${params.given.unit}`,
+            userId: params.userId,
+          },
+          tx
+        );
+        stockAdjusted = true;
+      }
+      givenMeta = {
+        product_id: params.given.product_id || null,
+        item_name: params.given.item_name.trim() || "পণ্য প্রদান",
+        qty: Number(params.given.qty),
+        unit: params.given.unit || "পিস",
+        rate: Number(params.given.rate || 0),
+        total: givenTotal,
+        add_or_deduct_stock: stockAdjusted,
+      };
+    }
+
+    let receivedMeta: GeneralExchangeSideItem | null = null;
+    if (params.received && Number(params.received.qty) > 0) {
+      let stockAdjusted = false;
+      if (params.received.product_id && params.received.adjust_stock !== false) {
+        const prod = await tx.products.findUnique({
+          where: { id: BigInt(params.received.product_id) },
+          include: { categories: { select: { category_name: true } }, units: { select: { unit_name: true } } },
+        });
+        if (!prod) throw new Error("নির্বাচিত গৃহীত পণ্য পাওয়া যায়নি");
+        if (isCashOnlyExchangeBlocked(`${prod.product_name} ${prod.categories?.category_name || ""}`)) {
+          throw new Error("১ দিনের বাচ্চা ও ভুট্টা শুধুমাত্র নগদ লেনদেন — বিনিময় প্রযোজ্য নয়!");
+        }
+        const stockIncQty = convertExchangeProductQty(
+          Number(params.received.qty),
+          params.received.unit,
+          prod.product_name,
+          prod.units?.unit_name || "পিস"
+        );
+        await recordStockMovement(
+          {
+            productId: prod.id,
+            businessUnitId: genBu?.id || null,
+            movementType: "PURCHASE_INWARD",
+            quantity: stockIncQty,
+            unitPrice: Number(params.received.rate || 0),
+            referenceType: "PRODUCT_EXCHANGE",
+            referenceNo: refNo,
+            date: exDate,
+            note: `বিনিময় গ্রহণ (${partyName}): ${params.received.qty} ${params.received.unit}`,
+            userId: params.userId,
+          },
+          tx
+        );
+        stockAdjusted = true;
+      }
+      receivedMeta = {
+        product_id: params.received.product_id || null,
+        item_name: params.received.item_name.trim() || "পণ্য গ্রহণ",
+        qty: Number(params.received.qty),
+        unit: params.received.unit || "পিস",
+        rate: Number(params.received.rate || 0),
+        total: receivedTotal,
+        add_or_deduct_stock: stockAdjusted,
+      };
+    }
+
+    const cashPaid = cashDir === "PAID" ? cashAmt : 0;
+    const cashReceived = cashDir === "RECEIVED" ? cashAmt : 0;
+
+    // Customer: giving goods/cash increases customer due (+debit); receiving goods/cash reduces due (+credit)
+    // Supplier: receiving goods/cash increases payable (+credit); giving goods/cash reduces payable (+debit)
+    const debitVal = Number((givenTotal + cashPaid).toFixed(2));
+    const creditVal = Number((receivedTotal + cashReceived).toFixed(2));
+
+    const meta: GeneralExchangeMeta = {
+      party_type: partyType,
+      given: givenMeta,
+      received: receivedMeta,
+      cash_amount: cashAmt,
+      cash_direction: cashDir,
+      payment_method: payMethod,
+      user_note: params.note?.trim() || "",
+    };
+
+    const parts: string[] = [];
+    if (givenMeta) parts.push(`প্রদান: ${givenMeta.item_name} (${givenMeta.qty} ${givenMeta.unit}) = ৳${givenMeta.total.toLocaleString()}`);
+    if (receivedMeta) parts.push(`গ্রহণ: ${receivedMeta.item_name} (${receivedMeta.qty} ${receivedMeta.unit}) = ৳${receivedMeta.total.toLocaleString()}`);
+    if (cashAmt > 0) parts.push(`${cashDir === "PAID" ? "নগদ প্রদান" : "নগদ গ্রহণ"} (${payMethod}): ৳${cashAmt.toLocaleString()}`);
+    if (params.note?.trim()) parts.push(params.note.trim());
+
+    const noteText = `[সাধারণ বিনিময়] ${parts.join(" | ")} | [PEX_META:${JSON.stringify(meta)}]`;
+
+    const ledgerRes = await recordPartyTransaction(
+      {
+        partyType,
+        customerId: partyType === "CUSTOMER" ? partyId : undefined,
+        supplierId: partyType === "SUPPLIER" ? partyId : undefined,
+        businessUnitId: genBu?.id || null,
+        transactionType: "ADJUSTMENT",
+        referenceType: "PRODUCT_EXCHANGE",
+        referenceNo: refNo,
+        debit: debitVal,
+        credit: creditVal,
+        date: exDate,
+        note: noteText,
+        userId: params.userId,
+      },
+      tx
+    );
+
+    if (cashAmt > 0 && cashDir !== "NONE") {
+      const finAcc = await getAccountByPaymentMethod(payMethod, tx);
+      if (finAcc) {
+        await recordFinancialTransaction(
+          {
+            accountId: finAcc.id,
+            businessUnitId: genBu?.id || null,
+            transactionType: cashDir === "PAID" ? "OUTFLOW" : "INFLOW",
+            amount: cashAmt,
+            referenceType: "PRODUCT_EXCHANGE_CASH",
+            referenceId: ledgerRes.ledgerEntry.id,
+            referenceNo: refNo,
+            date: exDate,
+            note: `বিনিময় নগদ সমন্বয় (${partyName})`,
+            userId: params.userId,
+          },
+          tx
+        );
+      }
+    }
+
+    await logAudit(
+      {
+        userId: params.userId,
+        action: "CREATE",
+        entityType: "PRODUCT_EXCHANGE",
+        entityId: String(ledgerRes.ledgerEntry.id),
+        newValues: { refNo, partyType, partyId: Number(partyId), debitVal, creditVal },
+      },
+      tx
+    );
+
+    return {
+      id: Number(ledgerRes.ledgerEntry.id),
+      referenceNo: refNo,
+      newBalance: ledgerRes.newBalance,
+    };
+  });
+}
+
+/**
+ * Reverse & delete a General Exchange (or legacy EXCHANGE) entry cleanly.
+ */
+export async function deleteGeneralExchange(
+  entryId: bigint | number,
+  userId: bigint | number
+) {
+  const id = BigInt(entryId);
+  return prisma.$transaction(async (tx) => {
+    const entry = await tx.party_ledger_entries.findUnique({ where: { id } });
+    if (!entry) throw new Error("বিনিময় রেকর্ড পাওয়া যায়নি");
+
+    if (entry.reference_type === "CUSTOMER_EGG_EXCHANGE") {
+      throw new Error("এটি কাস্টমার ডিম বিনিময় এন্ট্রি — সঠিক অ্যাকশন ব্যবহার করুন");
+    }
+
+    const meta = parseTaggedMeta<GeneralExchangeMeta>(entry.note, "PEX_META");
+
+    // 1. Reverse stock movements tagged to this reference_no
+    if (entry.reference_no) {
+      const mvs = await tx.stock_movements.findMany({
+        where: { reference_type: "PRODUCT_EXCHANGE", reference_no: entry.reference_no },
+      });
+      for (const mv of mvs) {
+        const prod = await tx.products.findUnique({ where: { id: mv.product_id }, select: { quantity: true } });
+        if (prod) {
+          const cur = parseFloat(prod.quantity || "0") || 0;
+          const mvQty = Number(mv.quantity || 0);
+          const next = mv.movement_type === "SALE_OUTWARD" ? cur + mvQty : Math.max(0, cur - mvQty);
+          await tx.products.update({
+            where: { id: mv.product_id },
+            data: { quantity: String(Number(next.toFixed(3))) },
+          });
+        }
+      }
+      await tx.stock_movements.deleteMany({
+        where: { reference_type: "PRODUCT_EXCHANGE", reference_no: entry.reference_no },
+      });
+    }
+
+    // 2. Restore Customer or Supplier balance
+    const debitNum = Number(entry.debit || 0);
+    const creditNum = Number(entry.credit || 0);
+    if (entry.party_type === "CUSTOMER" && entry.customer_id) {
+      const c = await tx.customers.findUnique({ where: { id: entry.customer_id } });
+      if (c) {
+        const curDue = parseFloat(c.previous_due_amount || "0") || 0;
+        const restored = Number((curDue - debitNum + creditNum).toFixed(2));
+        await tx.customers.update({
+          where: { id: entry.customer_id },
+          data: { previous_due_amount: restored.toFixed(2) },
+        });
+      }
+    } else if (entry.party_type === "SUPPLIER" && entry.supplier_id) {
+      const s = await tx.suppliers.findUnique({ where: { id: entry.supplier_id } });
+      if (s) {
+        const curPayable = parseFloat(s.purchase_payable_amount || "0") || 0;
+        const restored = Number((curPayable - creditNum + debitNum).toFixed(2));
+        await tx.suppliers.update({
+          where: { id: entry.supplier_id },
+          data: { purchase_payable_amount: Math.max(0, restored).toFixed(2) },
+        });
+      }
+    }
+
+    await tx.party_ledger_entries.delete({ where: { id } });
+    await logAudit(
+      {
+        userId,
+        action: "DELETE",
+        entityType: "PRODUCT_EXCHANGE",
+        entityId: String(id),
+        oldValues: { reference_no: entry.reference_no, meta },
+      },
+      tx
+    );
+    return { success: true };
   });
 }

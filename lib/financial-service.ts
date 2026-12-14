@@ -15,7 +15,8 @@ export type FinancialReferenceType =
   | "VEHICLE_EXPENSE"
   | "TRANSPORT_FARE"
   | "TRANSPORT_TRIP_EXPENSE"
-  | "CUSTOMER_EGG_PAYOUT";
+  | "CUSTOMER_EGG_PAYOUT"
+  | "PRODUCT_EXCHANGE_CASH";
 
 export interface RecordFinancialTransactionParams {
   accountId: bigint | number;

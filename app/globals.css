@@ -359,6 +359,35 @@ textarea:focus-visible {
     background: #ffffff !important;
   }
 
+  .overflow-hidden,
+  .overflow-x-auto,
+  .overflow-y-auto,
+  .overflow-auto {
+    overflow: visible !important;
+    max-height: none !important;
+  }
+
+  .invoice-paper,
+  .print-clean-sheet,
+  .print-sheet-container,
+  .daily-khata-sheet {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  main > div > div.rounded-2xl,
+  main > div.space-y-4 > div.rounded-2xl,
+  main > div.space-y-4 > div > div.rounded-2xl {
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+  }
+
   .card,
   .shadow-xs,
   .shadow-sm,
@@ -370,7 +399,7 @@ textarea:focus-visible {
   }
 
   .print-only {
-    display: block !important;
+    display: block;
     width: 100% !important;
     margin: 0 !important;
     padding: 0 !important;
@@ -378,6 +407,13 @@ textarea:focus-visible {
     color: #000000 !important;
     border: none !important;
     box-shadow: none !important;
+  }
+
+  .print-only.print-flex {
+    display: flex !important;
+    flex-direction: column !important;
+    justify-content: space-between !important;
+    min-height: calc(297mm - 16mm) !important;
   }
 
   table {
@@ -400,7 +436,7 @@ textarea:focus-visible {
   }
 
   tfoot {
-    display: table-footer-group !important;
+    display: table-row-group !important;
   }
 
   tr {

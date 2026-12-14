@@ -4,6 +4,7 @@ import { BrandPrintLogo } from "@/components/brand-print-logo";
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatBdCurrency } from "@/lib/utils";
+import { formatUnitBangla } from "@/lib/tiles-calculator";
 import { Printer, X, Phone, MapPin, FileText, Truck, Users, User } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 
@@ -78,7 +79,7 @@ export function ThermalReceiptModal({ receiptData, onClose }: ReceiptProps) {
   const finalDue = Math.max(0, grandTotalWithPrev - receiptData.paid_amount);
 
   const memoSheetContent = (
-    <div className="bg-white text-slate-900 font-sans text-xs flex flex-col justify-between w-full">
+    <div className="bg-white text-slate-900 font-sans text-xs flex flex-col justify-between w-full print:min-h-[calc(297mm-16mm)]">
       <div>
         {/* Official IH Poultry Feeds Letterhead */}
         <div className="text-center pb-3 border-b-2 border-[#1e3a5f]">
@@ -88,9 +89,8 @@ export function ThermalReceiptModal({ receiptData, onClose }: ReceiptProps) {
             <span>{BRAND.PHONE_WASIM}</span>
           </div>
           <div className="flex justify-center mb-1.5">
-            <BrandPrintLogo size="md" />
+            <BrandPrintLogo size="lg" />
           </div>
-          <h2 className="text-xl font-black text-[#1e3a5f] leading-tight">{BRAND.NAME_BN}</h2>
           <p className="text-[11px] font-bold text-amber-800 mt-0.5">
             {BRAND.PROPRIETOR_BN} • {BRAND.DEALER_BN}
           </p>
@@ -178,12 +178,12 @@ export function ThermalReceiptModal({ receiptData, onClose }: ReceiptProps) {
                   <td className="py-1.5 px-2 text-center font-semibold border border-slate-300">{idx + 1}</td>
                   <td className="py-1.5 px-2 font-bold border border-slate-300">
                     {item.product_name}
-                    {item.pieces_total && item.unit !== "Piece" && item.unit !== "পিস" && (
+                    {item.pieces_total && formatUnitBangla(item.unit) !== "পিস" && (
                       <span className="text-[10px] text-slate-600 ml-1">({item.pieces_total} পিস)</span>
                     )}
                   </td>
                   <td className="py-1.5 px-2 text-center font-bold whitespace-nowrap border border-slate-300">
-                    {item.quantity} {item.unit || "পিস"}
+                    {item.quantity} {formatUnitBangla(item.unit)}
                   </td>
                   <td className="py-1.5 px-2 text-right font-mono border border-slate-300">{item.price.toFixed(2)}</td>
                   <td className="py-1.5 px-2 text-right font-mono font-bold border border-slate-300">{item.total.toFixed(2)}</td>
@@ -239,7 +239,7 @@ export function ThermalReceiptModal({ receiptData, onClose }: ReceiptProps) {
       </div>
 
       {/* Signatures & Footer */}
-      <div className="mt-8 pt-3 border-t border-slate-300 text-center space-y-2.5">
+      <div className="mt-8 print:mt-auto pt-3 border-t border-slate-300 text-center space-y-2.5 break-inside-avoid">
         <div className="flex justify-between text-[11px] font-bold text-[#1e3a5f] pt-5">
           <span className="border-t border-dotted border-slate-700 px-6 pt-1">ক্রেতার স্বাক্ষর</span>
           {receiptData.vehicle_trip && (

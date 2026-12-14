@@ -537,6 +537,9 @@ model suppliers {
   img_url                  String?                    @db.VarChar(255)
   purchase_payable_amount  String?                    @db.VarChar(255)
   status                   String                     @db.VarChar(255)
+  supplier_status          String                     @default("ACTIVE") @db.VarChar(20) // "ACTIVE" | "CLOSED"
+  closed_at                DateTime?                  @db.Timestamp(0)
+  note                     String?                    @db.Text
   user_id                  BigInt                     @db.UnsignedBigInt
   created_at               DateTime                   @default(now()) @db.Timestamp(0)
   updated_at               DateTime                   @default(now()) @db.Timestamp(0)
@@ -548,6 +551,7 @@ model suppliers {
   users                    users                      @relation(fields: [user_id], references: [id], map: "suppliers_user_id_foreign")
 
   @@index([user_id], map: "suppliers_user_id_foreign")
+  @@index([supplier_status])
 }
 
 model thanas {

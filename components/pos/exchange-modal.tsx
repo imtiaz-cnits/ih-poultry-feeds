@@ -67,7 +67,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
   }, [initialCustomers]);
 
   // Feed Side
-  const [feedUnit, setFeedUnit] = useState<"bags" | "kg">("bags");
+  const [feedUnit, setFeedUnit] = useState<"bags" | "mon" | "kg">("bags");
   const [feedQty, setFeedQty] = useState<number>(10);
   const [feedRate, setFeedRate] = useState<number>(3300);
 
@@ -418,6 +418,15 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
                 </button>
                 <button
                   type="button"
+                  onClick={() => setFeedUnit("mon")}
+                  className={`px-2.5 py-0.5 rounded text-[10.5px] font-bold cursor-pointer ${
+                    feedUnit === "mon" ? "bg-amber-600 text-white" : "text-slate-600 dark:text-slate-300"
+                  }`}
+                >
+                  মণ
+                </button>
+                <button
+                  type="button"
                   onClick={() => setFeedUnit("kg")}
                   className={`px-2.5 py-0.5 rounded text-[10.5px] font-bold cursor-pointer ${
                     feedUnit === "kg" ? "bg-amber-600 text-white" : "text-slate-600 dark:text-slate-300"
@@ -431,7 +440,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                  পরিমাণ ({feedUnit === "bags" ? "বস্তা" : "কেজি"})
+                  পরিমাণ ({feedUnit === "bags" ? "বস্তা" : feedUnit === "mon" ? "মণ" : "কেজি"})
                 </label>
                 <input
                   type="number"
@@ -445,7 +454,7 @@ export function ExchangeModal({ isOpen, onClose, subTotal = 0, initialCustomers 
 
               <div>
                 <label className="block text-[11px] font-bold text-slate-600 dark:text-slate-400 mb-1">
-                  দর (৳ প্রতি {feedUnit === "bags" ? "বস্তা" : "কেজি"})
+                  দর (৳ প্রতি {feedUnit === "bags" ? "বস্তা" : feedUnit === "mon" ? "মণ" : "কেজি"})
                 </label>
                 <input
                   type="number"

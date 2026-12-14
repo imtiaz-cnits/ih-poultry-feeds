@@ -589,7 +589,7 @@ export default function DailyCollectionPage() {
 
       {/* VIEW B: OFFICIAL DAILY COLLECTION KHATA SHEET (Sidebar Logo + Centered Watermark + 4 Printable Columns!) */}
       {activeView === "sheet" && (
-        <div className="relative bg-white dark:bg-[#111827] rounded-2xl border-2 border-[#1e3a5f]/30 dark:border-[#263449] shadow-sm overflow-hidden p-4 sm:p-6 print:border-none print:rounded-none print:shadow-none print:p-0">
+        <div className="relative bg-white dark:bg-[#111827] rounded-2xl border-2 border-[#1e3a5f]/30 dark:border-[#263449] shadow-sm overflow-hidden print:overflow-visible p-4 sm:p-6 print:border-none print:rounded-none print:shadow-none print:p-0">
           {/* Sidebar Logo Centered Background Watermark */}
           <BrandWatermark />
 
@@ -597,7 +597,7 @@ export default function DailyCollectionPage() {
             {/* Sheet Heading with Exact Sidebar Logo */}
             <div className="text-center pb-3 mb-4 border-b-2 border-[#1e3a5f] dark:border-amber-400/50">
               <div className="flex justify-center mb-2">
-                <BrandPrintLogo size="lg" />
+                <BrandPrintLogo size="lg" adaptiveDark />
               </div>
               <div className="text-[11px] font-bold text-amber-800 dark:text-amber-300">
                 {BRAND.PROPRIETOR_BN} • {BRAND.DEALER_BN}
