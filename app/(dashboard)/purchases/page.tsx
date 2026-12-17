@@ -30,6 +30,7 @@ import { CustomSelect } from "@/components/ui/custom-select";
 import { useToast } from "@/components/ui/toast";
 import { Pagination, DeleteConfirmModal, TableSkeleton , PageSkeleton } from "@/components/ui";
 import { SupplierModal } from "@/components/suppliers/supplier-modal";
+import { SharePrintButton } from "@/components/share-print-button";
 import { AddProductModal } from "@/components/pos/add-product-modal";
 
 interface PurchaseItem {
@@ -1441,6 +1442,13 @@ export default function PurchasesPage() {
                     </h3>
                   </div>
                   <div className="flex items-center gap-2">
+                    <SharePrintButton
+                      title={`ক্রয় ভাউচার — ${selectedPurchase.purchase_id}`}
+                      text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nক্রয় ভাউচার: ${selectedPurchase.purchase_id}\nসরবরাহকারী: ${selectedPurchase.supplier?.name || "N/A"}\nমোট বিল: ${formatBdCurrency(selectedPurchase.grand_subtotal || 0)}\nপরিশোধ: ${formatBdCurrency(selectedPurchase.paid_amount || 0)}\nবকেয়া: ${formatBdCurrency(selectedPurchase.due_amount || 0)}`}
+                      label="শেয়ার"
+                      variant="ghost"
+                      size="sm"
+                    />
                     <button
                       type="button"
                       onClick={() => window.print()}

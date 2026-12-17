@@ -27,6 +27,13 @@ import {
 } from "lucide-react";
 import { formatBdCurrency, formatBdDate } from "@/lib/utils";
 import {
+  calcCompoundEggPieces,
+  calcExchangeLineMetrics,
+  formatCompoundEggLabel,
+  formatEggsTrayPcs,
+} from "@/lib/unit-calculator";
+import { SharePrintButton } from "@/components/share-print-button";
+import {
   CustomDatePicker,
   CustomSelect,
   useToast,
@@ -128,14 +135,47 @@ interface SettlementRow {
   note: string;
 }
 
+interface ExchangeLineDraft {
+  product_id: string;
+  item_name: string;
+  qty: string;
+  extra_qty: string;
+  unit: string;
+  rate: string;
+  bag_weight_kg: number;
+  base_unit_rate: number;
+  base_unit: string;
+  adjust_stock: boolean;
+}
+
+const makeEmptyLine = (defaultUnit: string): ExchangeLineDraft => ({
+  product_id: "",
+  item_name: "",
+  qty: "1",
+  extra_qty: "",
+  unit: defaultUnit,
+  rate: "0",
+  bag_weight_kg: 50,
+  base_unit_rate: 0,
+  base_unit: defaultUnit,
+  adjust_stock: false,
+});
+
+function extractBagWeightFromName(name: string): number {
+  const m = String(name || "").match(/(\d+(?:\.\d+)?)\s*(?:কেজি|kg)/i);
+  return m ? Number(m[1]) : 50;
+}
+
 function getUnitMult(u: string) {
   if (u === "hali") return 4;
+  if (u === "dozen") return 12;
   if (u === "khacha") return 30;
   return 1;
 }
 
 function getUnitBn(u: string) {
   if (u === "hali") return "হালি";
+  if (u === "dozen") return "ডজন";
   if (u === "khacha") return "খাঁচা";
   return "পিস";
 }
@@ -165,23 +205,15 @@ export default function CustomerEggExchangePage() {
   const [isAddCustomerOpen, setIsAddCustomerOpen] = useState(false);
   const [isAddSupplierOpen, setIsAddSupplierOpen] = useState(false);
 
-  // General Exchange Modal State
+  // General Exchange Modal State (Multi-item, compound units, manual stock opt-in, Bank/MFS payment)
   const [isGeneralModalOpen, setIsGeneralModalOpen] = useState(false);
   const [genForm, setGenForm] = useState({
     party_type: "CUSTOMER" as "CUSTOMER" | "SUPPLIER",
     party_id: "",
     given_enabled: true,
-    given_product_id: "",
-    given_name: "",
-    given_qty: "1",
-    given_unit: "বস্তা",
-    given_rate: "0",
+    given_items: [makeEmptyLine("বস্তা")] as ExchangeLineDraft[],
     received_enabled: true,
-    received_product_id: "",
-    received_name: "",
-    received_qty: "1",
-    received_unit: "খাঁচা",
-    received_rate: "0",
+    received_items: [makeEmptyLine("খাঁচা")] as ExchangeLineDraft[],
     cash_direction: "NONE" as "NONE" | "PAID" | "RECEIVED",
     cash_amount: "0",
     payment_method: "Cash",
@@ -189,17 +221,18 @@ export default function CustomerEggExchangePage() {
     note: "",
   });
 
-  // Receive Egg Modal
+  // Receive Egg Modal (Compound খাঁচা+পিস, per-piece dynamic calc, manual stock opt-in default false)
   const [isReceiveOpen, setIsReceiveOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [form, setForm] = useState({
     customer_id: "",
     egg_grade: "বড় ডিম",
-    unit: "khacha" as "khacha" | "piece" | "hali",
+    unit: "khacha" as "khacha" | "dozen" | "hali" | "piece",
     qty: "10",
-    rate: "285",
+    extra_pieces: "",
+    rate: "9.55",
     date: new Date().toISOString().split("T")[0],
-    add_to_stock: true,
+    add_to_stock: false,
     note: "",
   });
 
@@ -275,8 +308,12 @@ export default function CustomerEggExchangePage() {
     }
   }, [customers.length, suppliers.length]);
 
-  const previewPieces = Math.round((parseFloat(form.qty || "0") || 0) * getUnitMult(form.unit));
-  const previewValue = Number(((parseFloat(form.qty || "0") || 0) * (parseFloat(form.rate || "0") || 0)).toFixed(2));
+  const previewPieces = calcCompoundEggPieces(
+    parseFloat(form.qty || "0") || 0,
+    form.unit,
+    form.unit === "piece" ? 0 : parseFloat(form.extra_pieces || "0") || 0
+  );
+  const previewValue = Number((previewPieces * (parseFloat(form.rate || "0") || 0)).toFixed(2));
 
   const filteredGeneralExchanges = useMemo(() => {
     if (!searchTerm.trim()) return generalExchanges;
@@ -309,9 +346,10 @@ export default function CustomerEggExchangePage() {
       egg_grade: "বড় ডিম",
       unit: "khacha",
       qty: "10",
-      rate: "285",
+      extra_pieces: "",
+      rate: "9.55",
       date: new Date().toISOString().split("T")[0],
-      add_to_stock: true,
+      add_to_stock: false,
       note: "",
     });
     setIsReceiveOpen(true);
@@ -332,8 +370,10 @@ export default function CustomerEggExchangePage() {
           customer_id: Number(form.customer_id),
           egg_grade: form.egg_grade,
           unit: form.unit,
-          qty: Number(form.qty),
+          qty: parseFloat(form.qty || "0") || 0,
+          extra_pieces: form.unit === "piece" ? 0 : Math.round(parseFloat(form.extra_pieces || "0") || 0),
           rate: Number(form.rate),
+          rate_mode: "per_piece",
           date: form.date,
           add_to_stock: form.add_to_stock,
           note: form.note,
@@ -395,17 +435,9 @@ export default function CustomerEggExchangePage() {
       party_type: pType,
       party_id: defaultPartyId ? String(defaultPartyId) : fallbackId,
       given_enabled: true,
-      given_product_id: "",
-      given_name: "",
-      given_qty: "1",
-      given_unit: "বস্তা",
-      given_rate: "0",
+      given_items: [makeEmptyLine("বস্তা")],
       received_enabled: true,
-      received_product_id: "",
-      received_name: "",
-      received_qty: "1",
-      received_unit: "খাঁচা",
-      received_rate: "0",
+      received_items: [makeEmptyLine("খাঁচা")],
       cash_direction: "NONE",
       cash_amount: "0",
       payment_method: "Cash",
@@ -415,20 +447,105 @@ export default function CustomerEggExchangePage() {
     setIsGeneralModalOpen(true);
   };
 
+  const updateGenLine = (
+    side: "given_items" | "received_items",
+    idx: number,
+    patch: Partial<ExchangeLineDraft>
+  ) => {
+    setGenForm((prev) => ({
+      ...prev,
+      [side]: prev[side].map((line, i) => (i === idx ? { ...line, ...patch } : line)),
+    }));
+  };
+
+  const handleSelectExchangeProduct = (
+    side: "given_items" | "received_items",
+    idx: number,
+    productId: string
+  ) => {
+    const matched = eligibleProducts.find((x) => String(x.id) === productId);
+    if (!matched) {
+      updateGenLine(side, idx, { product_id: "" });
+      return;
+    }
+    const baseRate =
+      side === "given_items"
+        ? matched.sell_price || matched.cost_price || 0
+        : matched.cost_price || matched.sell_price || 0;
+    const bagKg = extractBagWeightFromName(matched.product_name);
+    const isEggProd = matched.product_name.includes("ডিম") || matched.product_name.toLowerCase().includes("egg");
+    const defaultUnit = isEggProd ? "খাঁচা" : matched.unit || "বস্তা";
+    updateGenLine(side, idx, {
+      product_id: productId,
+      item_name: matched.product_name,
+      unit: defaultUnit,
+      rate: String(baseRate),
+      bag_weight_kg: bagKg,
+      base_unit_rate: baseRate,
+      base_unit: matched.unit || defaultUnit,
+    });
+  };
+
+  const handleChangeExchangeUnit = (
+    side: "given_items" | "received_items",
+    idx: number,
+    nextUnit: string
+  ) => {
+    const line = genForm[side][idx];
+    if (!line) return;
+    let nextRate = line.rate;
+    // Auto-convert rate smoothly when switching weight units on a bagged product
+    if (line.base_unit_rate > 0 && (line.base_unit === "বস্তা" || line.base_unit.toLowerCase() === "bag")) {
+      const bagKg = line.bag_weight_kg || 50;
+      if (nextUnit === "বস্তা") nextRate = String(Number(line.base_unit_rate.toFixed(2)));
+      else if (nextUnit === "মণ") nextRate = String(Number(((line.base_unit_rate / bagKg) * 40).toFixed(2)));
+      else if (nextUnit === "কেজি") nextRate = String(Number((line.base_unit_rate / bagKg).toFixed(2)));
+    }
+    updateGenLine(side, idx, { unit: nextUnit, rate: nextRate, extra_qty: "" });
+  };
+
   const handleGeneralSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!genForm.party_id) {
       toast.error("অনুগ্রহ করে কাস্টমার বা সরবরাহকারী নির্বাচন করুন", "সতর্কতা");
       return;
     }
-    const gName = genForm.given_name.trim();
-    const rName = genForm.received_name.trim();
     const blockedCheck = (s: string) => {
       const l = s.toLowerCase();
       if (l.includes("ফিড") || l.includes("feed")) return false;
       return l.includes("ভুট্টা") || l.includes("corn") || l.includes("বাচ্চা") || l.includes("chick");
     };
-    if ((genForm.given_enabled && blockedCheck(gName)) || (genForm.received_enabled && blockedCheck(rName))) {
+    const givenPayload = genForm.given_enabled
+      ? genForm.given_items
+          .filter((l) => l.item_name.trim() && ((parseFloat(l.qty || "0") || 0) > 0 || (parseFloat(l.extra_qty || "0") || 0) > 0))
+          .map((l) => ({
+            product_id: l.product_id ? Number(l.product_id) : null,
+            item_name: l.item_name.trim(),
+            qty: parseFloat(l.qty || "0") || 0,
+            extra_qty: parseFloat(l.extra_qty || "0") || 0,
+            unit: l.unit || "পিস",
+            rate: parseFloat(l.rate || "0") || 0,
+            bag_weight_kg: l.bag_weight_kg || 50,
+            adjust_stock: l.adjust_stock === true,
+          }))
+      : [];
+
+    const receivedPayload = genForm.received_enabled
+      ? genForm.received_items
+          .filter((l) => l.item_name.trim() && ((parseFloat(l.qty || "0") || 0) > 0 || (parseFloat(l.extra_qty || "0") || 0) > 0))
+          .map((l) => ({
+            product_id: l.product_id ? Number(l.product_id) : null,
+            item_name: l.item_name.trim(),
+            qty: parseFloat(l.qty || "0") || 0,
+            extra_qty: parseFloat(l.extra_qty || "0") || 0,
+            unit: l.unit || "পিস",
+            rate: parseFloat(l.rate || "0") || 0,
+            bag_weight_kg: l.bag_weight_kg || 50,
+            adjust_stock: l.adjust_stock === true,
+          }))
+      : [];
+
+    if ([...givenPayload, ...receivedPayload].some((x) => blockedCheck(x.item_name))) {
       toast.error("১ দিনের বাচ্চা ও ভুট্টা শুধুমাত্র ক্যাশ/নগদ লেনদেন — বিনিময় প্রযোজ্য নয়!", "নিয়ম সতর্কতা");
       return;
     }
@@ -442,24 +559,8 @@ export default function CustomerEggExchangePage() {
           action: "GENERAL_EXCHANGE",
           party_type: genForm.party_type,
           party_id: Number(genForm.party_id),
-          given: genForm.given_enabled && gName
-            ? {
-                product_id: genForm.given_product_id ? Number(genForm.given_product_id) : null,
-                item_name: gName,
-                qty: parseFloat(genForm.given_qty || "0") || 0,
-                unit: genForm.given_unit || "পিস",
-                rate: parseFloat(genForm.given_rate || "0") || 0,
-              }
-            : null,
-          received: genForm.received_enabled && rName
-            ? {
-                product_id: genForm.received_product_id ? Number(genForm.received_product_id) : null,
-                item_name: rName,
-                qty: parseFloat(genForm.received_qty || "0") || 0,
-                unit: genForm.received_unit || "পিস",
-                rate: parseFloat(genForm.received_rate || "0") || 0,
-              }
-            : null,
+          given_items: givenPayload,
+          received_items: receivedPayload,
           cash_direction: genForm.cash_direction,
           cash_amount: parseFloat(genForm.cash_amount || "0") || 0,
           payment_method: genForm.payment_method,
@@ -824,10 +925,10 @@ export default function CustomerEggExchangePage() {
                         </td>
                         <td className="p-2.5 text-center whitespace-nowrap">
                           <div className="font-black text-slate-900 dark:text-white">
-                            {r.qty} {getUnitBn(r.unit)}
+                            {formatEggsTrayPcs(r.pieces)}
                           </div>
                           <div className="text-[10px] text-slate-500">
-                            {r.pieces.toLocaleString()} পিস ({r.trays} খাঁচা)
+                            {r.pieces.toLocaleString()} পিস
                           </div>
                         </td>
                         <td className="p-2.5 text-right font-mono">
@@ -931,8 +1032,8 @@ export default function CustomerEggExchangePage() {
                     <td className="p-2.5 text-right font-mono font-bold">{formatBdCurrency(c.total_sales_bill)}</td>
                     <td className="p-2.5 text-right font-mono">{formatBdCurrency(c.total_cash_paid)}</td>
                     <td className="p-2.5 text-center font-bold">
-                      {c.total_egg_pieces.toLocaleString()} পিস
-                      <div className="text-[10px] text-slate-400">{c.total_egg_trays} খাঁচা</div>
+                      {formatEggsTrayPcs(c.total_egg_pieces)}
+                      <div className="text-[10px] text-slate-400">{c.total_egg_pieces.toLocaleString()} পিস</div>
                     </td>
                     <td className="p-2.5 text-right font-mono font-bold text-[#1e3a5f]">{formatBdCurrency(c.total_egg_value)}</td>
                     <td className="p-2.5 text-right font-mono font-black text-rose-600">{formatBdCurrency(c.current_receivable_due)}</td>
@@ -1122,101 +1223,197 @@ export default function CustomerEggExchangePage() {
                 </div>
               </div>
 
-              {/* 2 Columns: Given vs Received */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* 2 Columns: Given vs Received (Multi-Item + Compound Units + Manual Stock Opt-In) */}
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
                 {/* Given Out */}
                 <div className="p-3.5 rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/40 dark:bg-sky-950/20 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <span className="font-extrabold text-[#1e3a5f] dark:text-sky-300 flex items-center gap-1.5">
                       <Package className="w-4 h-4" /> যা দেওয়া হচ্ছে (Given Out)
                     </span>
-                    <input
-                      type="checkbox"
-                      checked={genForm.given_enabled}
-                      onChange={(e) => setGenForm((p) => ({ ...p, given_enabled: e.target.checked }))}
-                    />
-                  </div>
-                  {genForm.given_enabled && (
-                    <>
-                      <div>
-                        <label className="block text-[10.5px] font-bold mb-1">ডাটাবেজ পণ্য থেকে বাছুন (ঐচ্ছিক)</label>
-                        <CustomSelect
-                          value={genForm.given_product_id}
-                          onChange={(v) => {
-                            const id = String(v);
-                            const matched = eligibleProducts.find((x) => String(x.id) === id);
+                    <div className="flex items-center gap-2">
+                      {genForm.given_enabled && (
+                        <button
+                          type="button"
+                          onClick={() =>
                             setGenForm((p) => ({
                               ...p,
-                              given_product_id: id,
-                              given_name: matched ? matched.product_name : p.given_name,
-                              given_unit: matched ? matched.unit : p.given_unit,
-                              given_rate: matched ? String(matched.sell_price || matched.cost_price || 0) : p.given_rate,
-                            }));
-                          }}
-                          options={[
-                            { value: "", label: "-- কাস্টম আইটেম লিখুন --" },
-                            ...eligibleProducts.map((ep) => ({
-                              value: String(ep.id),
-                              label: ep.product_name,
-                              subLabel: `স্টক: ${ep.quantity} ${ep.unit}`,
-                            })),
-                          ]}
-                          placeholder="পণ্য নির্বাচন..."
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10.5px] font-bold mb-1">পণ্যের নাম *</label>
-                        <input
-                          type="text"
-                          value={genForm.given_name}
-                          onChange={(e) => setGenForm((p) => ({ ...p, given_name: e.target.value }))}
-                          placeholder="যেমন: লেয়ার ফিড / ডিম / ঔষধ"
-                          className="w-full h-[38px] px-3 rounded-xl border border-slate-300 bg-white dark:bg-slate-800"
-                        />
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <div>
-                          <label className="block text-[10px] font-bold mb-0.5">পরিমাণ</label>
-                          <input
-                            type="number"
-                            step="any"
-                            value={genForm.given_qty}
-                            onChange={(e) => setGenForm((p) => ({ ...p, given_qty: e.target.value }))}
-                            className="w-full h-[36px] px-2 rounded-lg border border-slate-300 bg-white dark:bg-slate-800 font-bold"
-                          />
+                              given_items: [...p.given_items, makeEmptyLine("বস্তা")],
+                            }))
+                          }
+                          className="text-[10.5px] font-bold text-[#1e3a5f] dark:text-sky-300 hover:underline flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" /> আরও আইটেম
+                        </button>
+                      )}
+                      <input
+                        type="checkbox"
+                        checked={genForm.given_enabled}
+                        onChange={(e) => setGenForm((p) => ({ ...p, given_enabled: e.target.checked }))}
+                        className="accent-[#1e3a5f]"
+                      />
+                    </div>
+                  </div>
+                  {genForm.given_enabled && (() => {
+                    const givenGrand = genForm.given_items.reduce((sum, l) => {
+                      const m = calcExchangeLineMetrics({
+                        qty: parseFloat(l.qty || "0") || 0,
+                        extraQty: parseFloat(l.extra_qty || "0") || 0,
+                        unit: l.unit,
+                        rate: parseFloat(l.rate || "0") || 0,
+                        bagWeightKg: l.bag_weight_kg,
+                        itemName: l.item_name,
+                      });
+                      return sum + m.totalAmount;
+                    }, 0);
+                    return (
+                      <div className="space-y-2.5">
+                        {genForm.given_items.map((line, idx) => {
+                          const m = calcExchangeLineMetrics({
+                            qty: parseFloat(line.qty || "0") || 0,
+                            extraQty: parseFloat(line.extra_qty || "0") || 0,
+                            unit: line.unit,
+                            rate: parseFloat(line.rate || "0") || 0,
+                            bagWeightKg: line.bag_weight_kg,
+                            itemName: line.item_name,
+                          });
+                          const showExtraPcs = ["খাঁচা", "হালি", "ডজন"].includes(line.unit);
+                          const showExtraKg = ["মণ", "বস্তা"].includes(line.unit);
+                          return (
+                            <div
+                              key={idx}
+                              className="p-2.5 rounded-xl bg-white/90 dark:bg-slate-900/70 border border-sky-200/80 dark:border-sky-800/60 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex-1 min-w-0">
+                                  <CustomSelect
+                                    value={line.product_id}
+                                    onChange={(v) => handleSelectExchangeProduct("given_items", idx, String(v))}
+                                    options={[
+                                      { value: "", label: "-- কাস্টম আইটেম লিখুন --" },
+                                      ...eligibleProducts.map((ep) => ({
+                                        value: String(ep.id),
+                                        label: ep.product_name,
+                                        subLabel:
+                                          ep.product_name.includes("ডিম")
+                                            ? `স্টক: ${formatEggsTrayPcs(ep.quantity)} (${ep.quantity} পিস)`
+                                            : `স্টক: ${ep.quantity} ${ep.unit}`,
+                                      })),
+                                    ]}
+                                    placeholder="ডাটাবেজ পণ্য বাছুন (ঐচ্ছিক)"
+                                    triggerClassName="h-[36px] text-xs"
+                                  />
+                                </div>
+                                {genForm.given_items.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setGenForm((p) => ({
+                                        ...p,
+                                        given_items: p.given_items.filter((_, i) => i !== idx),
+                                      }))
+                                    }
+                                    className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                type="text"
+                                value={line.item_name}
+                                onChange={(e) => updateGenLine("given_items", idx, { item_name: e.target.value })}
+                                placeholder="পণ্যের নাম * (যেমন: লেয়ার ফিড / ডিম / ঔষধ)"
+                                className="w-full h-[36px] px-2.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs"
+                              />
+                              <div className="grid grid-cols-12 gap-1.5">
+                                <div className={showExtraPcs || showExtraKg ? "col-span-3" : "col-span-4"}>
+                                  <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">পরিমাণ</label>
+                                  <input
+                                    type="number"
+                                    step="any"
+                                    value={line.qty}
+                                    onChange={(e) => updateGenLine("given_items", idx, { qty: e.target.value })}
+                                    className="w-full h-[34px] px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
+                                  />
+                                </div>
+                                <div className={showExtraPcs || showExtraKg ? "col-span-3" : "col-span-4"}>
+                                  <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">একক</label>
+                                  <CustomSelect
+                                    value={line.unit}
+                                    onChange={(v) => handleChangeExchangeUnit("given_items", idx, String(v))}
+                                    options={[
+                                      { value: "বস্তা", label: "বস্তা" },
+                                      { value: "মণ", label: "মণ (৪০ কেজি)" },
+                                      { value: "কেজি", label: "কেজি" },
+                                      { value: "খাঁচা", label: "খাঁচা (৩০)" },
+                                      { value: "ডজন", label: "ডজন (১২)" },
+                                      { value: "হালি", label: "হালি (৪)" },
+                                      { value: "পিস", label: "পিস" },
+                                      { value: "বোতল", label: "বোতল" },
+                                    ]}
+                                    triggerClassName="h-[34px] text-[11px]"
+                                  />
+                                </div>
+                                {(showExtraPcs || showExtraKg) && (
+                                  <div className="col-span-3">
+                                    <label className="block text-[9.5px] font-bold text-amber-700 mb-0.5">
+                                      {showExtraPcs ? "+ পিস" : "+ কেজি"}
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="any"
+                                      placeholder="0"
+                                      value={line.extra_qty}
+                                      onChange={(e) => updateGenLine("given_items", idx, { extra_qty: e.target.value })}
+                                      className="w-full h-[34px] px-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 font-bold text-amber-700"
+                                    />
+                                  </div>
+                                )}
+                                <div className={showExtraPcs || showExtraKg ? "col-span-3" : "col-span-4"}>
+                                  <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5 truncate" title={m.rateLabel}>
+                                    {m.rateLabel.replace("প্রতি ", "").replace(" (৳)", "")} (৳)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={line.rate}
+                                    onChange={(e) => updateGenLine("given_items", idx, { rate: e.target.value })}
+                                    className="w-full h-[34px] px-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 font-bold"
+                                  />
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 text-[10.5px] pt-0.5">
+                                <span className="text-slate-600 dark:text-slate-400 font-semibold">
+                                  {m.displayQtyLabel}
+                                </span>
+                                <span className="font-black text-[#1e3a5f] dark:text-sky-300">
+                                  {formatBdCurrency(m.totalAmount)}
+                                </span>
+                              </div>
+                              {line.product_id && (
+                                <label className="flex items-center gap-1.5 text-[10.5px] text-slate-600 dark:text-slate-300 font-semibold cursor-pointer pt-1 border-t border-slate-100 dark:border-slate-800">
+                                  <input
+                                    type="checkbox"
+                                    checked={line.adjust_stock}
+                                    onChange={(e) =>
+                                      updateGenLine("given_items", idx, { adjust_stock: e.target.checked })
+                                    }
+                                    className="accent-[#1e3a5f]"
+                                  />
+                                  <span>গুদাম স্টক থেকে কমান (ম্যানুয়াল এন্ট্রি)</span>
+                                </label>
+                              )}
+                            </div>
+                          );
+                        })}
+                        <div className="text-right font-black text-sm text-[#1e3a5f] dark:text-sky-300">
+                          মোট প্রদান: {formatBdCurrency(givenGrand)}
                         </div>
-                        <div>
-                          <label className="block text-[10px] font-bold mb-0.5">একক</label>
-                          <CustomSelect
-                            value={genForm.given_unit}
-                            onChange={(v) => setGenForm((p) => ({ ...p, given_unit: String(v) }))}
-                            options={[
-                              { value: "বস্তা", label: "বস্তা" },
-                              { value: "মণ", label: "মণ" },
-                              { value: "কেজি", label: "কেজি" },
-                              { value: "খাঁচা", label: "খাঁচা" },
-                              { value: "পিস", label: "পিস" },
-                              { value: "বোতল", label: "বোতল" },
-                            ]}
-                            triggerClassName="h-[36px] text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold mb-0.5">দর (৳)</label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={genForm.given_rate}
-                            onChange={(e) => setGenForm((p) => ({ ...p, given_rate: e.target.value }))}
-                            className="w-full h-[36px] px-2 rounded-lg border border-slate-300 bg-white dark:bg-slate-800 font-bold"
-                          />
-                        </div>
                       </div>
-                      <div className="text-right font-black text-[#1e3a5f] dark:text-sky-300">
-                        মোট মূল্য: {formatBdCurrency((parseFloat(genForm.given_qty || "0") || 0) * (parseFloat(genForm.given_rate || "0") || 0))}
-                      </div>
-                    </>
-                  )}
+                    );
+                  })()}
                 </div>
 
                 {/* Received In */}
@@ -1225,120 +1422,229 @@ export default function CustomerEggExchangePage() {
                     <span className="font-extrabold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                       <Egg className="w-4 h-4" /> যা নেওয়া হচ্ছে (Received In)
                     </span>
-                    <input
-                      type="checkbox"
-                      checked={genForm.received_enabled}
-                      onChange={(e) => setGenForm((p) => ({ ...p, received_enabled: e.target.checked }))}
-                    />
-                  </div>
-                  {genForm.received_enabled && (
-                    <>
-                      <div>
-                        <label className="block text-[10.5px] font-bold mb-1">ডাটাবেজ পণ্য থেকে বাছুন (ঐচ্ছিক)</label>
-                        <CustomSelect
-                          value={genForm.received_product_id}
-                          onChange={(v) => {
-                            const id = String(v);
-                            const matched = eligibleProducts.find((x) => String(x.id) === id);
+                    <div className="flex items-center gap-2">
+                      {genForm.received_enabled && (
+                        <button
+                          type="button"
+                          onClick={() =>
                             setGenForm((p) => ({
                               ...p,
-                              received_product_id: id,
-                              received_name: matched ? matched.product_name : p.received_name,
-                              received_unit: matched ? matched.unit : p.received_unit,
-                              received_rate: matched ? String(matched.cost_price || matched.sell_price || 0) : p.received_rate,
-                            }));
-                          }}
-                          options={[
-                            { value: "", label: "-- কাস্টম আইটেম (যেমন: খালি বস্তা) --" },
-                            ...eligibleProducts.map((ep) => ({
-                              value: String(ep.id),
-                              label: ep.product_name,
-                              subLabel: `স্টক: ${ep.quantity} ${ep.unit}`,
-                            })),
-                          ]}
-                          placeholder="পণ্য নির্বাচন..."
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-[10.5px] font-bold mb-1">পণ্যের নাম *</label>
-                        <input
-                          type="text"
-                          value={genForm.received_name}
-                          onChange={(e) => setGenForm((p) => ({ ...p, received_name: e.target.value }))}
-                          placeholder="যেমন: বড় ডিম / খালি বস্তা / ফিড"
-                          className="w-full h-[38px] px-3 rounded-xl border border-amber-300 bg-white dark:bg-slate-800"
-                        />
-                      </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        <div>
-                          <label className="block text-[10px] font-bold mb-0.5">পরিমাণ</label>
-                          <input
-                            type="number"
-                            step="any"
-                            value={genForm.received_qty}
-                            onChange={(e) => setGenForm((p) => ({ ...p, received_qty: e.target.value }))}
-                            className="w-full h-[36px] px-2 rounded-lg border border-amber-300 bg-white dark:bg-slate-800 font-bold"
-                          />
+                              received_items: [...p.received_items, makeEmptyLine("খাঁচা")],
+                            }))
+                          }
+                          className="text-[10.5px] font-bold text-amber-800 dark:text-amber-300 hover:underline flex items-center gap-0.5 cursor-pointer"
+                        >
+                          <Plus className="w-3 h-3" /> আরও আইটেম
+                        </button>
+                      )}
+                      <input
+                        type="checkbox"
+                        checked={genForm.received_enabled}
+                        onChange={(e) => setGenForm((p) => ({ ...p, received_enabled: e.target.checked }))}
+                        className="accent-amber-600"
+                      />
+                    </div>
+                  </div>
+                  {genForm.received_enabled && (() => {
+                    const receivedGrand = genForm.received_items.reduce((sum, l) => {
+                      const m = calcExchangeLineMetrics({
+                        qty: parseFloat(l.qty || "0") || 0,
+                        extraQty: parseFloat(l.extra_qty || "0") || 0,
+                        unit: l.unit,
+                        rate: parseFloat(l.rate || "0") || 0,
+                        bagWeightKg: l.bag_weight_kg,
+                        itemName: l.item_name,
+                      });
+                      return sum + m.totalAmount;
+                    }, 0);
+                    return (
+                      <div className="space-y-2.5">
+                        {genForm.received_items.map((line, idx) => {
+                          const m = calcExchangeLineMetrics({
+                            qty: parseFloat(line.qty || "0") || 0,
+                            extraQty: parseFloat(line.extra_qty || "0") || 0,
+                            unit: line.unit,
+                            rate: parseFloat(line.rate || "0") || 0,
+                            bagWeightKg: line.bag_weight_kg,
+                            itemName: line.item_name,
+                          });
+                          const showExtraPcs = ["খাঁচা", "হালি", "ডজন"].includes(line.unit);
+                          const showExtraKg = ["মণ", "বস্তা"].includes(line.unit);
+                          return (
+                            <div
+                              key={idx}
+                              className="p-2.5 rounded-xl bg-white/90 dark:bg-slate-900/70 border border-amber-200 dark:border-amber-800/60 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <div className="flex-1 min-w-0">
+                                  <CustomSelect
+                                    value={line.product_id}
+                                    onChange={(v) => handleSelectExchangeProduct("received_items", idx, String(v))}
+                                    options={[
+                                      { value: "", label: "-- কাস্টম আইটেম (যেমন: বড় ডিম / খালি বস্তা) --" },
+                                      ...eligibleProducts.map((ep) => ({
+                                        value: String(ep.id),
+                                        label: ep.product_name,
+                                        subLabel:
+                                          ep.product_name.includes("ডিম")
+                                            ? `স্টক: ${formatEggsTrayPcs(ep.quantity)} (${ep.quantity} পিস)`
+                                            : `স্টক: ${ep.quantity} ${ep.unit}`,
+                                      })),
+                                    ]}
+                                    placeholder="ডাটাবেজ পণ্য বাছুন (ঐচ্ছিক)"
+                                    triggerClassName="h-[36px] text-xs"
+                                  />
+                                </div>
+                                {genForm.received_items.length > 1 && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setGenForm((p) => ({
+                                        ...p,
+                                        received_items: p.received_items.filter((_, i) => i !== idx),
+                                      }))
+                                    }
+                                    className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 cursor-pointer"
+                                  >
+                                    <Trash2 className="w-3.5 h-3.5" />
+                                  </button>
+                                )}
+                              </div>
+                              <input
+                                type="text"
+                                value={line.item_name}
+                                onChange={(e) => updateGenLine("received_items", idx, { item_name: e.target.value })}
+                                placeholder="পণ্যের নাম * (যেমন: বড় ডিম / খালি বস্তা / ফিড)"
+                                className="w-full h-[36px] px-2.5 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 text-xs"
+                              />
+                              <div className="grid grid-cols-12 gap-1.5">
+                                <div className={showExtraPcs || showExtraKg ? "col-span-3" : "col-span-4"}>
+                                  <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">পরিমাণ</label>
+                                  <input
+                                    type="number"
+                                    step="any"
+                                    value={line.qty}
+                                    onChange={(e) => updateGenLine("received_items", idx, { qty: e.target.value })}
+                                    className="w-full h-[34px] px-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 font-bold"
+                                  />
+                                </div>
+                                <div className={showExtraPcs || showExtraKg ? "col-span-3" : "col-span-4"}>
+                                  <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5">একক</label>
+                                  <CustomSelect
+                                    value={line.unit}
+                                    onChange={(v) => handleChangeExchangeUnit("received_items", idx, String(v))}
+                                    options={[
+                                      { value: "খাঁচা", label: "খাঁচা (৩০)" },
+                                      { value: "হালি", label: "হালি (৪)" },
+                                      { value: "ডজন", label: "ডজন (১২)" },
+                                      { value: "পিস", label: "পিস" },
+                                      { value: "বস্তা", label: "বস্তা" },
+                                      { value: "মণ", label: "মণ (৪০ কেজি)" },
+                                      { value: "কেজি", label: "কেজি" },
+                                    ]}
+                                    triggerClassName="h-[34px] text-[11px]"
+                                  />
+                                </div>
+                                {(showExtraPcs || showExtraKg) && (
+                                  <div className="col-span-3">
+                                    <label className="block text-[9.5px] font-bold text-amber-700 mb-0.5">
+                                      {showExtraPcs ? "+ পিস" : "+ কেজি"}
+                                    </label>
+                                    <input
+                                      type="number"
+                                      min="0"
+                                      step="any"
+                                      placeholder="0"
+                                      value={line.extra_qty}
+                                      onChange={(e) => updateGenLine("received_items", idx, { extra_qty: e.target.value })}
+                                      className="w-full h-[34px] px-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 font-bold text-amber-700"
+                                    />
+                                  </div>
+                                )}
+                                <div className={showExtraPcs || showExtraKg ? "col-span-3" : "col-span-4"}>
+                                  <label className="block text-[9.5px] font-bold text-slate-500 mb-0.5 truncate" title={m.rateLabel}>
+                                    {m.rateLabel.replace("প্রতি ", "").replace(" (৳)", "")} (৳)
+                                  </label>
+                                  <input
+                                    type="number"
+                                    step="0.01"
+                                    value={line.rate}
+                                    onChange={(e) => updateGenLine("received_items", idx, { rate: e.target.value })}
+                                    className="w-full h-[34px] px-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-800 font-bold"
+                                  />
+                                </div>
+                              </div>
+                              <div className="flex items-center justify-between gap-2 text-[10.5px] pt-0.5">
+                                <span className="text-slate-600 dark:text-slate-400 font-semibold">
+                                  {m.displayQtyLabel}
+                                </span>
+                                <span className="font-black text-amber-800 dark:text-amber-300">
+                                  {formatBdCurrency(m.totalAmount)}
+                                </span>
+                              </div>
+                              {line.product_id && (
+                                <label className="flex items-center gap-1.5 text-[10.5px] text-amber-800 dark:text-amber-300 font-semibold cursor-pointer pt-1 border-t border-amber-100 dark:border-amber-900/40">
+                                  <input
+                                    type="checkbox"
+                                    checked={line.adjust_stock}
+                                    onChange={(e) =>
+                                      updateGenLine("received_items", idx, { adjust_stock: e.target.checked })
+                                    }
+                                    className="accent-amber-600"
+                                  />
+                                  <span>গুদাম স্টকে যোগ করুন (সরাসরি বিক্রি হলে টিক দিবেন না)</span>
+                                </label>
+                              )}
+                            </div>
+                          );
+                        })}
+                        <div className="text-right font-black text-sm text-amber-800 dark:text-amber-300">
+                          মোট গ্রহণ: {formatBdCurrency(receivedGrand)}
                         </div>
-                        <div>
-                          <label className="block text-[10px] font-bold mb-0.5">একক</label>
-                          <CustomSelect
-                            value={genForm.received_unit}
-                            onChange={(v) => setGenForm((p) => ({ ...p, received_unit: String(v) }))}
-                            options={[
-                              { value: "খাঁচা", label: "খাঁচা" },
-                              { value: "হালি", label: "হালি" },
-                              { value: "ডজন", label: "ডজন" },
-                              { value: "পিস", label: "পিস" },
-                              { value: "বস্তা", label: "বস্তা" },
-                              { value: "মণ", label: "মণ" },
-                              { value: "কেজি", label: "কেজি" },
-                            ]}
-                            triggerClassName="h-[36px] text-xs"
-                          />
-                        </div>
-                        <div>
-                          <label className="block text-[10px] font-bold mb-0.5">দর (৳)</label>
-                          <input
-                            type="number"
-                            step="0.01"
-                            value={genForm.received_rate}
-                            onChange={(e) => setGenForm((p) => ({ ...p, received_rate: e.target.value }))}
-                            className="w-full h-[36px] px-2 rounded-lg border border-amber-300 bg-white dark:bg-slate-800 font-bold"
-                          />
-                        </div>
                       </div>
-                      <div className="text-right font-black text-amber-800 dark:text-amber-300">
-                        মোট মূল্য: {formatBdCurrency((parseFloat(genForm.received_qty || "0") || 0) * (parseFloat(genForm.received_rate || "0") || 0))}
-                      </div>
-                    </>
-                  )}
+                    );
+                  })()}
                 </div>
               </div>
 
-              {/* Optional Cash & Date */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Optional Cash / Bank / MFS & Date (Req 5) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                 <div>
-                  <label className="block font-bold mb-1">নগদ টাকা সমন্বয় (ঐচ্ছিক)</label>
+                  <label className="block font-bold mb-1">টাকা সমন্বয় (ঐচ্ছিক)</label>
                   <CustomSelect
                     value={genForm.cash_direction}
                     onChange={(v) => setGenForm((p) => ({ ...p, cash_direction: v as any }))}
                     options={[
-                      { value: "NONE", label: "নগদ টাকা নেই (শুধু পণ্য)" },
-                      { value: "RECEIVED", label: "নগদ গ্রহণ করেছি (+)" },
-                      { value: "PAID", label: "নগদ প্রদান করেছি (-)" },
+                      { value: "NONE", label: "টাকা নেই (শুধু পণ্য)" },
+                      { value: "RECEIVED", label: "টাকা গ্রহণ করেছি (+)" },
+                      { value: "PAID", label: "টাকা প্রদান করেছি (-)" },
                     ]}
                   />
                 </div>
                 <div>
-                  <label className="block font-bold mb-1">নগদ টাকা (৳)</label>
+                  <label className="block font-bold mb-1">টাকার পরিমাণ (৳)</label>
                   <input
                     type="number"
                     min="0"
+                    step="any"
                     disabled={genForm.cash_direction === "NONE"}
                     value={genForm.cash_amount}
                     onChange={(e) => setGenForm((p) => ({ ...p, cash_amount: e.target.value }))}
-                    className="w-full h-[42px] px-3 rounded-xl border border-slate-300 bg-white dark:bg-slate-800 disabled:opacity-50 font-bold"
+                    className="w-full h-[42px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-800 disabled:opacity-50 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold mb-1">পেমেন্ট মাধ্যম (Cash/Bank/MFS)</label>
+                  <CustomSelect
+                    value={genForm.payment_method}
+                    onChange={(v) => setGenForm((p) => ({ ...p, payment_method: String(v) }))}
+                    options={[
+                      { value: "Cash", label: "নগদ (Cash)" },
+                      { value: "Bank", label: "ব্যাংক (Bank)" },
+                      { value: "bKash", label: "বিকাশ (bKash - MFS)" },
+                      { value: "Nagad", label: "নগদ (Nagad - MFS)" },
+                      { value: "Rocket", label: "রকেট (Rocket - MFS)" },
+                    ]}
                   />
                 </div>
                 <div>
@@ -1461,6 +1767,17 @@ export default function CustomerEggExchangePage() {
                 <div className="modal-header-brand px-5 py-3 flex items-center justify-between text-white">
                   <span className="font-bold text-sm">বিনিময় ভাউচার প্রিভিউ: {r.reference_no}</span>
                   <div className="flex items-center gap-2">
+                    <SharePrintButton
+                      title={`বিনিময় ভাউচার ${r.reference_no}`}
+                      pdfFilename={`IH-Exchange-Voucher-${r.reference_no}`}
+                      text={
+                        isGen
+                          ? `${BRAND.FIRM_NAME_BN} — বিনিময় ভাউচার ${r.reference_no}\nপার্টি: ${r.party_name}\nপ্রদান: ${r.given_summary}\nগ্রহণ: ${r.received_summary}\nতারিখ: ${formatBdDate(r.date)}`
+                          : `${BRAND.FIRM_NAME_BN} — ডিম বিনিময় ভাউচার ${r.reference_no}\nকাস্টমার: ${r.customer_name}\nডিম: ${r.egg_grade} (${formatEggsTrayPcs(r.pieces)})\nমোট মূল্য: ${formatBdCurrency(r.total_value)}`
+                      }
+                      size="sm"
+                      variant="ghost"
+                    />
                     <button
                       type="button"
                       onClick={() => window.print()}
@@ -1531,19 +1848,7 @@ export default function CustomerEggExchangePage() {
                     onChange={(v) => {
                       const nextGrade = String(v);
                       const isSmall = nextGrade.includes("ছোট");
-                      const nextRate =
-                        form.unit === "khacha"
-                          ? isSmall
-                            ? "264"
-                            : "285"
-                          : form.unit === "hali"
-                          ? isSmall
-                            ? "35.2"
-                            : "38"
-                          : isSmall
-                          ? "8.8"
-                          : "9.5";
-                      setForm((p) => ({ ...p, egg_grade: nextGrade, rate: nextRate }));
+                      setForm((p) => ({ ...p, egg_grade: nextGrade, rate: isSmall ? "8.8" : "9.55" }));
                     }}
                     options={[
                       { value: "বড় ডিম", label: "বড় ডিম (Large)" },
@@ -1557,49 +1862,53 @@ export default function CustomerEggExchangePage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5">
-                <div>
+              <div className="grid grid-cols-12 gap-2">
+                <div className={form.unit === "piece" ? "col-span-4" : "col-span-4"}>
                   <label className="block font-bold mb-1">একক</label>
                   <CustomSelect
                     value={form.unit}
-                    onChange={(v) => {
-                      const nextU = v as "khacha" | "piece" | "hali";
-                      const isSmall = form.egg_grade.includes("ছোট");
-                      const defaultRate =
-                        nextU === "khacha"
-                          ? isSmall
-                            ? "264"
-                            : "285"
-                          : nextU === "hali"
-                          ? isSmall
-                            ? "35.2"
-                            : "38"
-                          : isSmall
-                          ? "8.8"
-                          : "9.5";
-                      setForm((p) => ({ ...p, unit: nextU, rate: defaultRate }));
-                    }}
+                    onChange={(v) =>
+                      setForm((p) => ({
+                        ...p,
+                        unit: v as "khacha" | "dozen" | "hali" | "piece",
+                        extra_pieces: v === "piece" ? "" : p.extra_pieces,
+                      }))
+                    }
                     options={[
                       { value: "khacha", label: "খাঁচা (৩০ পিস)" },
-                      { value: "piece", label: "পিস" },
                       { value: "hali", label: "হালি (৪ পিস)" },
+                      { value: "dozen", label: "ডজন (১২ পিস)" },
+                      { value: "piece", label: "পিস" },
                     ]}
                   />
                 </div>
-                <div>
-                  <label className="block font-bold mb-1">পরিমাণ *</label>
+                <div className={form.unit === "piece" ? "col-span-4" : "col-span-3"}>
+                  <label className="block font-bold mb-1">{getUnitBn(form.unit)} *</label>
                   <input
                     type="number"
-                    required
-                    min="1"
+                    min="0"
                     step="any"
                     value={form.qty}
                     onChange={(e) => setForm((p) => ({ ...p, qty: e.target.value }))}
-                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] font-bold"
+                    className="w-full h-[40px] px-2.5 rounded-xl border border-[#d6d0c4] font-bold"
                   />
                 </div>
-                <div>
-                  <label className="block font-bold mb-1">দর (৳/{getUnitBn(form.unit)}) *</label>
+                {form.unit !== "piece" && (
+                  <div className="col-span-2">
+                    <label className="block font-bold mb-1 text-amber-700">+ পিস</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="0"
+                      value={form.extra_pieces}
+                      onChange={(e) => setForm((p) => ({ ...p, extra_pieces: e.target.value }))}
+                      className="w-full h-[40px] px-2 rounded-xl border border-amber-300 font-bold text-amber-700"
+                    />
+                  </div>
+                )}
+                <div className={form.unit === "piece" ? "col-span-4" : "col-span-3"}>
+                  <label className="block font-bold mb-1">প্রতি পিস দর (৳) *</label>
                   <input
                     type="number"
                     required
@@ -1607,26 +1916,30 @@ export default function CustomerEggExchangePage() {
                     step="any"
                     value={form.rate}
                     onChange={(e) => setForm((p) => ({ ...p, rate: e.target.value }))}
-                    className="w-full h-[40px] px-3 rounded-xl border border-[#d6d0c4] font-mono font-bold"
+                    className="w-full h-[40px] px-2.5 rounded-xl border border-[#d6d0c4] font-mono font-bold"
                   />
                 </div>
               </div>
 
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800/60 flex items-center justify-between font-bold">
-                <span>মোট ডিম: {previewPieces.toLocaleString()} পিস ({(previewPieces / 30).toFixed(1)} খাঁচা)</span>
+                <span>
+                  মোট ডিম: {formatEggsTrayPcs(previewPieces)} ({previewPieces.toLocaleString()} পিস)
+                </span>
                 <span className="text-[#1e3a5f] dark:text-sky-400 font-mono text-sm">
                   মূল্য: {formatBdCurrency(previewValue)}
                 </span>
               </div>
 
-              <label className="flex items-center gap-2 font-bold cursor-pointer">
+              <label className="flex items-start gap-2 font-bold cursor-pointer p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
                 <input
                   type="checkbox"
                   checked={form.add_to_stock}
                   onChange={(e) => setForm((p) => ({ ...p, add_to_stock: e.target.checked }))}
-                  className="w-4 h-4 accent-[#1e3a5f]"
+                  className="w-4 h-4 mt-0.5 accent-[#1e3a5f]"
                 />
-                <span>এই ডিমগুলো সরাসরি আমাদের বিক্রয়যোগ্য ডিম স্টকে যোগ করুন</span>
+                <span className="text-[11px] leading-snug">
+                  গুদামের ডিম স্টকে যোগ করুন (ম্যানুয়াল এন্ট্রি — সরাসরি বাজারে বিক্রি করলে টিক দিবেন না; মহাজন/কাস্টমারের বকেয়া অটো সমন্বয় হবে)
+                </span>
               </label>
 
               <div>

@@ -24,7 +24,7 @@ import {
 import Link from "next/link";
 import { formatBdCurrency } from "@/lib/utils";
 import { CustomDatePicker } from "@/components/ui/date-picker";
-import { Pagination, DeleteConfirmModal, CustomSelect, useToast , PageSkeleton } from "@/components/ui";
+import { Pagination, DeleteConfirmModal, CustomSelect, CustomDateRangePicker, useToast , PageSkeleton } from "@/components/ui";
 
 interface Expense {
   id: number;
@@ -446,31 +446,16 @@ export default function ExpensesPage() {
           </div>
 
           {/* Date Range */}
-          <div className="flex items-center gap-1.5">
-            <div className="w-[135px]">
-              <CustomDatePicker
-                value={fromDate}
-                onChange={(d) => {
-                  setFromDate(d);
-                  setCurrentPage(1);
-                }}
-                placeholder="From Date"
-                allowClear
-              />
-            </div>
-            <span className="text-xs text-slate-400">to</span>
-            <div className="w-[135px]">
-              <CustomDatePicker
-                value={toDate}
-                onChange={(d) => {
-                  setToDate(d);
-                  setCurrentPage(1);
-                }}
-                placeholder="To Date"
-                allowClear
-              />
-            </div>
-          </div>
+          <CustomDateRangePicker
+            startDate={fromDate}
+            endDate={toDate}
+            onChange={(start, end) => {
+              setFromDate(start);
+              setToDate(end);
+              setCurrentPage(1);
+            }}
+            placeholder="তারিখ রেঞ্জ বাছুন"
+          />
 
           {(fromDate || toDate || selectedTypeFilter !== "all") && (
             <button

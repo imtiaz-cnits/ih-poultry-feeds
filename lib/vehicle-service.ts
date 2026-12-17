@@ -1,6 +1,7 @@
 import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { recordFinancialTransaction, getAccountByPaymentMethod } from "@/lib/financial-service";
+import { isPublicCustomerRecord } from "@/lib/public-customer-service";
 
 export async function getOrCreateTransportBU(txOrPrisma: any = prisma, userId?: bigint | number) {
   let bu = await txOrPrisma.business_units.findUnique({ where: { code: "TRANSPORT" } });
@@ -97,7 +98,14 @@ export async function getVehicleDashboardData(filters?: VehicleDashboardFilters)
       take: 300,
     }),
     prisma.customers.findMany({
-      select: { id: true, customer_name: true, mobile: true, address_details: true },
+      select: {
+        id: true,
+        customer_id: true,
+        customer_name: true,
+        mobile: true,
+        address_details: true,
+        customer_status: true,
+      },
       orderBy: { id: "desc" },
       take: 200,
     }),
@@ -255,8 +263,8 @@ export async function getVehicleDashboardData(filters?: VehicleDashboardFilters)
       vehicle_no: t.vehicles?.vehicle_no || "—",
       vehicle_name: t.vehicles?.vehicle_name || "—",
       driver_id: t.driver_id ? Number(t.driver_id) : null,
-      driver_name: t.driver?.name || t.driver_name || "—",
-      driver_mobile: t.driver?.mobile || t.driver_mobile || "",
+      driver_name: t.driver_name || t.driver?.name || "—",
+      driver_mobile: t.driver_mobile || t.driver?.mobile || "",
       loader_id: t.loader_id ? Number(t.loader_id) : null,
       loader_names: t.loader_names || "—",
       cargo_type: t.cargo_type,
@@ -340,7 +348,11 @@ export async function getVehicleDashboardData(filters?: VehicleDashboardFilters)
     const matchedTrips = serializedTrips.filter((t) => {
       if (t.status === "CANCELLED") return false;
       if (isDriver) {
-        return t.driver_id === staffIdNum || (t.driver_name || "").trim().toLowerCase() === nameLower;
+        const driverList = (t.driver_name || "")
+          .split(",")
+          .map((x) => x.trim().toLowerCase())
+          .filter(Boolean);
+        return t.driver_id === staffIdNum || driverList.includes(nameLower);
       }
       // Loader / Helper: matches explicit loader_id OR appears in comma-separated loader_names
       const loaderList = (t.loader_names || "")
@@ -420,12 +432,14 @@ export async function getVehicleDashboardData(filters?: VehicleDashboardFilters)
     trips: serializedTrips,
     expenses: serializedExpenses,
     party_summary: Array.from(partyMap.values()).sort((a, b) => b.total_charge - a.total_charge),
-    customers: customers.map((c) => ({
-      id: Number(c.id),
-      name: c.customer_name,
-      mobile: c.mobile,
-      address: c.address_details || "",
-    })),
+    customers: customers
+      .filter((c) => !isPublicCustomerRecord(c))
+      .map((c) => ({
+        id: Number(c.id),
+        name: c.customer_name,
+        mobile: c.mobile,
+        address: c.address_details || "",
+      })),
     suppliers: suppliers.map((s) => ({
       id: Number(s.id),
       name: s.name,

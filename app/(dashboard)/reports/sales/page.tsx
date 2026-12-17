@@ -18,8 +18,8 @@ import {
 } from "lucide-react";
 import { exportReportToPdf } from "@/lib/pdf-export";
 import { formatBdCurrency } from "@/lib/utils";
-import { CustomDatePicker } from "@/components/ui/date-picker";
-import { Pagination , PageSkeleton } from "@/components/ui";
+import { CustomDateRangePicker, Pagination , PageSkeleton } from "@/components/ui";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface SalesOrder {
   id: number;
@@ -228,13 +228,22 @@ export default function SalesReportPage() {
           </div>
         </div>
 
-        <button
-          onClick={() => window.print()}
-          className="h-[38px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto border border-[#cbd5e1] dark:border-[#334155]"
-        >
-          <Printer className="w-4 h-4" />
-          <span>রিপোর্ট প্রিন্ট করুন</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <SharePrintButton
+            title={`বিক্রয় ও লাভ-ক্ষতি রিপোর্ট${startDate || endDate ? ` (${startDate || "শুরু"} — ${endDate || "আজ"})` : ""}`}
+            text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nবিক্রয় রিপোর্ট\nমোট বিক্রয়: ${formatBdCurrency(summary?.total_sales_amount || 0)}\nনগদ আদায়: ${formatBdCurrency(summary?.total_paid_amount || 0)}\nবকেয়া: ${formatBdCurrency(summary?.total_due_amount || 0)}`}
+            label="শেয়ার"
+            variant="outline"
+            size="md"
+          />
+          <button
+            onClick={() => window.print()}
+            className="h-[38px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-[#cbd5e1] dark:border-[#334155]"
+          >
+            <Printer className="w-4 h-4" />
+            <span>রিপোর্ট প্রিন্ট করুন</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Financial Summary Cards */}
@@ -311,29 +320,16 @@ export default function SalesReportPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <div className="w-[135px]">
-              <CustomDatePicker
-                value={startDate}
-                onChange={(d) => {
-                  setStartDate(d);
-                  setCurrentPage(1);
-                }}
-                placeholder="From Date"
-              />
-            </div>
-            <span className="text-xs text-slate-400">to</span>
-            <div className="w-[135px]">
-              <CustomDatePicker
-                value={endDate}
-                onChange={(d) => {
-                  setEndDate(d);
-                  setCurrentPage(1);
-                }}
-                placeholder="To Date"
-              />
-            </div>
-          </div>
+          <CustomDateRangePicker
+            startDate={startDate}
+            endDate={endDate}
+            onChange={(start, end) => {
+              setStartDate(start);
+              setEndDate(end);
+              setCurrentPage(1);
+            }}
+            placeholder="তারিখ রেঞ্জ বাছুন"
+          />
 
           {/* Quick presets */}
           <div className="flex items-center gap-1">

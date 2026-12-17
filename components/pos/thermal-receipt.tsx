@@ -5,8 +5,22 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { formatBdCurrency } from "@/lib/utils";
 import { formatUnitBangla } from "@/lib/tiles-calculator";
+import { formatEggsTrayPcs } from "@/lib/unit-calculator";
+import { SharePrintButton } from "@/components/share-print-button";
 import { Printer, X, Phone, MapPin, FileText, Truck, Users, User } from "lucide-react";
 import { BRAND } from "@/lib/brand";
+
+interface ReceiptTrip {
+  trip_no: string;
+  vehicle_no: string;
+  vehicle_name?: string;
+  driver_name: string;
+  driver_mobile?: string;
+  loader_names: string;
+  destination: string;
+  delivery_charge: number;
+  charge_paid_by: string;
+}
 
 interface ReceiptProps {
   receiptData: {
@@ -31,19 +45,12 @@ interface ReceiptProps {
     payment_method: string;
     transaction_id?: string | null;
     order_note?: string | null;
-    vehicle_trip?: {
-      trip_no: string;
-      vehicle_no: string;
-      vehicle_name?: string;
-      driver_name: string;
-      driver_mobile?: string;
-      loader_names: string;
-      destination: string;
-      delivery_charge: number;
-      charge_paid_by: string;
-    } | null;
+    vehicle_trip?: ReceiptTrip | null;
+    vehicle_trips?: ReceiptTrip[];
     details: Array<{
       product_name: string;
+      is_public_item?: boolean;
+      qty_label?: string | null;
       quantity: number;
       price: number;
       total: number;
@@ -77,6 +84,22 @@ export function ThermalReceiptModal({ receiptData, onClose }: ReceiptProps) {
   );
   const grandTotalWithPrev = receiptData.previous_due_amount + currentNetBill;
   const finalDue = Math.max(0, grandTotalWithPrev - receiptData.paid_amount);
+  const tripsList: ReceiptTrip[] =
+    Array.isArray(receiptData.vehicle_trips) && receiptData.vehicle_trips.length > 0
+      ? receiptData.vehicle_trips
+      : receiptData.vehicle_trip
+      ? [receiptData.vehicle_trip]
+      : [];
+
+  const shareSummaryText = [
+    `${BRAND.FIRM_NAME_BN} — ক্যাশ মেমো #${receiptData.order_no}`,
+    `তারিখ: ${receiptData.invoice_date} | কাস্টমার: ${receiptData.customer.customer_name}`,
+    ...receiptData.details.map(
+      (it, i) =>
+        `${i + 1}. ${it.product_name}: ${it.qty_label || `${it.quantity} ${formatUnitBangla(it.unit)}`} = ৳${it.total.toFixed(2)}`
+    ),
+    `মোট: ${formatBdCurrency(grandTotalWithPrev)} | জমা: ${formatBdCurrency(receiptData.paid_amount)} | বাকি: ${formatBdCurrency(finalDue)}`,
+  ].join("\n");
 
   const memoSheetContent = (
     <div className="bg-white text-slate-900 font-sans text-xs flex flex-col justify-between w-full print:min-h-[calc(297mm-16mm)]">
@@ -130,33 +153,36 @@ export function ThermalReceiptModal({ receiptData, onClose }: ReceiptProps) {
           </div>
         </div>
 
-        {/* Driver, Vehicle & Loader Strip */}
-        {receiptData.vehicle_trip && (
-          <div className="mt-2.5 p-2.5 border border-[#1e3a5f]/30 bg-sky-50/50 text-[11px] space-y-1">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-black text-[#1e3a5f] flex items-center gap-1">
-                <Truck className="w-3.5 h-3.5 text-[#1e3a5f]" />
-                গাড়ি: {receiptData.vehicle_trip.vehicle_no}
-                {receiptData.vehicle_trip.vehicle_name && receiptData.vehicle_trip.vehicle_name !== "—"
-                  ? ` (${receiptData.vehicle_trip.vehicle_name})`
-                  : ""}
-              </span>
-              <span className="font-bold text-slate-800 flex items-center gap-1">
-                <User className="w-3.5 h-3.5 text-[#1e3a5f]" />
-                ড্রাইভার: {receiptData.vehicle_trip.driver_name}
-                {receiptData.vehicle_trip.driver_mobile ? ` (${receiptData.vehicle_trip.driver_mobile})` : ""}
-              </span>
-            </div>
-            <div className="flex flex-wrap items-center justify-between gap-2 text-slate-700 border-t border-slate-200 pt-1">
-              <span className="flex items-center gap-1">
-                <Users className="w-3.5 h-3.5 text-amber-700" />
-                <strong>লোডার (কে লোড করেছে):</strong> {receiptData.vehicle_trip.loader_names || "—"}
-              </span>
-              <span className="flex items-center gap-1">
-                <MapPin className="w-3.5 h-3.5 text-rose-600" />
-                <strong>গন্তব্য:</strong> {receiptData.vehicle_trip.destination || "—"}
-              </span>
-            </div>
+        {/* Multi-Vehicle, Multi-Driver & Multi-Loader Strip */}
+        {tripsList.length > 0 && (
+          <div className="mt-2.5 p-2.5 border border-[#1e3a5f]/30 bg-sky-50/50 text-[11px] space-y-2">
+            {tripsList.map((tr, tIdx) => (
+              <div key={tr.trip_no || tIdx} className={tIdx > 0 ? "pt-1.5 border-t border-slate-300 space-y-1" : "space-y-1"}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-black text-[#1e3a5f] flex items-center gap-1">
+                    <Truck className="w-3.5 h-3.5 text-[#1e3a5f]" />
+                    {tripsList.length > 1 ? `গাড়ি #${tIdx + 1}: ` : "গাড়ি: "}
+                    {tr.vehicle_no}
+                    {tr.vehicle_name && tr.vehicle_name !== "—" ? ` (${tr.vehicle_name})` : ""}
+                  </span>
+                  <span className="font-bold text-slate-800 flex items-center gap-1">
+                    <User className="w-3.5 h-3.5 text-[#1e3a5f]" />
+                    ড্রাইভার: {tr.driver_name}
+                    {tr.driver_mobile ? ` (${tr.driver_mobile})` : ""}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-between gap-2 text-slate-700 border-t border-slate-200 pt-1">
+                  <span className="flex items-center gap-1">
+                    <Users className="w-3.5 h-3.5 text-amber-700" />
+                    <strong>লোডার:</strong> {tr.loader_names || "—"}
+                  </span>
+                  <span className="flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-rose-600" />
+                    <strong>গন্তব্য:</strong> {tr.destination || "—"}
+                  </span>
+                </div>
+              </div>
+            ))}
           </div>
         )}
 
@@ -178,12 +204,18 @@ export function ThermalReceiptModal({ receiptData, onClose }: ReceiptProps) {
                   <td className="py-1.5 px-2 text-center font-semibold border border-slate-300">{idx + 1}</td>
                   <td className="py-1.5 px-2 font-bold border border-slate-300">
                     {item.product_name}
-                    {item.pieces_total && formatUnitBangla(item.unit) !== "পিস" && (
+                    {item.is_public_item && (
+                      <span className="text-[9.5px] text-amber-800 bg-amber-100 px-1 py-0.5 rounded ml-1">খুচরা</span>
+                    )}
+                    {item.pieces_total && !item.qty_label && formatUnitBangla(item.unit) !== "পিস" && (
                       <span className="text-[10px] text-slate-600 ml-1">({item.pieces_total} পিস)</span>
                     )}
                   </td>
                   <td className="py-1.5 px-2 text-center font-bold whitespace-nowrap border border-slate-300">
-                    {item.quantity} {formatUnitBangla(item.unit)}
+                    {item.qty_label ||
+                      (item.pieces_total && item.pieces_total > 0
+                        ? formatEggsTrayPcs(item.pieces_total)
+                        : `${item.quantity} ${formatUnitBangla(item.unit)}`)}
                   </td>
                   <td className="py-1.5 px-2 text-right font-mono border border-slate-300">{item.price.toFixed(2)}</td>
                   <td className="py-1.5 px-2 text-right font-mono font-bold border border-slate-300">{item.total.toFixed(2)}</td>
@@ -274,6 +306,18 @@ export function ThermalReceiptModal({ receiptData, onClose }: ReceiptProps) {
               </div>
             </div>
             <div className="flex items-center gap-2">
+              <SharePrintButton
+                title={`ক্যাশ মেমো ${receiptData.order_no}`}
+                pdfFilename={`IH-Cash-Memo-${receiptData.order_no}`}
+                text={shareSummaryText}
+                url={
+                  receiptData.id && typeof window !== "undefined"
+                    ? `${window.location.origin}/invoices/${receiptData.id}`
+                    : undefined
+                }
+                size="sm"
+                variant="ghost"
+              />
               <button
                 type="button"
                 onClick={() => window.print()}

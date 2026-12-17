@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { getAuthUser } from "@/lib/auth";
 import { recordActivity } from "@/lib/audit-service";
+import { BRAND } from "@/lib/brand";
+import {
+  buildPartyDueSummary,
+  fetchPartyDueMetaMap,
+  savePartyDueSettings,
+} from "@/lib/due-schedule-service";
 
 export const dynamic = "force-dynamic";
 
@@ -26,12 +33,22 @@ export async function GET(req: NextRequest) {
       },
     });
 
+    const metaMap = await fetchPartyDueMetaMap(
+      "SUPPLIER",
+      suppliers.map((s) => Number(s.id))
+    );
+
     let formatted = suppliers.map((s: any) => {
       const payableDue = parseFloat(s.purchase_payable_amount || "0") || 0;
+      const meta = metaMap.get(Number(s.id));
+      const creditLimit = meta?.creditLimit ?? Number(s.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
       const totalPurchases = s.purchases.length;
       const inferredStatus =
         s.supplier_status ||
         (String(s.note || "").includes("[CLOSED]") ? "CLOSED" : "ACTIVE");
+      const dueStartDateStr = meta?.dueStartDate || null;
+      const dueEndDateStr = meta?.dueEndDate || null;
+      const schedule = buildPartyDueSummary(payableDue, meta);
       return {
         id: Number(s.id),
         supplier_id: s.supplier_id,
@@ -42,6 +59,14 @@ export async function GET(req: NextRequest) {
         email: s.email,
         img_url: s.img_url,
         purchase_payable_amount: payableDue,
+        credit_limit: creditLimit,
+        remaining_credit_limit: Number(Math.max(0, creditLimit - payableDue).toFixed(2)),
+        is_over_limit: payableDue >= creditLimit && payableDue > 0,
+        due_start_date: dueStartDateStr,
+        due_end_date: dueEndDateStr,
+        due_installments: meta?.installments || [],
+        due_schedule: schedule,
+        is_due_overdue: schedule.isOverdue,
         status: s.status || "active",
         supplier_status: inferredStatus,
         closed_at: s.closed_at || null,
@@ -93,10 +118,19 @@ export async function POST(req: NextRequest) {
       address,
       email,
       purchase_payable_amount,
+      credit_limit,
+      due_start_date,
+      due_end_date,
+      due_installments,
       status,
       supplier_status,
       note,
     } = body;
+
+    const effLimit =
+      credit_limit !== undefined && Number(credit_limit) > 0
+        ? Number(credit_limit)
+        : BRAND.DEFAULT_DUE_LIMIT;
 
     const effStatus = String(supplier_status || "ACTIVE").toUpperCase() === "CLOSED" ? "CLOSED" : "ACTIVE";
     const effCompany = (company || "").trim() || (effStatus === "CLOSED" ? String(name || "").trim() : "");
@@ -158,6 +192,15 @@ export async function POST(req: NextRequest) {
         data: baseSupplierData,
       });
     }
+
+    await savePartyDueSettings({
+      partyType: "SUPPLIER",
+      partyId: Number(newSupplier.id),
+      creditLimit: effLimit,
+      dueStartDate: due_start_date || null,
+      dueEndDate: due_end_date || null,
+      installments: Array.isArray(due_installments) ? due_installments : undefined,
+    });
 
     try {
       await recordActivity({

@@ -1,5 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { BRAND } from "@/lib/brand";
+import { formatEggsTrayPcs } from "@/lib/unit-calculator";
+import { buildPartyDueSummary, fetchPartyDueMetaMap } from "@/lib/due-schedule-service";
+import { isPublicCustomerRecord } from "@/lib/public-customer-service";
 
 export const dynamic = "force-dynamic";
 
@@ -73,8 +77,10 @@ export async function GET(req: NextRequest) {
       feedProducts,
       activeFlocks,
       unifiedEggProduct,
+      financialAccounts,
+      publicRetailProduct,
     ] = await Promise.all([
-      prisma.products.count(),
+      prisma.products.count({ where: { status: { not: "system" } } }),
       prisma.customers.count(),
       prisma.suppliers.count(),
       prisma.orders.count(),
@@ -108,13 +114,25 @@ export async function GET(req: NextRequest) {
         _sum: { due_amount: true },
       }),
       prisma.customers.findMany({
-        select: { previous_due_amount: true },
+        select: {
+          id: true,
+          customer_id: true,
+          customer_name: true,
+          mobile: true,
+          previous_due_amount: true,
+          customer_status: true,
+          credit_limit: true,
+        },
       }),
       prisma.purchases.findMany({
         select: { due_amount: true },
       }),
       prisma.suppliers.findMany({
-        select: { purchase_payable_amount: true },
+        select: {
+          id: true,
+          purchase_payable_amount: true,
+          supplier_status: true,
+        },
       }),
       prisma.vehicle_trips.findMany({
         where: {
@@ -153,6 +171,14 @@ export async function GET(req: NextRequest) {
         },
         orderBy: { id: "asc" },
         select: { quantity: true },
+      }),
+      prisma.financial_accounts.findMany({
+        where: { status: "ACTIVE" },
+        select: { balance: true },
+      }),
+      prisma.products.findFirst({
+        where: { surface_finish: "PUBLIC_RETAIL" },
+        select: { id: true },
       }),
     ]);
 
@@ -236,23 +262,83 @@ export async function GET(req: NextRequest) {
 
     const eggPieces = Number(unifiedEggProduct?.quantity || 0);
     const eggTrays = Math.round((eggPieces / 30) * 100) / 100;
+    const eggStockLabel = formatEggsTrayPcs(eggPieces);
 
-    // Receivable Due & Payable Due (Filtered Period vs All-Time Cumulative)
-    let receivableDue = 0;
-    let payableDue = 0;
+    const [custMetaMap, suppMetaMap] = await Promise.all([
+      fetchPartyDueMetaMap("CUSTOMER"),
+      fetchPartyDueMetaMap("SUPPLIER"),
+    ]);
 
-    if (dateFilter) {
-      receivableDue = orderDueAmount;
-      payableDue = periodPurchases.reduce((s, p) => s + Number(p.due_amount || 0), 0);
-    } else {
-      const totalOrderDue = Number(customerDuesAgg._sum.due_amount || 0);
-      const totalCustPrevDue = customersBaseDues.reduce((s, c) => s + Number(c.previous_due_amount || 0), 0);
-      receivableDue = totalOrderDue + totalCustPrevDue;
+    // Real-time Total Customer Receivable & Supplier Payable Breakdown (Dynamic Always-Accurate Totals)
+    let totalCustomerDue = 0;
+    let activeCustomerDue = 0;
+    let closedCustomerDue = 0;
+    let overLimitCustomersCount = 0;
+    let overdueCustomersCount = 0;
 
-      const totalPurchaseDue = purchasesDueList.reduce((s, p) => s + Number(p.due_amount || 0), 0);
-      const totalSuppPayable = suppliersBaseDues.reduce((s, sup) => s + Number(sup.purchase_payable_amount || 0), 0);
-      payableDue = totalPurchaseDue + totalSuppPayable;
+    for (const c of customersBaseDues) {
+      if (isPublicCustomerRecord(c)) continue;
+      const due = Number(c.previous_due_amount || 0);
+      const meta = custMetaMap.get(Number(c.id));
+      totalCustomerDue += due;
+      if ((c.customer_status || "ACTIVE") === "CLOSED") {
+        closedCustomerDue += due;
+      } else {
+        activeCustomerDue += due;
+      }
+      const limit = meta?.creditLimit ?? Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
+      if (due >= limit && due > 0) overLimitCustomersCount += 1;
+      const sch = buildPartyDueSummary(due, meta);
+      if (sch.isOverdue) overdueCustomersCount += 1;
     }
+
+    let totalSupplierPayable = 0;
+    let activeSupplierPayable = 0;
+    let closedSupplierPayable = 0;
+    let overLimitSuppliersCount = 0;
+    let overdueSuppliersCount = 0;
+
+    for (const sup of suppliersBaseDues) {
+      const due = Number(sup.purchase_payable_amount || 0);
+      const meta = suppMetaMap.get(Number(sup.id));
+      totalSupplierPayable += due;
+      if ((sup.supplier_status || "ACTIVE") === "CLOSED") {
+        closedSupplierPayable += due;
+      } else {
+        activeSupplierPayable += due;
+      }
+      const limit = meta?.creditLimit ?? BRAND.DEFAULT_DUE_LIMIT;
+      if (due >= limit && due > 0) overLimitSuppliersCount += 1;
+      const sch = buildPartyDueSummary(due, meta);
+      if (sch.isOverdue) overdueSuppliersCount += 1;
+    }
+
+    const totalCashBankBalance = Number(
+      financialAccounts.reduce((s, a) => s + Number(a.balance || 0), 0).toFixed(2)
+    );
+
+    let publicSalesTotal = 0;
+    if (publicRetailProduct) {
+      const pubRows = await prisma.order_details.findMany({
+        where: {
+          product_id: publicRetailProduct.id,
+          ...(dateFilter ? { created_at: dateFilter } : {}),
+        },
+        select: { quantity: true, selling_price: true },
+      });
+      publicSalesTotal = pubRows.reduce(
+        (s, r) => s + (parseFloat(r.quantity || "0") || 0) * (parseFloat(r.selling_price || "0") || 0),
+        0
+      );
+    }
+
+    // Period Receivable / Payable (keep backward compatibility + total cumulative)
+    const periodReceivableDue = dateFilter ? orderDueAmount : totalCustomerDue;
+    const periodPayableDue = dateFilter
+      ? periodPurchases.reduce((s, p) => s + Number(p.due_amount || 0), 0)
+      : totalSupplierPayable;
+    const receivableDue = totalCustomerDue;
+    const payableDue = totalSupplierPayable;
 
     const serializedRecentOrders = recentOrders.map((o) => ({
       id: Number(o.id),
@@ -380,8 +466,20 @@ export async function GET(req: NextRequest) {
           expense,
           officeDeliveryExpense,
           profit,
-          receivableDue,
-          payableDue,
+          receivableDue: Math.round(receivableDue * 100) / 100,
+          payableDue: Math.round(payableDue * 100) / 100,
+          periodReceivableDue: Math.round(periodReceivableDue * 100) / 100,
+          periodPayableDue: Math.round(periodPayableDue * 100) / 100,
+          activeCustomerDue: Math.round(activeCustomerDue * 100) / 100,
+          closedCustomerDue: Math.round(closedCustomerDue * 100) / 100,
+          overLimitCustomersCount,
+          overdueCustomersCount,
+          activeSupplierPayable: Math.round(activeSupplierPayable * 100) / 100,
+          closedSupplierPayable: Math.round(closedSupplierPayable * 100) / 100,
+          overLimitSuppliersCount,
+          overdueSuppliersCount,
+          totalCashBankBalance,
+          publicSalesTotal: Math.round(publicSalesTotal * 100) / 100,
           returnAmount,
           discountAmount,
           totalProducts,
@@ -406,6 +504,7 @@ export async function GET(req: NextRequest) {
           tradingChicks,
           eggPieces,
           eggTrays,
+          eggStockLabel,
         },
         period,
         recentOrders: serializedRecentOrders,

@@ -5,7 +5,8 @@ import Link from "next/link";
 import { formatBdCurrency, formatBdDate } from "@/lib/utils";
 import { DashboardSkeleton } from "@/components/ui/table-skeleton";
 import { CustomSelect } from "@/components/ui/custom-select";
-import { CustomDatePicker } from "@/components/ui/date-picker";
+import { CustomDateRangePicker } from "@/components/ui/date-range-picker";
+import { formatEggsTrayPcs } from "@/lib/unit-calculator";
 import {
   TrendingUp,
   Receipt,
@@ -39,6 +40,18 @@ interface SummaryData {
   profit: number;
   receivableDue: number;
   payableDue: number;
+  periodReceivableDue?: number;
+  periodPayableDue?: number;
+  activeCustomerDue?: number;
+  closedCustomerDue?: number;
+  overLimitCustomersCount?: number;
+  overdueCustomersCount?: number;
+  activeSupplierPayable?: number;
+  closedSupplierPayable?: number;
+  overLimitSuppliersCount?: number;
+  overdueSuppliersCount?: number;
+  totalCashBankBalance?: number;
+  publicSalesTotal?: number;
   returnAmount: number;
   discountAmount: number;
   totalProducts: number;
@@ -65,6 +78,7 @@ interface FarmSummaryData {
   tradingChicks: number;
   eggPieces: number;
   eggTrays: number;
+  eggStockLabel?: string;
 }
 
 interface RecentOrder {
@@ -238,32 +252,19 @@ export default function DashboardPage() {
             />
           </div>
 
-          {/* Custom Date Pickers (Shown when Date Wise is selected) */}
+          {/* Custom Date Range Picker (Shown when Date Wise is selected) */}
           {period === "custom" && (
-            <div className="flex items-center gap-1.5 animate-in fade-in">
-              <div className="w-[130px] sm:w-[140px]">
-                <CustomDatePicker
-                  value={fromDate}
-                  onChange={(val) => {
-                    setFromDate(val);
-                    fetchStats("custom", val, toDate);
-                  }}
-                  placeholder="শুরুর তারিখ"
-                  allowClear
-                />
-              </div>
-              <span className="text-xs text-slate-400 font-medium px-0.5">হতে</span>
-              <div className="w-[130px] sm:w-[140px]">
-                <CustomDatePicker
-                  value={toDate}
-                  onChange={(val) => {
-                    setToDate(val);
-                    fetchStats("custom", fromDate, val);
-                  }}
-                  placeholder="শেষ তারিখ"
-                  allowClear
-                />
-              </div>
+            <div className="animate-in fade-in">
+              <CustomDateRangePicker
+                startDate={fromDate}
+                endDate={toDate}
+                onChange={(start, end) => {
+                  setFromDate(start);
+                  setToDate(end);
+                  if (start && end) fetchStats("custom", start, end);
+                }}
+                placeholder="তারিখ রেঞ্জ বাছুন"
+              />
             </div>
           )}
 
@@ -381,65 +382,120 @@ export default function DashboardPage() {
           )}
         </div>
 
-        {/* 2nd Line: 4 Compact Cards (Identical Grid Columns & Gaps) */}
+        {/* 2nd Line: Dynamic Due & Essential Totals Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 sm:gap-4">
-          {/* RECEIVABLE DUE */}
-          <div className="card bg-white dark:bg-slate-900 rounded-2xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] p-3.5 sm:p-4 shadow-xs flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-              <Users className="w-4.5 h-4.5" />
+          {/* TOTAL CUSTOMER RECEIVABLE DUE (DYNAMIC) */}
+          <Link
+            href="/customer-dues"
+            className="card bg-white dark:bg-slate-900 rounded-2xl border-[1.5px] border-rose-200 dark:border-rose-900/50 hover:border-rose-400 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2 transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
+                <Users className="w-4.5 h-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400 truncate">
+                  কাস্টমার মোট বকেয়া (পাওনা)
+                </p>
+                <p className="text-base sm:text-lg font-black text-rose-700 dark:text-rose-400 leading-tight truncate">
+                  {formatBdCurrency(summary.receivableDue)}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
-                কাস্টমার বকেয়া (পাওনা)
-              </p>
-              <p className="text-sm sm:text-base font-black text-slate-800 dark:text-white leading-tight truncate">
-                {formatBdCurrency(summary.receivableDue)}
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-1 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[10px] font-bold">
+              <span className="text-slate-500 dark:text-slate-400">
+                সক্রিয়: {formatBdCurrency(summary.activeCustomerDue ?? summary.receivableDue)}
+                {(summary.closedCustomerDue || 0) > 0 ? ` • ক্লোজড: ${formatBdCurrency(summary.closedCustomerDue || 0)}` : ""}
+              </span>
+              {((summary.overLimitCustomersCount || 0) > 0 || (summary.overdueCustomersCount || 0) > 0) && (
+                <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9.5px] font-black">
+                  {(summary.overLimitCustomersCount || 0) > 0 ? `লিমিট ${summary.overLimitCustomersCount}` : ""}
+                  {(summary.overLimitCustomersCount || 0) > 0 && (summary.overdueCustomersCount || 0) > 0 ? " • " : ""}
+                  {(summary.overdueCustomersCount || 0) > 0 ? `মেয়াদ ${summary.overdueCustomersCount}` : ""}
+                </span>
+              )}
             </div>
-          </div>
+          </Link>
 
-          {/* PAYABLE DUE */}
-          <div className="card bg-white dark:bg-slate-900 rounded-2xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] p-3.5 sm:p-4 shadow-xs flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0">
-              <Truck className="w-4.5 h-4.5" />
+          {/* TOTAL SUPPLIER PAYABLE DUE (DYNAMIC) */}
+          <Link
+            href="/supplier-dues"
+            className="card bg-white dark:bg-slate-900 rounded-2xl border-[1.5px] border-amber-200 dark:border-amber-900/50 hover:border-amber-400 p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2 transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-amber-50 dark:bg-amber-950/60 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
+                <Truck className="w-4.5 h-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700 dark:text-amber-400 truncate">
+                  সরবরাহকারী মোট বকেয়া (দেনা)
+                </p>
+                <p className="text-base sm:text-lg font-black text-slate-900 dark:text-white leading-tight truncate">
+                  {formatBdCurrency(summary.payableDue)}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
-                সরবরাহকারী বকেয়া (দেনা)
-              </p>
-              <p className="text-sm sm:text-base font-black text-slate-800 dark:text-white leading-tight truncate">
-                {formatBdCurrency(summary.payableDue)}
-              </p>
+            <div className="flex flex-wrap items-center justify-between gap-1 pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[10px] font-bold">
+              <span className="text-slate-500 dark:text-slate-400">
+                সক্রিয়: {formatBdCurrency(summary.activeSupplierPayable ?? summary.payableDue)}
+                {(summary.closedSupplierPayable || 0) > 0 ? ` • ক্লোজড: ${formatBdCurrency(summary.closedSupplierPayable || 0)}` : ""}
+              </span>
+              {((summary.overLimitSuppliersCount || 0) > 0 || (summary.overdueSuppliersCount || 0) > 0) && (
+                <span className="px-1.5 py-0.5 rounded bg-amber-600 text-white text-[9.5px] font-black">
+                  সতর্কতা {(summary.overLimitSuppliersCount || 0) + (summary.overdueSuppliersCount || 0)}
+                </span>
+              )}
             </div>
-          </div>
+          </Link>
 
-          {/* RETURN */}
-          <div className="card bg-white dark:bg-slate-900 rounded-2xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] p-3.5 sm:p-4 shadow-xs flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">
-              <RotateCcw className="w-4.5 h-4.5" />
+          {/* TOTAL CASH / BANK / MFS LIQUID BALANCE */}
+          <Link
+            href="/reports/accounting"
+            className="card bg-white dark:bg-slate-900 rounded-2xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] hover:border-[#1e3a5f] p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2 transition-all"
+          >
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-sky-50 dark:bg-sky-950/60 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center shrink-0">
+                <Wallet className="w-4.5 h-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                  ক্যাশ / ব্যাংক / MFS ব্যালেন্স
+                </p>
+                <p className="text-base sm:text-lg font-black text-[#1e3a5f] dark:text-sky-300 leading-tight truncate">
+                  {formatBdCurrency(summary.totalCashBankBalance || 0)}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
-                পণ্য ফেরত
-              </p>
-              <p className="text-sm sm:text-base font-black text-slate-800 dark:text-white leading-tight truncate">
-                {formatBdCurrency(summary.returnAmount)}
-              </p>
+            <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+              <span>খুচরা/পাবলিক: {formatBdCurrency(summary.publicSalesTotal || 0)}</span>
+              <span>ফেরত: {formatBdCurrency(summary.returnAmount)}</span>
             </div>
-          </div>
+          </Link>
 
-          {/* DISCOUNT */}
-          <div className="card bg-white dark:bg-slate-900 rounded-2xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] p-3.5 sm:p-4 shadow-xs flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
-              <Percent className="w-4.5 h-4.5" />
+          {/* RETURN & DISCOUNT SUMMARY */}
+          <div className="card bg-white dark:bg-slate-900 rounded-2xl border-[1.5px] border-[#cbd5e1] dark:border-[#334155] p-3.5 sm:p-4 shadow-xs flex flex-col justify-between gap-2">
+            <div className="flex items-center gap-3">
+              <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                <Percent className="w-4.5 h-4.5" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
+                  মোট নিট পাওনা (পাওনা − দেনা)
+                </p>
+                <p
+                  className={`text-base sm:text-lg font-black leading-tight truncate ${
+                    summary.receivableDue - summary.payableDue >= 0
+                      ? "text-[#1e3a5f] dark:text-sky-400"
+                      : "text-rose-600 dark:text-rose-400"
+                  }`}
+                >
+                  {formatBdCurrency(summary.receivableDue - summary.payableDue)}
+                </p>
+              </div>
             </div>
-            <div className="min-w-0 flex-1">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 truncate">
-                ছাড় / ডিসকাউন্ট
-              </p>
-              <p className="text-sm sm:text-base font-black text-slate-800 dark:text-white leading-tight truncate">
-                {formatBdCurrency(summary.discountAmount)}
-              </p>
+            <div className="flex items-center justify-between pt-1.5 border-t border-slate-100 dark:border-slate-800 text-[10px] font-bold text-slate-500 dark:text-slate-400">
+              <span>ছাড়: {formatBdCurrency(summary.discountAmount)}</span>
+              <span>অর্ডার: {summary.totalOrders} টি</span>
             </div>
           </div>
         </div>
@@ -500,8 +556,8 @@ export default function DashboardPage() {
               </div>
             </div>
             <div className="mt-2">
-              <div className="text-xl font-black text-slate-900 dark:text-white">
-                {farmSummary.eggTrays.toLocaleString()} <span className="text-xs font-bold text-slate-400">ট্রে</span>
+              <div className="text-lg sm:text-xl font-black text-slate-900 dark:text-white">
+                {farmSummary.eggStockLabel || formatEggsTrayPcs(farmSummary.eggPieces)}
               </div>
               <p className="text-[10px] text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
                 মোট {farmSummary.eggPieces.toLocaleString()} পিস (নিজস্ব + বিনিময়)

@@ -19,6 +19,7 @@ import {
 import { getEggPerformanceAndProfitability } from "@/lib/egg-service";
 import { formatUnitBangla } from "@/lib/tiles-calculator";
 import { recordActivity } from "@/lib/audit-service";
+import { isPublicCustomerRecord } from "@/lib/public-customer-service";
 
 export const dynamic = "force-dynamic";
 
@@ -31,7 +32,7 @@ export async function GET(req: NextRequest) {
     const customerIdParam = searchParams.get("customer_id");
     const monthParam = searchParams.get("month") || getMonthKey(new Date());
 
-    const [customers, rawSuppliers, rawProducts, eggData] = await Promise.all([
+    const [rawCustomers, rawSuppliers, rawProducts, eggData] = await Promise.all([
       prisma.customers.findMany({
         orderBy: { id: "desc" },
       }),
@@ -48,6 +49,8 @@ export async function GET(req: NextRequest) {
       }),
       getEggPerformanceAndProfitability(),
     ]);
+
+    const customers = rawCustomers.filter((c) => !isPublicCustomerRecord(c));
 
     const activeSuppliers = rawSuppliers
       .filter((s: any) => String(s.supplier_status || "ACTIVE").toUpperCase() !== "CLOSED" && !String(s.note || "").includes("[CLOSED]"))
@@ -193,12 +196,31 @@ export async function GET(req: NextRequest) {
         const rawNote = String(r.note || "");
         const cleanNote = rawNote.replace(/\s*\|\s*\[PEX_META:[\s\S]*$/i, "").trim();
 
-        const givenText = meta?.given
-          ? `${meta.given.item_name} (${meta.given.qty} ${meta.given.unit}) — ৳${meta.given.total.toLocaleString()}`
-          : "—";
-        const receivedText = meta?.received
-          ? `${meta.received.item_name} (${meta.received.qty} ${meta.received.unit}) — ৳${meta.received.total.toLocaleString()}`
-          : "—";
+        const givenItemsArr = Array.isArray(meta?.given_items) && meta.given_items.length > 0
+          ? meta.given_items
+          : meta?.given
+          ? [meta.given]
+          : [];
+        const receivedItemsArr = Array.isArray(meta?.received_items) && meta.received_items.length > 0
+          ? meta.received_items
+          : meta?.received
+          ? [meta.received]
+          : [];
+
+        const givenText =
+          givenItemsArr.length > 0
+            ? givenItemsArr
+                .map((g) => `${g.item_name} (${g.display_label || `${g.qty} ${g.unit}`}) — ৳${g.total.toLocaleString()}`)
+                .join(" + ")
+            : "—";
+        const receivedText =
+          receivedItemsArr.length > 0
+            ? receivedItemsArr
+                .map((rc) => `${rc.item_name} (${rc.display_label || `${rc.qty} ${rc.unit}`}) — ৳${rc.total.toLocaleString()}`)
+                .join(" + ")
+            : "—";
+        const givenSumTotal = givenItemsArr.reduce((s, x) => s + Number(x.total || 0), 0);
+        const receivedSumTotal = receivedItemsArr.reduce((s, x) => s + Number(x.total || 0), 0);
 
         return {
           id: Number(r.id),
@@ -211,8 +233,8 @@ export async function GET(req: NextRequest) {
           date: dateStr,
           given_summary: givenText,
           received_summary: receivedText,
-          given_total: meta?.given?.total ?? 0,
-          received_total: meta?.received?.total ?? 0,
+          given_total: givenSumTotal || meta?.given?.total || 0,
+          received_total: receivedSumTotal || meta?.received?.total || 0,
           cash_amount: meta?.cash_amount ?? 0,
           cash_direction: meta?.cash_direction ?? "NONE",
           payment_method: meta?.payment_method ?? "Cash",
@@ -261,6 +283,8 @@ export async function POST(req: NextRequest) {
         party_id,
         given,
         received,
+        given_items,
+        received_items,
         cash_amount,
         cash_direction,
         payment_method,
@@ -280,6 +304,8 @@ export async function POST(req: NextRequest) {
         partyId: Number(party_id),
         given: given || null,
         received: received || null,
+        givenItems: Array.isArray(given_items) ? given_items : undefined,
+        receivedItems: Array.isArray(received_items) ? received_items : undefined,
         cashAmount: Number(cash_amount || 0),
         cashDirection: cash_direction || "NONE",
         paymentMethod: payment_method || "Cash",
@@ -343,23 +369,26 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    const { customer_id, unit, qty, rate, egg_grade, date, month, add_to_stock, note } = body;
-    if (!customer_id || !qty || Number(qty) <= 0 || !rate || Number(rate) <= 0) {
+    const { customer_id, unit, qty, extra_pieces, rate, rate_mode, egg_grade, date, month, add_to_stock, note } = body;
+    if (!customer_id || (Number(qty || 0) <= 0 && Number(extra_pieces || 0) <= 0) || !rate || Number(rate) <= 0) {
       return NextResponse.json(
         { status: "fail", message: "কাস্টমার, ডিমের পরিমাণ এবং দর আবশ্যক" },
         { status: 400 }
       );
     }
 
+    const willAddToStock = add_to_stock === true;
     const res = await recordCustomerEggExchange({
       customerId: Number(customer_id),
       unit: (unit || "khacha") as EggBarterUnit,
-      qty: Number(qty),
+      qty: Number(qty || 0),
+      extraPieces: Number(extra_pieces || 0),
       rate: Number(rate),
+      rateMode: rate_mode === "per_piece" ? "per_piece" : "per_unit",
       eggGrade: egg_grade || "মিশ্র ডিম",
       date: date ? new Date(date) : new Date(),
       month: month || undefined,
-      addToStock: add_to_stock !== false,
+      addToStock: willAddToStock,
       note: note || undefined,
       userId: authResult.user.id,
     });
@@ -377,7 +406,9 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       status: "success",
-      message: `কাস্টমার থেকে ${res.pieces.toLocaleString()} পিস ডিম গ্রহণ করা হয়েছে! ডিম স্টকে যুক্ত ও কাস্টমারের হিসাব থেকে ৳${res.totalValue.toLocaleString()} সমন্বয় হয়েছে।`,
+      message: willAddToStock
+        ? `কাস্টমার থেকে ${res.pieces.toLocaleString()} পিস ডিম গ্রহণ করা হয়েছে! ডিম স্টকে যুক্ত ও হিসাব থেকে ৳${res.totalValue.toLocaleString()} সমন্বয় হয়েছে।`
+        : `কাস্টমার থেকে ${res.pieces.toLocaleString()} পিস ডিম হিসাব সমন্বয় (৳${res.totalValue.toLocaleString()}) সফল হয়েছে! (সরাসরি বিক্রয় — স্টকে যোগ করা হয়নি)`,
       data: res,
     });
   } catch (error: any) {

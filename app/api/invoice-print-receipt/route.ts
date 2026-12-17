@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { isPublicCustomerRecord } from "@/lib/public-customer-service";
 
 export const dynamic = "force-dynamic";
 
@@ -54,7 +55,18 @@ export async function GET(req: NextRequest) {
     };
 
     const latestPayment = order.order_payment_details?.[0];
-    const trip = order.vehicle_trips?.[0] || null;
+    const mappedTrips = (order.vehicle_trips || []).map((t: any) => ({
+      trip_no: t.trip_no,
+      vehicle_no: t.vehicles?.vehicle_no || "—",
+      vehicle_name: t.vehicles?.vehicle_name || "—",
+      driver_name: t.driver_name || t.driver?.name || "—",
+      driver_mobile: t.driver_mobile || t.driver?.mobile || "",
+      loader_names: t.loader_names || "—",
+      destination: t.destination,
+      delivery_charge: Number(t.delivery_charge || 0),
+      charge_paid_by: t.charge_paid_by,
+    }));
+    const trip = mappedTrips[0] || null;
 
     const usedMovementIds = new Set<bigint>();
     const details = order.order_details.map((d: any) => {
@@ -67,19 +79,31 @@ export async function GET(req: NextRequest) {
       const gradeMatch = noteStr.match(/\[EGG_GRADE:([^\]]+)\]/);
       const pcsMatch = noteStr.match(/\[PIECES:(\d+)\]/);
       const nameMatch = noteStr.match(/\[NAME:([^\]]+)\]/);
+      const qtyLabelMatch = noteStr.match(/\[QTY_LABEL:([^\]]+)\]/);
+      const isPublicItem = noteStr.includes("[PUBLIC_RETAIL]") || d.products?.surface_finish === "PUBLIC_RETAIL";
       const qty = parseFloat(d.quantity || "0");
       const price = parseFloat(d.selling_price || d.price || "0");
 
       return {
         product_name: gradeMatch ? gradeMatch[1] : nameMatch ? nameMatch[1] : d.products?.product_name || "N/A",
+        is_public_item: isPublicItem,
+        qty_label: qtyLabelMatch ? qtyLabelMatch[1] : null,
         unit: unitMatch ? unitMatch[1] : d.products?.units?.unit_name || "Pcs",
-        category: d.products?.categories?.category_name || null,
+        category: isPublicItem ? "খুচরা / পাবলিক" : d.products?.categories?.category_name || null,
         pieces_total: pcsMatch ? parseInt(pcsMatch[1], 10) : null,
         quantity: qty,
         price,
         total: price * qty,
       };
     });
+
+    const isPublicCust = order.customers ? isPublicCustomerRecord(order.customers) : false;
+    const liveCustomerDue = Math.max(0, parseFloat(order.customers?.previous_due_amount || "0") || 0);
+    const orderDueNum = Math.max(0, Number(order.due_amount || 0));
+    const snapshotPrevDue = Math.max(0, Number(order.previous_due_amount || 0));
+    const effectivePrevDue = isPublicCust
+      ? 0
+      : Number(Math.max(0, Math.min(snapshotPrevDue, Math.max(0, liveCustomerDue - orderDueNum))).toFixed(2));
 
     const rows = {
       id: Number(order.id),
@@ -95,23 +119,12 @@ export async function GET(req: NextRequest) {
       office_delivery_charge: Number(order.office_delivery_charge || 0),
       return_adjustment_amount: Number(order.return_adjustment_amount || 0),
       paid_amount: Number(order.paid_amount || 0),
-      due_amount: Number(order.due_amount || 0),
-      previous_due_amount: Number(order.previous_due_amount || 0),
+      due_amount: orderDueNum,
+      previous_due_amount: effectivePrevDue,
       payment_method: latestPayment?.payment_method || "Cash",
       transaction_id: latestPayment?.transaction_id || null,
-      vehicle_trip: trip
-        ? {
-            trip_no: trip.trip_no,
-            vehicle_no: trip.vehicles?.vehicle_no || "—",
-            vehicle_name: trip.vehicles?.vehicle_name || "—",
-            driver_name: trip.driver?.name || trip.driver_name || "—",
-            driver_mobile: trip.driver?.mobile || trip.driver_mobile || "",
-            loader_names: trip.loader_names || "—",
-            destination: trip.destination,
-            delivery_charge: Number(trip.delivery_charge || 0),
-            charge_paid_by: trip.charge_paid_by,
-          }
-        : null,
+      vehicle_trip: trip,
+      vehicle_trips: mappedTrips,
       customer: {
         customer_name: customer.customer_name,
         mobile: customer.mobile,

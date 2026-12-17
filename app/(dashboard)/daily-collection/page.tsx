@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import {
   BookOpenCheck,
   Printer,
@@ -30,6 +31,7 @@ import {
 } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
 import { BrandPrintLogo, BrandWatermark } from "@/components/brand-print-logo";
+import { SharePrintButton } from "@/components/share-print-button";
 
 const COLLECTION_CATEGORIES = [
   { value: "ডিম", label: "ডিম (Egg)" },
@@ -64,12 +66,17 @@ interface DailyEntry {
   note: string;
   payment_method: string;
   amount: number;
+  bill_amount?: number | null;
+  discount_amount?: number;
   expense_amount: number;
   previous_due: number | null;
   remaining_due: number | null;
+  current_profile_due?: number | null;
+  is_public_customer?: boolean;
   customer_id: number | null;
   expense_type_id: number | null;
   ref_no: string;
+  created_at?: string | null;
 }
 
 interface HistoryDay {
@@ -142,6 +149,21 @@ export default function DailyCollectionPage() {
 
   useEffect(() => {
     loadData(date, hasLoaded);
+  }, [date]);
+
+  // Keep daily collection live-synced when returning from Customer Profile or Sales Portal
+  useEffect(() => {
+    const onFocusRefresh = () => {
+      if (document.visibilityState === "visible") {
+        loadData(date, true);
+      }
+    };
+    window.addEventListener("focus", onFocusRefresh);
+    document.addEventListener("visibilitychange", onFocusRefresh);
+    return () => {
+      window.removeEventListener("focus", onFocusRefresh);
+      document.removeEventListener("visibilitychange", onFocusRefresh);
+    };
   }, [date]);
 
   const customersList: Array<{ id: number; name: string; mobile: string; due: number; customer_status?: string }> =
@@ -434,6 +456,16 @@ export default function DailyCollectionPage() {
             <span>দ্রুত খরচ</span>
           </button>
 
+          <SharePrintButton
+            title={`ডেইলি কালেকশন খাতা — ${date}`}
+            text={`${BRAND.COMPANY_NAME_BN} (${BRAND.COMPANY_NAME_EN})\nডেইলি কালেকশন খাতা (${date})\nডিম বিক্রয়: ${formatBdCurrency(summary.total_egg_sale_amount || 0)}\nমোট কালেকশন: ${formatBdCurrency(summary.total_collections || 0)}\nমোট খরচ: ${formatBdCurrency(summary.total_expenses || 0)}\nনিট ক্যাশ: ${formatBdCurrency(summary.net_cash_hand || 0)}`}
+            label="শেয়ার"
+            variant="outline"
+            size="md"
+            targetSelector="#dailyCollectionPrintSheet"
+            pdfFilename={`daily-collection-${date}`}
+          />
+
           <button
             type="button"
             onClick={() => {
@@ -589,7 +621,10 @@ export default function DailyCollectionPage() {
 
       {/* VIEW B: OFFICIAL DAILY COLLECTION KHATA SHEET (Sidebar Logo + Centered Watermark + 4 Printable Columns!) */}
       {activeView === "sheet" && (
-        <div className="relative bg-white dark:bg-[#111827] rounded-2xl border-2 border-[#1e3a5f]/30 dark:border-[#263449] shadow-sm overflow-hidden print:overflow-visible p-4 sm:p-6 print:border-none print:rounded-none print:shadow-none print:p-0">
+        <div
+          id="dailyCollectionPrintSheet"
+          className="relative bg-white dark:bg-[#111827] rounded-2xl border-2 border-[#1e3a5f]/30 dark:border-[#263449] shadow-sm overflow-hidden print:overflow-visible p-4 sm:p-6 print:border-none print:rounded-none print:shadow-none print:p-0"
+        >
           {/* Sidebar Logo Centered Background Watermark */}
           <BrandWatermark />
 
@@ -650,30 +685,140 @@ export default function DailyCollectionPage() {
                           </span>
                         </td>
 
-                        {/* 2. Name & Previous Due Info Column */}
+                        {/* 2. Name & Dynamic Live Profile Due Info Column (Click ANY customer name -> opens Profile!) */}
                         <td className="border-r border-[#1e3a5f]/30 p-2.5 align-top">
                           <div className="font-bold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
-                            <span>{entry.name}</span>
+                            {entry.customer_id ? (
+                              <Link
+                                href={`/customers/${entry.customer_id}`}
+                                className="hover:underline text-[#1e3a5f] dark:text-sky-300 font-extrabold"
+                                title="কাস্টমার প্রোফাইল দেখুন"
+                              >
+                                {entry.name}
+                              </Link>
+                            ) : (
+                              <span>{entry.name}</span>
+                            )}
                             {entry.amount > 0 && (
                               <span className="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
                                 {entry.payment_method}
                               </span>
                             )}
+                            {entry.created_at && (
+                              <span className="text-[9.5px] font-mono text-slate-400">
+                                {new Date(entry.created_at).toLocaleTimeString("en-US", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </span>
+                            )}
                           </div>
                           {entry.note && (
                             <div className="text-[10.5px] text-slate-500 dark:text-slate-400 mt-0.5">
-                              {entry.note}
+                              {entry.entry_type === "CASH_SALE" ? (
+                                <Link
+                                  href={`/invoices/${entry.raw_id}`}
+                                  className="hover:underline text-[#1e3a5f] dark:text-sky-400 font-semibold"
+                                >
+                                  {entry.note}
+                                </Link>
+                              ) : (
+                                entry.note
+                              )}
                             </div>
                           )}
-                          {entry.previous_due !== null && entry.previous_due > 0 && (
-                            <div className="mt-1 inline-flex flex-wrap items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-300">
-                              <span>আগের বাকি: {formatBdCurrency(entry.previous_due)}</span>
-                              <span>→</span>
-                              <span>জমা: {formatBdCurrency(entry.amount)}</span>
-                              <span>→</span>
-                              <span className="text-rose-700 dark:text-rose-400">
-                                অবশিষ্ট বাকি: {formatBdCurrency(entry.remaining_due || 0)}
-                              </span>
+
+                          {/* Dynamic Live Ledger Breakdown (100% synced with Customer Profile!) */}
+                          {entry.entry_type === "DUE_COLLECTION" && entry.previous_due !== null && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              <div className="inline-flex flex-wrap items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-300">
+                                <span>আগের বাকি: {formatBdCurrency(entry.previous_due)}</span>
+                                <span>→</span>
+                                <span>
+                                  জমা: {formatBdCurrency(entry.amount)}
+                                  {entry.discount_amount && entry.discount_amount > 0
+                                    ? ` (+ছাড় ${formatBdCurrency(entry.discount_amount)})`
+                                    : ""}
+                                </span>
+                                <span>→</span>
+                                <span
+                                  className={
+                                    (entry.remaining_due || 0) > 0
+                                      ? "text-rose-700 dark:text-rose-400"
+                                      : "text-[#1e3a5f] dark:text-sky-300"
+                                  }
+                                >
+                                  তখনকার বাকি: {formatBdCurrency(entry.remaining_due || 0)}
+                                </span>
+                              </div>
+                              {entry.current_profile_due !== null &&
+                                entry.current_profile_due !== undefined && (
+                                  <Link
+                                    href={entry.customer_id ? `/customers/${entry.customer_id}` : "#"}
+                                    className={`inline-flex items-center text-[10px] font-extrabold px-2 py-0.5 rounded-md border hover:underline ${
+                                      entry.current_profile_due > 0
+                                        ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300"
+                                        : "bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800 text-[#1e3a5f] dark:text-sky-300"
+                                    }`}
+                                  >
+                                    প্রোফাইল বর্তমান বাকি: {formatBdCurrency(entry.current_profile_due)}
+                                  </Link>
+                                )}
+                            </div>
+                          )}
+
+                          {entry.entry_type === "CASH_SALE" && (
+                            <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                              {entry.is_public_customer ? (
+                                <div className="inline-flex flex-wrap items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-sky-50/80 dark:bg-sky-950/40 border border-sky-200 dark:border-sky-800/60 text-[#1e3a5f] dark:text-sky-300">
+                                  <span>বিল: {formatBdCurrency(entry.bill_amount ?? entry.amount)}</span>
+                                  <span>→</span>
+                                  <span>জমা: {formatBdCurrency(entry.amount)}</span>
+                                  <span>→</span>
+                                  <span
+                                    className={
+                                      (entry.remaining_due || 0) > 0
+                                        ? "text-rose-700 dark:text-rose-400"
+                                        : "text-[#1e3a5f] dark:text-sky-300"
+                                    }
+                                  >
+                                    মেমো বাকি: {formatBdCurrency(entry.remaining_due || 0)}
+                                  </span>
+                                </div>
+                              ) : (
+                                <>
+                                  <div className="inline-flex flex-wrap items-center gap-1.5 text-[10px] font-bold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-300">
+                                    <span>আগের বাকি: {formatBdCurrency(entry.previous_due || 0)}</span>
+                                    <span>+</span>
+                                    <span>বিল: {formatBdCurrency(entry.bill_amount ?? entry.amount)}</span>
+                                    <span>→</span>
+                                    <span>জমা: {formatBdCurrency(entry.amount)}</span>
+                                    <span>→</span>
+                                    <span
+                                      className={
+                                        (entry.remaining_due || 0) > 0
+                                          ? "text-rose-700 dark:text-rose-400"
+                                          : "text-[#1e3a5f] dark:text-sky-300"
+                                      }
+                                    >
+                                      তখনকার বাকি: {formatBdCurrency(entry.remaining_due || 0)}
+                                    </span>
+                                  </div>
+                                  {entry.current_profile_due !== null &&
+                                    entry.current_profile_due !== undefined && (
+                                      <Link
+                                        href={entry.customer_id ? `/customers/${entry.customer_id}` : "#"}
+                                        className={`inline-flex items-center text-[10px] font-extrabold px-2 py-0.5 rounded-md border hover:underline ${
+                                          entry.current_profile_due > 0
+                                            ? "bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300"
+                                            : "bg-sky-50 dark:bg-sky-950/50 border-sky-200 dark:border-sky-800 text-[#1e3a5f] dark:text-sky-300"
+                                        }`}
+                                      >
+                                        প্রোফাইল বর্তমান বাকি: {formatBdCurrency(entry.current_profile_due)}
+                                      </Link>
+                                    )}
+                                </>
+                              )}
                             </div>
                           )}
                         </td>
@@ -712,7 +857,16 @@ export default function DailyCollectionPage() {
                               </button>
                             )}
                             {!entry.editable && !entry.deletable && (
-                              <span className="text-[10px] text-slate-400 font-semibold">মেমো</span>
+                              entry.entry_type === "CASH_SALE" ? (
+                                <Link
+                                  href={`/invoices/${entry.raw_id}`}
+                                  className="px-2 py-0.5 rounded-md bg-sky-50 hover:bg-sky-100 text-[#1e3a5f] border border-sky-200 text-[10px] font-bold"
+                                >
+                                  মেমো
+                                </Link>
+                              ) : (
+                                <span className="text-[10px] text-slate-400 font-semibold">ট্রিপ</span>
+                              )
                             )}
                           </div>
                         </td>

@@ -22,4 +22,9 @@ export const BRAND = {
   LOGO_AUTH: "/logo2.png?v=ih2026",
   FAVICON: "/fav-icon.png?v=ih2026",
   DEFAULT_DUE_LIMIT: 1500000,
+  // Aliases used across print / share summaries
+  FIRM_NAME_BN: "মেসার্স ইমাম হাসমী",
+  COMPANY_NAME_BN: "মেসার্স ইমাম হাসমী",
+  COMPANY_NAME_EN: "IH POULTRY FEEDS",
+  ENGLISH_NAME: "IH POULTRY FEEDS",
 } as const;

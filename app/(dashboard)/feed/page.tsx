@@ -125,7 +125,7 @@ export default function FeedTradingPage() {
   const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState<FeedReport | null>(null);
-  const [activeTab, setActiveTab] = useState<"stocks" | "schedule">("stocks");
+  const [activeTab, setActiveTab] = useState<"stocks" | "history" | "schedule">("stocks");
   const [searchTerm, setSearchTerm] = useState("");
   const [feedCategoryFilter, setFeedCategoryFilter] = useState<"ALL" | "FISH" | "POULTRY">("ALL");
   const [issuesPage, setIssuesPage] = useState(1);
@@ -165,12 +165,25 @@ export default function FeedTradingPage() {
   const [supplierExcessCredit, setSupplierExcessCredit] = useState<{ taka: number; eggs: number }>({ taka: 0, eggs: 0 });
   const [addStockUnit, setAddStockUnit] = useState<"bag" | "kg" | "gram" | "mon">("bag");
   const [addStockAmount, setAddStockAmount] = useState<string>("10");
+  const [addStockExtraKg, setAddStockExtraKg] = useState<string>("");
   const [addStockBagWeight, setAddStockBagWeight] = useState<string>("50");
   const [addStockCostPrice, setAddStockCostPrice] = useState<string>("3200");
   const [addStockPaidAmount, setAddStockPaidAmount] = useState<string>("0");
   const [addStockPaymentMethod, setAddStockPaymentMethod] = useState<string>("Cash");
+  const [addStockAddToInventory, setAddStockAddToInventory] = useState<boolean>(true);
   const [addStockDate, setAddStockDate] = useState<string>(new Date().toISOString().split("T")[0]);
   const [addStockNote, setAddStockNote] = useState("");
+
+  // Quick Add Feed Product Modal State (+ button beside Feed Product select — Req 10)
+  const [isQuickFeedModalOpen, setIsQuickFeedModalOpen] = useState(false);
+  const [quickFeedSubmitting, setQuickFeedSubmitting] = useState(false);
+  const [quickFeedForm, setQuickFeedForm] = useState({
+    product_name: "",
+    category: "POULTRY" as "POULTRY" | "FISH",
+    bag_weight_kg: "50",
+    cost_price: "3100",
+    sell_price: "3250",
+  });
 
   // Action Modals State
   const [viewIssue, setViewIssue] = useState<InternalIssue | null>(null);
@@ -284,12 +297,12 @@ export default function FeedTradingPage() {
   const pondOptions = useMemo(() => shedOptions, [shedOptions]);
 
   const fishProductsCount = useMemo(() => {
-    return (data?.feed_stock_entries || []).filter((e) => e.target_type === "FISH").length;
-  }, [data?.feed_stock_entries]);
+    return (data?.feed_products || []).filter((e) => e.target_type === "FISH").length;
+  }, [data?.feed_products]);
 
   const poultryProductsCount = useMemo(() => {
-    return (data?.feed_stock_entries || []).filter((e) => e.target_type !== "FISH").length;
-  }, [data?.feed_stock_entries]);
+    return (data?.feed_products || []).filter((e) => e.target_type !== "FISH").length;
+  }, [data?.feed_products]);
 
   const handleSelectAddStockCategory = (cat: "POULTRY" | "FISH") => {
     setAddStockCategory(cat);
@@ -358,9 +371,10 @@ export default function FeedTradingPage() {
     setSupplierExcessCredit({ taka: 0, eggs: 0 });
   }, [isAddStockModalOpen, addStockSupplierId]);
 
-  // Computed live conversion for Add Feed Stock
+  // Computed live conversion for Add Feed Stock (supports compound মণ+কেজি / বস্তা+কেজি)
   const computedStockInValues = useMemo(() => {
     const amountNum = parseFloat(addStockAmount) || 0;
+    const extraKgNum = addStockUnit === "mon" || addStockUnit === "bag" ? Math.max(0, parseFloat(addStockExtraKg) || 0) : 0;
     const bagWeight = parseFloat(addStockBagWeight) || 50;
     const costPriceNum = parseFloat(addStockCostPrice) || 0;
 
@@ -369,11 +383,11 @@ export default function FeedTradingPage() {
     let computedGrams = 0;
 
     if (addStockUnit === "bag") {
-      computedBags = amountNum;
-      computedKg = amountNum * bagWeight;
+      computedKg = amountNum * bagWeight + extraKgNum;
+      computedBags = bagWeight > 0 ? computedKg / bagWeight : amountNum;
       computedGrams = computedKg * 1000;
     } else if (addStockUnit === "mon") {
-      computedKg = amountNum * 40;
+      computedKg = amountNum * 40 + extraKgNum;
       computedBags = bagWeight > 0 ? computedKg / bagWeight : 0;
       computedGrams = computedKg * 1000;
     } else if (addStockUnit === "kg") {
@@ -394,7 +408,7 @@ export default function FeedTradingPage() {
       computedGrams,
       totalCost,
     };
-  }, [addStockAmount, addStockBagWeight, addStockCostPrice, addStockUnit]);
+  }, [addStockAmount, addStockExtraKg, addStockBagWeight, addStockCostPrice, addStockUnit]);
 
   const handleOpenAddStockModal = (presetProduct?: FeedProduct) => {
     setEditingStockEntry(null);
@@ -420,11 +434,51 @@ export default function FeedTradingPage() {
     setAddStockSupplierId(suppliersList[0]?.id ? String(suppliersList[0].id) : "");
     setAddStockUnit("bag");
     setAddStockAmount("10");
+    setAddStockExtraKg("");
     setAddStockPaidAmount("0");
     setAddStockPaymentMethod("Cash");
+    setAddStockAddToInventory(true);
     setAddStockDate(new Date().toISOString().split("T")[0]);
     setAddStockNote("");
     setIsAddStockModalOpen(true);
+  };
+
+  const handleQuickCreateFeedProduct = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickFeedForm.product_name.trim()) {
+      toast.error("ফিডের নাম লিখুন", "সতর্কতা");
+      return;
+    }
+    try {
+      setQuickFeedSubmitting(true);
+      const res = await fetch("/api/feed/stock-in", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "CREATE_FEED_PRODUCT",
+          product_name: quickFeedForm.product_name.trim(),
+          category: quickFeedForm.category,
+          bag_weight_kg: parseFloat(quickFeedForm.bag_weight_kg) || 50,
+          cost_price: parseFloat(quickFeedForm.cost_price) || 0,
+          sell_price: parseFloat(quickFeedForm.sell_price) || 0,
+        }),
+      });
+      const json = await res.json();
+      if (res.ok && json.status === "success" && json.data) {
+        toast.success(json.message || "নতুন ফিড পণ্য যুক্ত হয়েছে!", "সফল");
+        const created = json.data;
+        setAddStockCategory(created.target_type === "FISH" ? "FISH" : "POULTRY");
+        setAddStockProductId(String(created.id));
+        setAddStockBagWeight(String(created.bag_weight_kg || 50));
+        if (created.cost_price > 0) setAddStockCostPrice(String(created.cost_price));
+        setIsQuickFeedModalOpen(false);
+        await loadData();
+      } else {
+        toast.error(json.message || "তৈরি করা যায়নি", "ত্রুটি");
+      }
+    } finally {
+      setQuickFeedSubmitting(false);
+    }
   };
 
   const populateStockFormFromPurchase = (pi: FeedPurchaseItem, entry: FeedStockEntry) => {
@@ -496,8 +550,9 @@ export default function FeedTradingPage() {
       toast.error("অনুগ্রহ করে সরবরাহকারী নির্বাচন করুন", "সতর্কতা");
       return;
     }
-    const amountNum = parseFloat(addStockAmount);
-    if (!amountNum || amountNum <= 0) {
+    const amountNum = parseFloat(addStockAmount) || 0;
+    const extraKgNum = addStockUnit === "mon" || addStockUnit === "bag" ? Math.max(0, parseFloat(addStockExtraKg) || 0) : 0;
+    if (amountNum <= 0 && extraKgNum <= 0) {
       toast.error("সঠিক স্টক পরিমাণ দিন", "সতর্কতা");
       return;
     }
@@ -515,10 +570,12 @@ export default function FeedTradingPage() {
           supplier_id: Number(addStockSupplierId),
           unit: addStockUnit,
           amount: amountNum,
+          extra_kg: extraKgNum,
           bag_weight_kg: parseFloat(addStockBagWeight) || 50,
           cost_price: parseFloat(addStockCostPrice) || 0,
           paid_amount: parseFloat(addStockPaidAmount) || 0,
           payment_method: addStockPaymentMethod,
+          add_to_stock: addStockAddToInventory,
           apply_egg_credit: !isEdit,
           date: addStockDate,
           note: addStockNote.trim() || undefined,
@@ -914,7 +971,18 @@ export default function FeedTradingPage() {
                   : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 bg-slate-50 dark:bg-slate-800/40"
               }`}
             >
-              ফিড তালিকা ও মজুত ({filteredFeedProducts.length})
+              ফিড তালিকা ও মজুত ({data?.feed_products?.length || 0})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("history")}
+              className={`px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition-all whitespace-nowrap shrink-0 cursor-pointer ${
+                activeTab === "history"
+                  ? "bg-[#1e3a5f] text-white shadow-xs"
+                  : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 bg-slate-50 dark:bg-slate-800/40"
+              }`}
+            >
+              ফিড ক্রয় ও চালান ইতিহাস ({data?.feed_stock_entries?.length || 0})
             </button>
             <button
               type="button"
@@ -941,139 +1009,9 @@ export default function FeedTradingPage() {
           </div>
         </div>
 
-        {/* Tab 2: Feeding Schedule & Logs Table */}
+        {/* Tab 3: Feeding Schedule & Logs Table */}
         {activeTab === "schedule" && (
           <>
-          {/* Live Feed Products Stock Table (Synced 1:1 with /products & /sales-portal) */}
-          <div className="border-b border-slate-200 dark:border-slate-800">
-            <div className="px-4 py-2.5 bg-sky-50/70 dark:bg-sky-950/20 flex flex-wrap items-center justify-between gap-2">
-              <span className="text-xs font-extrabold text-[#1e3a5f] dark:text-sky-300">
-                ফিড পণ্যের লাইভ মজুত ({filteredFeedProducts.length} টি পণ্য — ক্রয়, বিক্রি ও পণ্য তালিকার সাথে স্বয়ংক্রিয় সমন্বিত)
-              </span>
-              <div className="flex items-center gap-2">
-                <Link
-                  href="/products"
-                  className="text-[11px] font-bold text-[#1e3a5f] dark:text-sky-400 hover:underline"
-                >
-                  পণ্য তালিকা / এডিট →
-                </Link>
-                <Link
-                  href="/sales-portal?tab=FEED"
-                  className="text-[11px] font-bold text-amber-700 dark:text-amber-400 hover:underline"
-                >
-                  ফিড বিক্রি পোর্টাল →
-                </Link>
-              </div>
-            </div>
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left border-collapse text-xs">
-                <thead>
-                  <tr className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold">
-                    <th className="p-[10px] text-center w-12">ক্র: নং</th>
-                    <th className="p-[10px]">ফিডের নাম ও কোড</th>
-                    <th className="p-[10px] text-center">ধরন</th>
-                    <th className="p-[10px] text-center">বস্তা ওজন</th>
-                    <th className="p-[10px] text-center">বর্তমান মজুত</th>
-                    <th className="p-[10px] text-right">ক্রয় দর</th>
-                    <th className="p-[10px] text-right">বিক্রয় দর</th>
-                    <th className="p-[10px] text-right">স্টক মূল্য</th>
-                    <th className="p-[10px] text-center w-56">অ্যাকশন</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredFeedProducts.length === 0 ? (
-                    <tr>
-                      <td colSpan={9} className="p-6 text-center text-slate-400 font-bold">
-                        কোনো ফিড পণ্য পাওয়া যায়নি।
-                      </td>
-                    </tr>
-                  ) : (
-                    filteredFeedProducts.map((fp, i) => {
-                      const isFish = fp.target_type === "FISH";
-                      const bagKg = fp.bag_weight_kg || (isFish ? 25 : 50);
-                      const eqKg = fp.quantity * bagKg;
-                      const eqMon = eqKg / 40;
-                      return (
-                        <tr key={fp.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/50">
-                          <td className="p-[10px] text-center font-bold text-slate-400">{i + 1}</td>
-                          <td className="p-[10px]">
-                            <div className="font-bold text-slate-900 dark:text-white">{fp.product_name}</div>
-                            {fp.product_code && <div className="text-[10px] font-mono text-slate-400">{fp.product_code}</div>}
-                          </td>
-                          <td className="p-[10px] text-center">
-                            <span
-                              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${
-                                isFish ? "bg-sky-50 text-sky-700 border border-sky-200" : "bg-orange-50 text-orange-700 border border-orange-200"
-                              }`}
-                            >
-                              {isFish ? "মাছের ফিড" : "মুরগির ফিড"}
-                            </span>
-                          </td>
-                          <td className="p-[10px] text-center font-bold">{bagKg} কেজি</td>
-                          <td className="p-[10px] text-center">
-                            <div className="font-black text-[#1e3a5f] dark:text-sky-400">{Number(fp.quantity.toFixed(2))} বস্তা</div>
-                            <div className="text-[10px] text-slate-500">
-                              {eqMon.toFixed(1)} মণ • {eqKg.toFixed(0)} কেজি
-                            </div>
-                          </td>
-                          <td className="p-[10px] text-right font-mono">{formatBdCurrency(fp.cost_price)}</td>
-                          <td className="p-[10px] text-right font-mono font-bold text-[#1e3a5f] dark:text-sky-400">
-                            {formatBdCurrency(fp.sell_price ?? fp.cost_price)}
-                          </td>
-                          <td className="p-[10px] text-right font-mono font-bold">
-                            {formatBdCurrency(fp.stock_value ?? fp.quantity * fp.cost_price)}
-                          </td>
-                          <td className="p-[10px] text-center">
-                            <div className="flex items-center justify-center gap-1 whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => handleOpenAddStockModal(fp)}
-                                className="h-[28px] px-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
-                              >
-                                <Plus className="w-3 h-3" /> স্টক
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleOpenFeedingModal(fp)}
-                                className="h-[28px] px-2 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
-                              >
-                                <Utensils className="w-3 h-3" /> খাবার দিন
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-            {/* Mobile Cards for Live Feed Products */}
-            <div className="md:hidden p-3 space-y-2">
-              {filteredFeedProducts.map((fp) => (
-                <div key={fp.id} className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-800/40 flex items-center justify-between gap-2">
-                  <div className="min-w-0">
-                    <div className="font-bold text-xs text-slate-900 dark:text-white truncate">{fp.product_name}</div>
-                    <div className="text-[11px] font-bold text-[#1e3a5f] dark:text-sky-400">
-                      মজুত: {Number(fp.quantity.toFixed(2))} বস্তা • বিক্রয়: {formatBdCurrency(fp.sell_price ?? fp.cost_price)}
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenAddStockModal(fp)}
-                    className="h-7 px-2.5 rounded-lg bg-[#1e3a5f] text-white text-[11px] font-bold shrink-0 cursor-pointer"
-                  >
-                    + স্টক
-                  </button>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="px-4 py-2 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300">
-            সরবরাহকারী ভিত্তিক ফিড ক্রয় ও চালান ইতিহাস ({filteredStocks.length})
-          </div>
-
           {/* Desktop View: Full Table */}
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left border-collapse text-xs">
@@ -1283,7 +1221,7 @@ export default function FeedTradingPage() {
           </>
         )}
 
-        {/* Tab 1: Feed Products Stocks Table */}
+        {/* Tab 1: SINGLE UNIFIED Feed Stock Table (Synced 1:1 with Sales Portal — Req 11) */}
         {activeTab === "stocks" && (
           <>
           {/* Category Filter Bar */}
@@ -1298,7 +1236,7 @@ export default function FeedTradingPage() {
                   : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-700 hover:bg-slate-50"
               }`}
             >
-              সব ফিড ({data?.feed_stock_entries?.length || 0})
+              সব ফিড ({data?.feed_products?.length || 0})
             </button>
             <button
               type="button"
@@ -1326,11 +1264,11 @@ export default function FeedTradingPage() {
             </button>
           </div>
 
-          {/* Live Feed Products Stock Table (Synced 1:1 with /products & /sales-portal) */}
-          <div className="border-b border-slate-200 dark:border-slate-800">
+          {/* Single Unified Live Feed Stock Table (Synced 1:1 with /sales-portal) */}
+          <div>
             <div className="px-4 py-2.5 bg-sky-50/70 dark:bg-sky-950/20 flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-extrabold text-[#1e3a5f] dark:text-sky-300">
-                ফিড পণ্যের লাইভ মজুত ({filteredFeedProducts.length} টি পণ্য — ক্রয়, বিক্রি ও পণ্য তালিকার সাথে স্বয়ংক্রিয় সমন্বিত)
+                ফিড পণ্যের লাইভ মজুত ({filteredFeedProducts.length} টি ফিড — বিক্রয় পোর্টালের সাথে স্বয়ংক্রিয় সমন্বিত)
               </span>
               <div className="flex items-center gap-2">
                 <Link
@@ -1359,14 +1297,14 @@ export default function FeedTradingPage() {
                     <th className="p-[10px] text-right">ক্রয় দর</th>
                     <th className="p-[10px] text-right">বিক্রয় দর</th>
                     <th className="p-[10px] text-right">স্টক মূল্য</th>
-                    <th className="p-[10px] text-center w-56">অ্যাকশন</th>
+                    <th className="p-[10px] text-center w-36">অ্যাকশন</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredFeedProducts.length === 0 ? (
                     <tr>
                       <td colSpan={9} className="p-6 text-center text-slate-400 font-bold">
-                        কোনো ফিড পণ্য পাওয়া যায়নি।
+                        কোনো ফিড পণ্য পাওয়া যায়নি। উপরের &quot;+ নতুন ফিড স্টক যোগ&quot; বাটন থেকে যোগ করুন।
                       </td>
                     </tr>
                   ) : (
@@ -1409,15 +1347,8 @@ export default function FeedTradingPage() {
                             <div className="flex items-center justify-center gap-1 whitespace-nowrap">
                               <button
                                 type="button"
-                                onClick={() => handleOpenAddStockModal(fp)}
-                                className="h-[28px] px-2 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
-                              >
-                                <Plus className="w-3 h-3" /> স্টক
-                              </button>
-                              <button
-                                type="button"
                                 onClick={() => handleOpenFeedingModal(fp)}
-                                className="h-[28px] px-2 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                                className="h-[28px] px-2.5 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
                               >
                                 <Utensils className="w-3 h-3" /> খাবার দিন
                               </button>
@@ -1442,16 +1373,21 @@ export default function FeedTradingPage() {
                   </div>
                   <button
                     type="button"
-                    onClick={() => handleOpenAddStockModal(fp)}
-                    className="h-7 px-2.5 rounded-lg bg-[#1e3a5f] text-white text-[11px] font-bold shrink-0 cursor-pointer"
+                    onClick={() => handleOpenFeedingModal(fp)}
+                    className="h-7 px-2.5 rounded-lg bg-[#1e3a5f] text-white text-[11px] font-bold shrink-0 cursor-pointer flex items-center gap-1"
                   >
-                    + স্টক
+                    <Utensils className="w-3 h-3" /> খাবার দিন
                   </button>
                 </div>
               ))}
             </div>
           </div>
+          </>
+        )}
 
+        {/* Tab 2: Supplier Feed Purchase History */}
+        {activeTab === "history" && (
+          <>
           <div className="px-4 py-2 bg-slate-50/70 dark:bg-slate-800/40 border-b border-slate-200 dark:border-slate-800 text-xs font-bold text-slate-600 dark:text-slate-300">
             সরবরাহকারী ভিত্তিক ফিড ক্রয় ও চালান ইতিহাস ({filteredStocks.length})
           </div>
@@ -1999,33 +1935,54 @@ export default function FeedTradingPage() {
                   </div>
                 </div>
 
-                {/* Feed Product Select */}
+                {/* Feed Product Select with Quick Add (+) Button (Req 10) */}
                 {!editingStockEntry && (
                   <div>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
-                      ফিড পণ্য নির্বাচন করুন (Stock Synced)
+                      ফিড/পণ্য নির্বাচন করুন (Stock Synced)
                     </label>
-                    <CustomSelect
-                      options={(data?.feed_products || [])
-                        .filter((p) =>
-                          addStockCategory === "FISH" ? p.target_type === "FISH" : p.target_type !== "FISH"
-                        )
-                        .map((p) => ({
-                          value: String(p.id),
-                          label: p.product_name,
-                          subLabel: `বর্তমান স্টক: ${p.quantity} বস্তা (${p.bag_weight_kg} কেজি)`,
-                        }))}
-                      value={addStockProductId}
-                      onChange={(v) => {
-                        setAddStockProductId(String(v));
-                        const matched = (data?.feed_products || []).find((p) => String(p.id) === String(v));
-                        if (matched) {
-                          setAddStockBagWeight(String(matched.bag_weight_kg || 50));
-                          if (matched.cost_price > 0) setAddStockCostPrice(String(matched.cost_price));
-                        }
-                      }}
-                      placeholder="ফিড পণ্য নির্বাচন করুন"
-                    />
+                    <div className="flex items-center gap-2">
+                      <div className="flex-1 min-w-0">
+                        <CustomSelect
+                          options={(data?.feed_products || [])
+                            .filter((p) =>
+                              addStockCategory === "FISH" ? p.target_type === "FISH" : p.target_type !== "FISH"
+                            )
+                            .map((p) => ({
+                              value: String(p.id),
+                              label: p.product_name,
+                              subLabel: `বর্তমান স্টক: ${p.quantity} বস্তা (${p.bag_weight_kg} কেজি)`,
+                            }))}
+                          value={addStockProductId}
+                          onChange={(v) => {
+                            setAddStockProductId(String(v));
+                            const matched = (data?.feed_products || []).find((p) => String(p.id) === String(v));
+                            if (matched) {
+                              setAddStockBagWeight(String(matched.bag_weight_kg || 50));
+                              if (matched.cost_price > 0) setAddStockCostPrice(String(matched.cost_price));
+                            }
+                          }}
+                          placeholder="ফিড পণ্য নির্বাচন করুন"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setQuickFeedForm({
+                            product_name: "",
+                            category: addStockCategory,
+                            bag_weight_kg: addStockCategory === "FISH" ? "25" : "50",
+                            cost_price: addStockCostPrice || "3100",
+                            sell_price: String((parseFloat(addStockCostPrice) || 3100) + 150),
+                          });
+                          setIsQuickFeedModalOpen(true);
+                        }}
+                        className="w-[42px] h-[42px] rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white flex items-center justify-center shrink-0 shadow-xs cursor-pointer transition-colors"
+                        title="নতুন ফিড পণ্য তৈরি করুন"
+                      >
+                        <Plus className="w-5 h-5 stroke-[2.5]" />
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -2077,9 +2034,9 @@ export default function FeedTradingPage() {
                   </div>
                 )}
 
-                {/* Unit & Amount */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
+                {/* Unit, Amount & Compound Extra Kg (Req 6) */}
+                <div className="grid grid-cols-12 gap-2.5">
+                  <div className={addStockUnit === "mon" || addStockUnit === "bag" ? "col-span-5" : "col-span-6"}>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
                       স্টক একক (Unit) <span className="text-red-500">*</span>
                     </label>
@@ -2091,18 +2048,21 @@ export default function FeedTradingPage() {
                         { value: "gram", label: "গ্রাম (Gram)" },
                       ]}
                       value={addStockUnit}
-                      onChange={(v) => setAddStockUnit(v as "bag" | "kg" | "gram" | "mon")}
+                      onChange={(v) => {
+                        setAddStockUnit(v as "bag" | "kg" | "gram" | "mon");
+                        if (v !== "mon" && v !== "bag") setAddStockExtraKg("");
+                      }}
                       placeholder="একক নির্বাচন করুন"
                     />
                   </div>
-                  <div>
+                  <div className={addStockUnit === "mon" || addStockUnit === "bag" ? "col-span-4" : "col-span-6"}>
                     <label className="block text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1.5">
                       পরিমাণ ({addStockUnit === "bag" ? "বস্তা" : addStockUnit === "mon" ? "মণ" : addStockUnit === "kg" ? "কেজি" : "গ্রাম"}) <span className="text-red-500">*</span>
                     </label>
                     <input
                       type="number"
                       step="any"
-                      min="0.001"
+                      min="0"
                       placeholder="যেমন: ১০"
                       value={addStockAmount}
                       onChange={(e) => setAddStockAmount(e.target.value)}
@@ -2110,6 +2070,22 @@ export default function FeedTradingPage() {
                       className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs text-gray-900 dark:text-white focus:outline-[#1e3a5f] font-bold"
                     />
                   </div>
+                  {(addStockUnit === "mon" || addStockUnit === "bag") && (
+                    <div className="col-span-3">
+                      <label className="block text-xs font-semibold text-amber-700 dark:text-amber-400 mb-1.5">
+                        + কেজি
+                      </label>
+                      <input
+                        type="number"
+                        step="any"
+                        min="0"
+                        placeholder="0"
+                        value={addStockExtraKg}
+                        onChange={(e) => setAddStockExtraKg(e.target.value)}
+                        className="w-full h-[42px] px-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-xs text-amber-800 dark:text-amber-300 font-bold"
+                      />
+                    </div>
+                  )}
                 </div>
 
                 {/* Bag Weight & Cost Price */}
@@ -2255,6 +2231,20 @@ export default function FeedTradingPage() {
                     />
                   </div>
                 </div>
+
+                {!editingStockEntry && (
+                  <label className="flex items-start gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={addStockAddToInventory}
+                      onChange={(e) => setAddStockAddToInventory(e.target.checked)}
+                      className="w-4 h-4 mt-0.5 accent-[#1e3a5f]"
+                    />
+                    <span className="text-[11px] font-bold text-slate-700 dark:text-slate-200 leading-snug">
+                      গুদামের ফিড স্টকে যোগ করুন (সরাসরি মহাজন থেকে এনে বিক্রি করলে টিক তুলে দিন — শুধু মহাজনের হিসাব/বকেয়া যোগ হবে)
+                    </span>
+                  </label>
+                )}
               </div>
 
               {/* Sticky Flush Footer */}
@@ -2408,6 +2398,113 @@ export default function FeedTradingPage() {
           </div>
         </div>
       )}
+      {/* Quick Add Feed Product Modal (+ button beside Feed Product select — Req 10) */}
+      {isQuickFeedModalOpen && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
+          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 w-full max-w-md overflow-hidden">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 text-white flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <Package className="w-4 h-4 text-amber-300" />
+                <h3 className="font-bold text-sm m-0 text-white">নতুন ফিড পণ্য যোগ করুন</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsQuickFeedModalOpen(false)}
+                className="w-7 h-7 rounded-full bg-red-600 hover:bg-red-700 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleQuickCreateFeedProduct} className="p-5 space-y-3 text-xs">
+              <div>
+                <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">
+                  ফিডের নাম <span className="text-red-500">*</span>
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={quickFeedForm.product_name}
+                  onChange={(e) => setQuickFeedForm((p) => ({ ...p, product_name: e.target.value }))}
+                  placeholder="যেমন: সিপি সোনালী স্টার্টার ফিড (৫০ কেজি)"
+                  className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">ফিডের ধরন</label>
+                  <CustomSelect
+                    value={quickFeedForm.category}
+                    onChange={(v) =>
+                      setQuickFeedForm((p) => ({
+                        ...p,
+                        category: v as "POULTRY" | "FISH",
+                        bag_weight_kg: v === "FISH" ? "25" : "50",
+                      }))
+                    }
+                    options={[
+                      { value: "POULTRY", label: "মুরগির ফিড (৯০%)" },
+                      { value: "FISH", label: "মাছের ফিড (১০%)" },
+                    ]}
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">বস্তা ওজন (কেজি)</label>
+                  <input
+                    type="number"
+                    min="1"
+                    step="any"
+                    value={quickFeedForm.bag_weight_kg}
+                    onChange={(e) => setQuickFeedForm((p) => ({ ...p, bag_weight_kg: e.target.value }))}
+                    className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">ক্রয় দর / বস্তা (৳)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={quickFeedForm.cost_price}
+                    onChange={(e) => setQuickFeedForm((p) => ({ ...p, cost_price: e.target.value }))}
+                    className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 dark:text-slate-200 mb-1">বিক্রয় দর / বস্তা (৳)</label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={quickFeedForm.sell_price}
+                    onChange={(e) => setQuickFeedForm((p) => ({ ...p, sell_price: e.target.value }))}
+                    className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-bold"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setIsQuickFeedModalOpen(false)}
+                  className="h-[38px] px-4 rounded-xl bg-red-600 text-white font-bold cursor-pointer"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={quickFeedSubmitting}
+                  className="h-[38px] px-5 rounded-xl bg-[#1e3a5f] text-white font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  {quickFeedSubmitting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <CheckCircle2 className="w-3.5 h-3.5" />}
+                  <span>সংরক্ষণ ও নির্বাচন করুন</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Quick Add Supplier Modal (opened from + button in Add Feed Stock) */}
       <SupplierModal
         isOpen={isSupplierModalOpen}

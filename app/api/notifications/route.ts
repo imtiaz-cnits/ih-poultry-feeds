@@ -1,12 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
 import { BRAND } from "@/lib/brand";
+import { buildPartyDueSummary, fetchPartyDueMetaMap } from "@/lib/due-schedule-service";
+import { isPublicCustomerRecord } from "@/lib/public-customer-service";
 
 export const dynamic = "force-dynamic";
 
 export interface NotificationItem {
   id: string;
-  type: "stock" | "sale" | "due" | "log";
+  type: "stock" | "sale" | "due" | "overdue" | "log";
   title: string;
   description: string;
   badge: string;
@@ -19,8 +21,7 @@ export async function GET(req: NextRequest) {
   try {
     const today = new Date();
 
-    const [allCustomers, allProducts, recentDueOrders, recentSales, recentLogs] = await Promise.all([
-      // Check all customers for 15 Lakh (1,500,000) Due Limit Alert!
+    const [allCustomers, allSuppliers, allProducts, recentDueOrders, recentSales, recentLogs] = await Promise.all([
       prisma.customers.findMany({
         select: {
           id: true,
@@ -35,8 +36,23 @@ export async function GET(req: NextRequest) {
         orderBy: { id: "desc" },
       }),
 
-      // Products with low or zero stock
+      prisma.suppliers.findMany({
+        select: {
+          id: true,
+          supplier_id: true,
+          name: true,
+          company: true,
+          mobile: true,
+          purchase_payable_amount: true,
+          supplier_status: true,
+          updated_at: true,
+        },
+        orderBy: { id: "desc" },
+      }),
+
+      // Products with low or zero stock (exclude system/deleted)
       prisma.products.findMany({
+        where: { status: "active" },
         take: 100,
         orderBy: { id: "desc" },
         select: {
@@ -84,26 +100,88 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
+    const [custMetaMap, suppMetaMap] = await Promise.all([
+      fetchPartyDueMetaMap("CUSTOMER"),
+      fetchPartyDueMetaMap("SUPPLIER"),
+    ]);
+
     const notifications: NotificationItem[] = [];
 
-    // 1. HIGH-PRIORITY: Customer Due Limit Crossed Alert (Default ৳ 15,00,000 / 15 Lakh!)
+    // 1. HIGH-PRIORITY: Customer Variable Due Limit & Due Date Range / Step-by-Step Overdue Alerts
     let overLimitCount = 0;
+    let overdueScheduleCount = 0;
     for (const c of allCustomers) {
+      if (isPublicCustomerRecord(c)) continue;
       const dueAmt = parseFloat(c.previous_due_amount || "0") || 0;
-      const limitAmt = Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
+      const meta = custMetaMap.get(Number(c.id));
+      const limitAmt = meta?.creditLimit ?? Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
+      const closedTag = c.customer_status === "CLOSED" ? " [ক্লোজড]" : "";
       if (dueAmt >= limitAmt && dueAmt > 0) {
         overLimitCount++;
         const excess = Math.max(0, dueAmt - limitAmt);
-        const closedTag = c.customer_status === "CLOSED" ? " [ক্লোজড]" : "";
         notifications.push({
           id: `due-limit-${c.id}`,
           type: "due",
           title: `বকেয়া লিমিট ক্রস: ${c.customer_name}${closedTag}`,
-          description: `মোট বকেয়া ৳ ${dueAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })} — লিমিট (৳ ${limitAmt.toLocaleString("en-IN")}) অতিক্রম করেছে${excess > 0 ? ` (+৳ ${excess.toLocaleString("en-IN")})` : ""}! মোবাইল: ${c.mobile}`,
-          badge: "১৫ লক্ষ+ লিমিট",
+          description: `মোট বকেয়া ৳ ${dueAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })} — নির্ধারিত লিমিট (৳ ${limitAmt.toLocaleString("en-IN")}) অতিক্রম করেছে${excess > 0 ? ` (+৳ ${excess.toLocaleString("en-IN")})` : ""}! মোবাইল: ${c.mobile}`,
+          badge: "লিমিট ক্রস",
           badgeColor: "rose",
           link: `/customers/${c.id}`,
           timestamp: c.updated_at ? c.updated_at.toISOString() : new Date().toISOString(),
+        });
+      }
+
+      const schedule = buildPartyDueSummary(dueAmt, meta, today);
+      if (schedule.isOverdue) {
+        overdueScheduleCount++;
+        const overdueDesc =
+          schedule.overdueAmount > 0 && schedule.installments.length > 0
+            ? `মেয়াদ উত্তীর্ণ ধাপ: ৳ ${schedule.overdueAmount.toLocaleString("en-IN", { minimumFractionDigits: 2 })} (${schedule.label}) • ${schedule.overdueDays} দিন পার হয়েছে • মোট বকেয়া: ৳ ${dueAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })} • মোবাইল: ${c.mobile}`
+            : `মোট বকেয়া ৳ ${dueAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })} — নির্ধারিত তারিখ (${schedule.label}) ${schedule.overdueDays} দিন আগে পার হয়েছে! মোবাইল: ${c.mobile}`;
+        notifications.push({
+          id: `due-overdue-cust-${c.id}`,
+          type: "overdue",
+          title: `বিলের মেয়াদ উত্তীর্ণ: ${c.customer_name}${closedTag}`,
+          description: overdueDesc,
+          badge: `${schedule.overdueDays} দিন উত্তীর্ণ`,
+          badgeColor: "rose",
+          link: `/customers/${c.id}`,
+          timestamp: today.toISOString(),
+        });
+      }
+    }
+
+    // 1B. HIGH-PRIORITY: Supplier Variable Payable Limit & Due Date Range / Step-by-Step Overdue Alerts
+    for (const s of allSuppliers) {
+      const payableAmt = parseFloat(s.purchase_payable_amount || "0") || 0;
+      const meta = suppMetaMap.get(Number(s.id));
+      const limitAmt = meta?.creditLimit ?? BRAND.DEFAULT_DUE_LIMIT;
+      if (payableAmt >= limitAmt && payableAmt > 0) {
+        overLimitCount++;
+        notifications.push({
+          id: `supp-limit-${s.id}`,
+          type: "due",
+          title: `মহাজন দেনা লিমিট ক্রস: ${s.name}`,
+          description: `মোট দেনা ৳ ${payableAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })} — লিমিট (৳ ${limitAmt.toLocaleString("en-IN")}) অতিক্রম করেছে! মোবাইল: ${s.mobile}`,
+          badge: "মহাজন লিমিট",
+          badgeColor: "rose",
+          link: `/suppliers/${s.id}`,
+          timestamp: s.updated_at ? s.updated_at.toISOString() : today.toISOString(),
+        });
+      }
+
+      const schedule = buildPartyDueSummary(payableAmt, meta, today);
+      if (schedule.isOverdue) {
+        overdueScheduleCount++;
+        notifications.push({
+          id: `due-overdue-supp-${s.id}`,
+          type: "overdue",
+          title: `মহাজন বিলের মেয়াদ উত্তীর্ণ: ${s.name}`,
+          description: `দেনা ৳ ${payableAmt.toLocaleString("en-IN", { minimumFractionDigits: 2 })} — নির্ধারিত তারিখ (${schedule.label}) ${schedule.overdueDays} দিন আগে পার হয়েছে! মোবাইল: ${s.mobile}`,
+          badge: `মহাজন ${schedule.overdueDays} দিন`,
+          badgeColor: "amber",
+          link: `/suppliers/${s.id}`,
+          timestamp: today.toISOString(),
         });
       }
     }
@@ -162,7 +240,7 @@ export async function GET(req: NextRequest) {
         title: `Recent Sale: ${s.order_no}`,
         description: `Order completed for ${s.customers?.customer_name || "Customer"}${Number(s.due_amount || 0) > 0 ? " (Due Pending)" : " (Paid)"}`,
         badge: `৳ ${parseFloat(String(s.sub_total || 0)).toFixed(0)}`,
-        badgeColor: "emerald",
+        badgeColor: "blue",
         link: `/invoices`,
         timestamp: s.created_at ? s.created_at.toISOString() : new Date().toISOString(),
       });
@@ -186,11 +264,9 @@ export async function GET(req: NextRequest) {
       const badgeColor: "blue" | "emerald" | "amber" | "rose" =
         l.action === "DELETE"
           ? "rose"
-          : l.action === "LOGIN" || l.action === "LOGOUT"
-          ? "blue"
           : l.action === "UPDATE"
           ? "amber"
-          : "emerald";
+          : "blue";
 
       notifications.push({
         id: `log-${l.id}`,
@@ -214,6 +290,7 @@ export async function GET(req: NextRequest) {
       data: {
         totalCount: notifications.length,
         overLimitCount,
+        overdueScheduleCount,
         lowStockCount,
         dueCount,
         salesCount,

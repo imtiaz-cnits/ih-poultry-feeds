@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { getAuthUser } from "@/lib/auth";
 import { recordActivity } from "@/lib/audit-service";
 import { getAccountByPaymentMethod, recordFinancialTransaction } from "@/lib/financial-service";
+import { applyPaymentToDueSchedules } from "@/lib/due-schedule-service";
 
 export const dynamic = "force-dynamic";
 
@@ -250,6 +251,9 @@ export async function POST(req: NextRequest) {
         allocatedInvoiceNos,
       };
     });
+
+    // Reconcile step-by-step installment due schedules FIFO
+    await applyPaymentToDueSchedules("CUSTOMER", Number(custId), totalDeduction, result.newCustomerDue);
 
     await recordActivity({
       req,

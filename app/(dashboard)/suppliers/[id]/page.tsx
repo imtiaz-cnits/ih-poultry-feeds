@@ -22,7 +22,15 @@ import {
   Printer,
   FileSpreadsheet,
   ArrowRightLeft,
+  CalendarRange,
+  AlertTriangle,
+  Clock,
+  SlidersHorizontal,
 } from "lucide-react";
+import { SharePrintButton } from "@/components/share-print-button";
+import { DueScheduleEditor, EditableDueInstallment } from "@/components/due-schedule-editor";
+import type { DueInstallmentItem } from "@/lib/unit-calculator";
+import { BRAND } from "@/lib/brand";
 
 interface LedgerItem {
   id: number;
@@ -86,6 +94,21 @@ interface SupplierData {
   email: string | null;
   address: string;
   purchase_payable_amount: number;
+  credit_limit?: number;
+  remaining_credit_limit?: number;
+  is_over_limit?: boolean;
+  due_start_date?: string | null;
+  due_end_date?: string | null;
+  due_installments?: DueInstallmentItem[];
+  due_schedule?: {
+    hasSchedule: boolean;
+    isOverdue: boolean;
+    windowLabel: string;
+    overdueDays: number;
+    overdueAmount?: number;
+    installments?: DueInstallmentItem[];
+  };
+  is_due_overdue?: boolean;
   status: string;
   supplier_status?: string;
   note?: string | null;
@@ -96,6 +119,11 @@ interface SupplierData {
     total_paid_amount: number;
     total_purchase_due: number;
     current_payable: number;
+    credit_limit?: number;
+    remaining_credit_limit?: number;
+    total_returns?: number;
+    total_exchange_debit?: number;
+    is_due_overdue?: boolean;
   };
   purchases: PurchaseItem[];
   supplier_due_collections: PaymentItem[];
@@ -185,6 +213,76 @@ export default function SupplierProfilePage({
   const [payNote, setPayNote] = useState("");
   const [paymentDate, setPaymentDate] = useState(new Date().toISOString().split("T")[0]);
   const [submittingPayment, setSubmittingPayment] = useState(false);
+
+  // Limit & Schedule Quick Edit Modal
+  const [isScheduleModalOpen, setIsScheduleModalOpen] = useState(false);
+  const [scheduleForm, setScheduleForm] = useState({
+    credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+    due_start_date: "",
+    due_end_date: "",
+  });
+  const [scheduleInstallments, setScheduleInstallments] = useState<EditableDueInstallment[]>([]);
+  const [savingSchedule, setSavingSchedule] = useState(false);
+
+  const openScheduleModal = () => {
+    if (!supplier) return;
+    setScheduleForm({
+      credit_limit: String(supplier.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT),
+      due_start_date: supplier.due_start_date ? String(supplier.due_start_date).slice(0, 10) : "",
+      due_end_date: supplier.due_end_date ? String(supplier.due_end_date).slice(0, 10) : "",
+    });
+    const existingInsts = supplier.due_installments || supplier.due_schedule?.installments || [];
+    setScheduleInstallments(
+      existingInsts.map((inst) => ({
+        id: inst.id,
+        amount: String(inst.amount),
+        paid_amount: inst.paid_amount,
+        start_date: inst.start_date || inst.end_date || "",
+        end_date: inst.end_date || "",
+        status: inst.status,
+        note: inst.note || "",
+      }))
+    );
+    setIsScheduleModalOpen(true);
+  };
+
+  const handleSaveSchedule = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!supplier) return;
+    try {
+      setSavingSchedule(true);
+      const res = await fetch(`/api/suppliers/${supplier.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          credit_limit: scheduleForm.credit_limit,
+          due_start_date: scheduleForm.due_start_date || null,
+          due_end_date: scheduleForm.due_end_date || null,
+          due_installments: scheduleInstallments.map((inst) => ({
+            amount: parseFloat(inst.amount || "0") || 0,
+            paid_amount: inst.paid_amount || 0,
+            start_date: inst.start_date || null,
+            end_date: inst.end_date,
+            status: inst.status,
+            note: inst.note || "",
+          })),
+        }),
+      });
+      const data = await res.json();
+      if (res.ok && data.status === "success") {
+        toast.success("সাপ্লায়ার দেনা লিমিট ও সময়সীমা সফলভাবে আপডেট হয়েছে!");
+        setIsScheduleModalOpen(false);
+        fetchSupplierProfile();
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("ih-notifications-refresh"));
+      } else {
+        toast.error(data.message || "আপডেট ব্যর্থ হয়েছে");
+      }
+    } catch {
+      toast.error("সার্ভার যোগাযোগ ত্রুটি");
+    } finally {
+      setSavingSchedule(false);
+    }
+  };
 
   const fetchSupplierProfile = async () => {
     try {
@@ -323,6 +421,17 @@ export default function SupplierProfilePage({
                   আগের ক্লোজড সাপ্লায়ার
                 </span>
               )}
+              {supplier.is_over_limit && (
+                <span className="px-2 py-0.5 rounded-md bg-rose-600 text-white text-[10px] font-extrabold shadow-xs">
+                  দেনা লিমিট ক্রস!
+                </span>
+              )}
+              {supplier.is_due_overdue && (
+                <span className="px-2 py-0.5 rounded-md bg-amber-600 text-white text-[10px] font-extrabold shadow-xs inline-flex items-center gap-1">
+                  <Clock className="w-3 h-3" />
+                  বিলের মেয়াদ উত্তীর্ণ!
+                </span>
+              )}
             </div>
             <p className="text-xs text-slate-500 dark:text-slate-400 m-0">
               {supplier.company ? `${supplier.company} — ` : ""}Supplier Ledger &amp; Due Payment
@@ -339,6 +448,22 @@ export default function SupplierProfilePage({
             <ArrowRightLeft className="w-4 h-4" />
             <span>পণ্য বিনিময়</span>
           </Link>
+          <button
+            type="button"
+            onClick={openScheduleModal}
+            className="h-[38px] px-3 rounded-xl border border-amber-300 dark:border-amber-800 bg-white dark:bg-[#0f172a] hover:bg-amber-50 dark:hover:bg-slate-800 text-[#1e3a5f] dark:text-amber-300 text-xs font-bold transition-all shadow-xs flex items-center gap-1.5 cursor-pointer"
+            title="দেনা লিমিট ও পরিশোধের সময়সীমা সেট করুন"
+          >
+            <SlidersHorizontal className="w-3.5 h-3.5 text-amber-600" />
+            <span>লিমিট/তারিখ</span>
+          </button>
+          <SharePrintButton
+            title={`সরবরাহকারী স্টেটমেন্ট — ${supplier.name} (${supplier.supplier_id})`}
+            text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nসরবরাহকারী: ${supplier.name} (${supplier.company})\nমোবাইল: ${supplier.mobile}\nমোট ক্রয়: ${formatBdCurrency(supplier.kpi.total_purchase_amount)}\nমোট পরিশোধ: ${formatBdCurrency(supplier.kpi.total_paid_amount)}\nবর্তমান প্রদেয় দেনা: ${formatBdCurrency(supplier.kpi.current_payable)}\nদেনা লিমিট: ${formatBdCurrency(supplier.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT)}`}
+            label="শেয়ার"
+            variant="outline"
+            size="md"
+          />
           <button
             type="button"
             onClick={() => window.print()}
@@ -412,33 +537,67 @@ export default function SupplierProfilePage({
         </div>
       </div>
 
-      {/* 3. KPI Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Total Purchases
-            </div>
-            <div className="text-xl font-black text-slate-800 dark:text-white mt-0.5">
-              {supplier.kpi.total_purchases}
+      {/* Alert Banner when Over Limit or Due Schedule Overdue */}
+      {(supplier.is_over_limit || supplier.is_due_overdue) && (
+        <div className="rounded-2xl border border-rose-300 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-start gap-2.5 text-xs">
+            <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              {supplier.is_over_limit && (
+                <div className="font-black text-rose-800 dark:text-rose-300">
+                  সতর্কতা: প্রদেয় দেনা ({formatBdCurrency(supplier.kpi.current_payable)}) নির্ধারিত লিমিট ({formatBdCurrency(supplier.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT)}) অতিক্রম করেছে!
+                </div>
+              )}
+              {supplier.is_due_overdue && supplier.due_schedule && (
+                <div className="font-bold text-rose-700 dark:text-rose-300">
+                  পরিশোধের সময়সীমা ({supplier.due_schedule.windowLabel}) {supplier.due_schedule.overdueDays} দিন আগে অতিক্রম হয়েছে — এখনো {formatBdCurrency(supplier.kpi.current_payable)} প্রদেয় বাকি।
+                </div>
+              )}
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center">
-            <ShoppingCart className="w-5 h-5 text-rose-600" />
+          <button
+            type="button"
+            onClick={handleOpenPayModal}
+            className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shrink-0 cursor-pointer"
+          >
+            এখনই পরিশোধ করুন
+          </button>
+        </div>
+      )}
+
+      {/* 3. Dynamic KPI Summary Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#0f172a] border border-rose-200 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/10 shadow-xs flex items-center justify-between">
+          <div>
+            <div className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
+              বর্তমান বকেয়া দেনা (Payable)
+            </div>
+            <div className="text-xl font-black text-rose-700 dark:text-rose-400 mt-0.5">
+              {formatBdCurrency(supplier.kpi.current_payable)}
+            </div>
+            <div className="text-[10px] font-bold text-slate-500 dark:text-slate-400 mt-0.5">
+              অবশিষ্ট লিমিট: {formatBdCurrency(supplier.kpi.remaining_credit_limit ?? Math.max(0, (supplier.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT) - supplier.kpi.current_payable))}
+            </div>
+          </div>
+          <div className="w-10 h-10 rounded-xl bg-rose-100 dark:bg-rose-950/50 text-rose-600 dark:text-rose-400 flex items-center justify-center font-bold">
+            <Wallet className="w-5 h-5" />
           </div>
         </div>
 
         <div className="p-3.5 rounded-2xl bg-white dark:bg-[#0f172a] border border-[#cbd5e1] dark:border-[#334155] shadow-xs flex items-center justify-between">
           <div>
             <div className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              মোট ক্রয় মূল্য
+              মোট ক্রয় মূল্য ({supplier.kpi.total_purchases} টি)
             </div>
             <div className="text-xl font-black text-slate-800 dark:text-white mt-0.5">
               {formatBdCurrency(supplier.kpi.total_purchase_amount)}
             </div>
+            <div className="text-[10px] font-semibold text-slate-500 mt-0.5">
+              ক্রয় ফেরত: {formatBdCurrency(supplier.kpi.total_returns || 0)}
+            </div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-blue-50 dark:bg-blue-950/40 text-blue-600 dark:text-blue-400 flex items-center justify-center font-bold">
-            ৳
+            <ShoppingCart className="w-5 h-5" />
           </div>
         </div>
 
@@ -450,26 +609,104 @@ export default function SupplierProfilePage({
             <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-0.5">
               {formatBdCurrency(supplier.kpi.total_paid_amount)}
             </div>
+            <div className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 mt-0.5">
+              বিনিময় সমন্বয়: {formatBdCurrency(supplier.kpi.total_exchange_debit || 0)}
+            </div>
           </div>
           <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center font-bold">
             ৳
           </div>
         </div>
 
-        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#0f172a] border border-rose-200 dark:border-rose-900/50 bg-rose-50/20 dark:bg-rose-950/10 shadow-xs flex items-center justify-between">
-          <div>
-            <div className="text-[11px] font-bold text-rose-600 dark:text-rose-400 uppercase tracking-wider">
-              বর্তমান বকেয়া দেনা
+        <div className="p-3.5 rounded-2xl bg-white dark:bg-[#0f172a] border border-amber-200 dark:border-amber-900/40 bg-amber-50/20 dark:bg-amber-950/10 shadow-xs flex items-center justify-between">
+          <div className="min-w-0">
+            <div className="text-[11px] font-bold text-amber-700 dark:text-amber-400 uppercase tracking-wider">
+              দেনা লিমিট ও সময়সীমা
             </div>
-            <div className="text-xl font-black text-rose-700 dark:text-rose-400 mt-0.5">
-              {formatBdCurrency(supplier.kpi.current_payable)}
+            <div className="text-lg font-black text-[#1e3a5f] dark:text-sky-300 mt-0.5 font-mono">
+              {formatBdCurrency(supplier.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT)}
+            </div>
+            <div className={`text-[10px] font-bold mt-0.5 truncate ${supplier.is_due_overdue ? "text-rose-600" : "text-slate-500 dark:text-slate-400"}`}>
+              {supplier.due_schedule?.hasSchedule ? supplier.due_schedule.windowLabel : "তারিখ রেঞ্জ সেট করা হয়নি"}
             </div>
           </div>
-          <div className="w-10 h-10 rounded-xl bg-sky-50 dark:bg-sky-950/50 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center font-bold">
-            <Wallet className="w-5 h-5" />
-          </div>
+          <button
+            type="button"
+            onClick={openScheduleModal}
+            className="w-9 h-9 rounded-xl bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 flex items-center justify-center shrink-0 cursor-pointer"
+            title="লিমিট ও তারিখ রেঞ্জ পরিবর্তন করুন"
+          >
+            <CalendarRange className="w-4 h-4" />
+          </button>
         </div>
       </div>
+
+      {/* Step-by-Step Due Installment Strip (when configured) */}
+      {(supplier.due_installments || []).length > 0 && (
+        <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-amber-200 dark:border-amber-900/50 p-3.5 shadow-xs space-y-2">
+          <div className="flex items-center justify-between gap-2 flex-wrap">
+            <span className="text-xs font-black text-[#1e3a5f] dark:text-sky-300 flex items-center gap-1.5">
+              <CalendarRange className="w-4 h-4 text-amber-600" />
+              ধাপে ধাপে দেনা পরিশোধের শিডিউল ({(supplier.due_installments || []).length} ধাপ)
+            </span>
+            <button
+              type="button"
+              onClick={openScheduleModal}
+              className="text-[11px] font-bold text-[#1e3a5f] dark:text-amber-300 hover:underline cursor-pointer"
+            >
+              ধাপ পরিবর্তন / যোগ করুন →
+            </button>
+          </div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2">
+            {(supplier.due_installments || []).map((inst, i) => (
+              <div
+                key={inst.id || i}
+                className={`p-2.5 rounded-xl border text-xs ${
+                  inst.status === "PAID"
+                    ? "bg-sky-50/70 dark:bg-sky-950/20 border-sky-200 dark:border-sky-800"
+                    : inst.is_overdue
+                    ? "bg-rose-50/80 dark:bg-rose-950/30 border-rose-300 dark:border-rose-800"
+                    : "bg-amber-50/50 dark:bg-amber-950/15 border-amber-200 dark:border-amber-900/40"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-1">
+                  <span className="font-black text-[#1e3a5f] dark:text-white">ধাপ #{i + 1}</span>
+                  <span
+                    className={`px-1.5 py-0.5 rounded text-[9.5px] font-black ${
+                      inst.status === "PAID"
+                        ? "bg-[#1e3a5f] text-white"
+                        : inst.is_overdue
+                        ? "bg-rose-600 text-white"
+                        : "bg-amber-500 text-white"
+                    }`}
+                  >
+                    {inst.status === "PAID"
+                      ? "পরিশোধিত"
+                      : inst.is_overdue
+                      ? `${inst.overdue_days} দিন উত্তীর্ণ`
+                      : inst.status === "PARTIAL"
+                      ? "আংশিক"
+                      : "বকেয়া"}
+                  </span>
+                </div>
+                <div className="font-mono font-black text-sm mt-1 text-slate-900 dark:text-white">
+                  {formatBdCurrency(inst.amount)}
+                  {inst.paid_amount > 0 && inst.status !== "PAID" && (
+                    <span className="text-[10px] font-bold text-[#1e3a5f] dark:text-sky-300 ml-1">
+                      (জমা: {formatBdCurrency(inst.paid_amount)})
+                    </span>
+                  )}
+                </div>
+                <div className="text-[10.5px] font-semibold text-slate-500 dark:text-slate-400 mt-0.5">
+                  {inst.start_date && inst.start_date !== inst.end_date
+                    ? `${inst.start_date} – ${inst.end_date}`
+                    : inst.end_date}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* 4. Tab Switcher */}
       <div className="flex flex-wrap items-center gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
@@ -1436,6 +1673,74 @@ export default function SupplierProfilePage({
                     <Check className="w-4 h-4" />
                   )}
                   <span>পরিশোধ সম্পন্ন করুন</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Quick Limit & Due Date Range Modal */}
+      {isScheduleModalOpen && (
+        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4 animate-in fade-in duration-200 print:hidden">
+          <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[90vh] flex flex-col">
+            <div className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+              <div className="flex items-center gap-2">
+                <CalendarRange className="w-5 h-5 text-amber-300" />
+                <h3 className="text-sm font-bold tracking-wide m-0 text-white">
+                  দেনা লিমিট ও বিল পরিশোধের তারিখ রেঞ্জ
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsScheduleModalOpen(false)}
+                className="w-[28px] h-[28px] rounded-full bg-[#dc2626] hover:bg-red-700 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveSchedule} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="p-5 space-y-4 overflow-y-auto overflow-x-hidden flex-1">
+                <div className="space-y-1">
+                  <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                    দেনা লিমিট (Credit Limit ৳ — পরিবর্তনযোগ্য)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="any"
+                    value={scheduleForm.credit_limit}
+                    onChange={(e) => setScheduleForm({ ...scheduleForm, credit_limit: e.target.value })}
+                    className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl font-mono font-bold text-slate-900 dark:text-white"
+                  />
+                </div>
+                <DueScheduleEditor
+                  totalDue={supplier.kpi.current_payable}
+                  startDate={scheduleForm.due_start_date}
+                  endDate={scheduleForm.due_end_date}
+                  onDateRangeChange={(start, end) =>
+                    setScheduleForm({ ...scheduleForm, due_start_date: start, due_end_date: end })
+                  }
+                  installments={scheduleInstallments}
+                  onInstallmentsChange={setScheduleInstallments}
+                  partyLabel="দেনা"
+                />
+              </div>
+              <div className="shrink-0 bg-slate-50 dark:bg-[#1e293b] px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsScheduleModalOpen(false)}
+                  className="h-[38px] px-4 rounded-xl bg-[#dc2626] hover:bg-rose-700 text-white font-bold text-xs cursor-pointer"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingSchedule}
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold text-xs flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+                >
+                  {savingSchedule ? <Loader2 className="w-4 h-4 animate-spin" /> : <Check className="w-4 h-4" />}
+                  <span>সংরক্ষণ করুন</span>
                 </button>
               </div>
             </form>

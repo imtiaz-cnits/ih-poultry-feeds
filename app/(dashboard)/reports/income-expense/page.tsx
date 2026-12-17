@@ -19,7 +19,8 @@ import {
 } from "lucide-react";
 import { exportReportToPdf } from "@/lib/pdf-export";
 import { formatBdCurrency } from "@/lib/utils";
-import { CustomDatePicker } from "@/components/ui/date-picker";
+import { CustomDateRangePicker } from "@/components/ui";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface StatementSummary {
   opening_balance: number;
@@ -188,13 +189,22 @@ export default function IncomeExpensePage() {
           </div>
         </div>
 
-        <button
-          onClick={() => window.print()}
-          className="h-[38px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto border border-[#cbd5e1] dark:border-[#334155]"
-        >
-          <Printer className="w-4 h-4" />
-          <span>স্টেটমেন্ট প্রিন্ট করুন</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <SharePrintButton
+            title={`আয় ও ব্যয় বিবরণী (${startDate} — ${endDate})`}
+            text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nআয় ও ব্যয় বিবরণী (${startDate} হতে ${endDate})\nমোট জমা: ${formatBdCurrency(summary?.total_inflow || 0)}\nমোট খরচ: ${formatBdCurrency(summary?.total_outflow || 0)}\nসমাপনী ব্যালেন্স: ${formatBdCurrency(summary?.closing_balance || 0)}`}
+            label="শেয়ার"
+            variant="outline"
+            size="md"
+          />
+          <button
+            onClick={() => window.print()}
+            className="h-[38px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-[#cbd5e1] dark:border-[#334155]"
+          >
+            <Printer className="w-4 h-4" />
+            <span>স্টেটমেন্ট প্রিন্ট করুন</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Top Summary KPI Row */}
@@ -250,23 +260,15 @@ export default function IncomeExpensePage() {
 
       {/* 3. Date Range Controls */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-white dark:bg-[#0f172a] p-3 rounded-2xl border border-[#cbd5e1] dark:border-[#334155]">
-        <div className="flex items-center gap-1.5 flex-wrap">
-          <div className="w-[135px]">
-            <CustomDatePicker
-              value={startDate}
-              onChange={(d) => setStartDate(d)}
-              placeholder="From Date"
-            />
-          </div>
-          <span className="text-xs text-slate-400">to</span>
-          <div className="w-[135px]">
-            <CustomDatePicker
-              value={endDate}
-              onChange={(d) => setEndDate(d)}
-              placeholder="To Date"
-            />
-          </div>
-        </div>
+        <CustomDateRangePicker
+          startDate={startDate}
+          endDate={endDate}
+          onChange={(start, end) => {
+            setStartDate(start);
+            setEndDate(end);
+          }}
+          placeholder="তারিখ রেঞ্জ বাছুন"
+        />
 
         <div className="flex items-center gap-1.5">
           <button

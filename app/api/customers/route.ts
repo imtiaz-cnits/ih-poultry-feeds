@@ -4,6 +4,15 @@ import { Prisma } from "@prisma/client";
 import { getAuthUser } from "@/lib/auth";
 import { recordActivity } from "@/lib/audit-service";
 import { BRAND } from "@/lib/brand";
+import {
+  buildPartyDueSummary,
+  fetchPartyDueMetaMap,
+  savePartyDueSettings,
+} from "@/lib/due-schedule-service";
+import {
+  getOrCreatePublicCustomer,
+  isPublicCustomerRecord,
+} from "@/lib/public-customer-service";
 
 export const dynamic = "force-dynamic";
 
@@ -13,29 +22,69 @@ export async function GET(req: NextRequest) {
     const { searchParams } = new URL(req.url);
     const search = searchParams.get("search")?.trim().toLowerCase();
     const statusParam = searchParams.get("status")?.trim().toUpperCase();
+    const includePublic = searchParams.get("include_public") === "1";
+
+    // Ensure fixed Public Customer exists when requested by Sales Portal
+    if (includePublic) {
+      try {
+        await getOrCreatePublicCustomer();
+      } catch {}
+    }
 
     const customers = await prisma.customers.findMany({
       where:
-        statusParam === "ACTIVE" || statusParam === "CLOSED"
-          ? { customer_status: statusParam }
+        statusParam === "ACTIVE"
+          ? includePublic
+            ? { customer_status: { in: ["ACTIVE", "PUBLIC"] } }
+            : { customer_status: "ACTIVE" }
+          : statusParam === "CLOSED"
+          ? { customer_status: "CLOSED" }
           : undefined,
       orderBy: { id: "desc" },
     });
 
-    let formatted = customers.map((c) => {
+    const visibleCustomers = includePublic
+      ? customers
+      : customers.filter((c) => !isPublicCustomerRecord(c));
+
+    const metaMap = await fetchPartyDueMetaMap(
+      "CUSTOMER",
+      visibleCustomers.map((c) => Number(c.id))
+    );
+
+    let formatted = visibleCustomers.map((c) => {
       const due = parseFloat(c.previous_due_amount || "0") || 0;
-      const creditLimit = Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
+      const meta = metaMap.get(Number(c.id));
+      const creditLimit = meta?.creditLimit ?? Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
+      const dueStartDateStr = meta?.dueStartDate || null;
+      const dueEndDateStr = meta?.dueEndDate || null;
+      const isPub = isPublicCustomerRecord(c);
+      const schedule = isPub
+        ? buildPartyDueSummary(0, null)
+        : buildPartyDueSummary(due, meta);
       return {
         ...c,
         id: Number(c.id),
         user_id: Number(c.user_id),
         previous_due_amount: due,
-        customer_status: c.customer_status || "ACTIVE",
+        customer_status: isPub ? "PUBLIC" : c.customer_status || "ACTIVE",
+        is_public: isPub,
         credit_limit: creditLimit,
-        is_over_limit: due >= creditLimit && due > 0,
+        remaining_credit_limit: Number(Math.max(0, creditLimit - due).toFixed(2)),
+        is_over_limit: !isPub && due >= creditLimit && due > 0,
+        due_start_date: dueStartDateStr,
+        due_end_date: dueEndDateStr,
+        due_installments: meta?.installments || [],
+        due_schedule: schedule,
+        is_due_overdue: !isPub && schedule.isOverdue,
         note: c.note || "",
       };
     });
+
+    if (includePublic) {
+      // Pin fixed Public Customer at the top of Sales Portal dropdown
+      formatted.sort((a, b) => (a.is_public === b.is_public ? 0 : a.is_public ? -1 : 1));
+    }
 
     if (search) {
       formatted = formatted.filter(
@@ -75,6 +124,9 @@ export async function POST(req: NextRequest) {
       previous_due_amount,
       customer_status,
       credit_limit,
+      due_start_date,
+      due_end_date,
+      due_installments,
       note,
     } = body;
 
@@ -124,6 +176,15 @@ export async function POST(req: NextRequest) {
         note: note ? String(note).trim() : null,
         user_id: BigInt(userId),
       },
+    });
+
+    await savePartyDueSettings({
+      partyType: "CUSTOMER",
+      partyId: Number(newCustomer.id),
+      creditLimit: effLimit,
+      dueStartDate: due_start_date || null,
+      dueEndDate: due_end_date || null,
+      installments: Array.isArray(due_installments) ? due_installments : undefined,
     });
 
     try {

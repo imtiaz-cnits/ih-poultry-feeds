@@ -131,24 +131,115 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json();
+
+    // Quick Create Feed Product (from + button in Add Feed Stock modal — Req 10)
+    if (body.action === "CREATE_FEED_PRODUCT") {
+      const feedName = String(body.product_name || "").trim();
+      const feedCat: "POULTRY" | "FISH" =
+        String(body.category || "POULTRY").toUpperCase() === "FISH" ? "FISH" : "POULTRY";
+      const bagKg = Math.max(1, parseFloat(body.bag_weight_kg || (feedCat === "FISH" ? "25" : "50")) || 50);
+      const costP = Math.max(0, parseFloat(body.cost_price || "0") || 0);
+      const sellP = Math.max(0, parseFloat(body.sell_price || body.cost_price || "0") || 0);
+      const userId = BigInt(authResult.user.id);
+
+      if (!feedName) {
+        return NextResponse.json(
+          { status: "fail", message: "ফিডের নাম লিখুন" },
+          { status: 400 }
+        );
+      }
+
+      const created = await prisma.$transaction(async (tx) => {
+        let brand = await tx.brands.findFirst({ orderBy: { id: "asc" } });
+        if (!brand) {
+          brand = await tx.brands.create({ data: { name: "CP Bangladesh", status: "active", user_id: userId } });
+        }
+        let cat = await tx.categories.findFirst({
+          where: {
+            OR: [
+              { category_name: { contains: "ফিড" } },
+              { category_name: { contains: "Feed" } },
+            ],
+          },
+        });
+        if (!cat) {
+          cat = await tx.categories.create({ data: { category_name: "ফিড (Feed)", status: "active", user_id: userId } });
+        }
+        let unit = await tx.units.findFirst({
+          where: {
+            OR: [{ unit_name: { contains: "বস্তা" } }, { unit_name: { contains: "Bag" } }],
+          },
+        });
+        if (!unit) {
+          unit = await tx.units.create({ data: { unit_name: "বস্তা (Bag)", status: "active", user_id: userId } });
+        }
+
+        const code = `${feedCat === "FISH" ? "FEED-F" : "FEED-P"}-${Math.floor(1000 + Math.random() * 9000)}`;
+        const prod = await tx.products.create({
+          data: {
+            product_name: feedName,
+            product_code: [code],
+            quantity: "0",
+            cost_price: costP.toFixed(2),
+            sell_price: sellP.toFixed(2),
+            status: "active",
+            brand_id: brand.id,
+            category_id: cat.id,
+            unit_id: unit.id,
+            user_id: userId,
+          },
+        });
+
+        await tx.feed_products.create({
+          data: {
+            product_id: prod.id,
+            feed_type: feedCat === "FISH" ? "Fish Feed" : "Poultry Feed",
+            target_type: feedCat,
+            bag_weight_kg: new Prisma.Decimal(bagKg.toFixed(2)),
+            user_id: userId,
+          },
+        });
+
+        return {
+          id: Number(prod.id),
+          product_name: prod.product_name,
+          product_code: code,
+          target_type: feedCat,
+          bag_weight_kg: bagKg,
+          cost_price: costP,
+          sell_price: sellP,
+          quantity: 0,
+        };
+      });
+
+      return NextResponse.json({
+        status: "success",
+        message: `নতুন ফিড "${created.product_name}" সফলভাবে যুক্ত হয়েছে!`,
+        data: created,
+      });
+    }
+
     const {
       category = "POULTRY",
       product_id,
       supplier_id,
       unit,
       amount,
+      extra_kg = 0,
       bag_weight_kg = 50,
       cost_price_per_bag,
       cost_price,
       paid_amount = 0,
       payment_method = "Cash",
+      add_to_stock = true,
       apply_egg_credit = true,
       date,
       note,
     } = body;
 
     const suppIdNum = Number(supplier_id || 0);
-    const rawAmount = parseFloat(amount);
+    const rawAmount = parseFloat(amount) || 0;
+    const extraKgNum = Math.max(0, parseFloat(extra_kg || "0") || 0);
     const bagWeight = parseFloat(bag_weight_kg) || 50;
 
     if (!suppIdNum) {
@@ -158,20 +249,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (isNaN(rawAmount) || rawAmount <= 0) {
+    if (rawAmount <= 0 && extraKgNum <= 0) {
       return NextResponse.json(
         { status: "fail", message: "সঠিক স্টক পরিমাণ আবশ্যক" },
         { status: 400 }
       );
     }
 
-    // Unit conversion: support bag (বস্তা), mon/maund (মণ = 40 kg), kg (কেজি), gram (গ্রাম)
+    // Unit conversion: support bag (বস্তা) + extra kg, mon/maund (মণ = 40 kg) + extra kg, kg (কেজি), gram (গ্রাম)
     let bags = 0;
     let totalKg = 0;
     const unitLower = String(unit || "bag").toLowerCase();
 
     if (unitLower === "mon" || unitLower === "maund" || unitLower === "মণ") {
-      totalKg = rawAmount * 40;
+      totalKg = rawAmount * 40 + extraKgNum;
       bags = bagWeight > 0 ? totalKg / bagWeight : totalKg;
     } else if (unitLower === "kg" || unitLower === "কেজি") {
       totalKg = rawAmount;
@@ -180,8 +271,8 @@ export async function POST(req: NextRequest) {
       totalKg = rawAmount / 1000;
       bags = bagWeight > 0 ? totalKg / bagWeight : totalKg;
     } else {
-      bags = rawAmount;
-      totalKg = bags * bagWeight;
+      totalKg = rawAmount * bagWeight + extraKgNum;
+      bags = bagWeight > 0 ? totalKg / bagWeight : rawAmount;
     }
 
     const costPerBag = parseFloat(cost_price_per_bag ?? cost_price) || 0;
@@ -225,33 +316,42 @@ export async function POST(req: NextRequest) {
 
       const unitDisplay =
         unitLower === "mon" || unitLower === "maund" || unitLower === "মণ"
-          ? `${rawAmount} মণ`
+          ? extraKgNum > 0
+            ? `${rawAmount} মণ ${extraKgNum} কেজি`
+            : `${rawAmount} মণ`
           : unitLower === "kg" || unitLower === "কেজি"
           ? `${rawAmount} কেজি`
           : unitLower === "gram" || unitLower === "গ্রাম" || unitLower === "gm"
           ? `${rawAmount} গ্রাম`
+          : extraKgNum > 0
+          ? `${rawAmount} বস্তা ${extraKgNum} কেজি`
           : `${rawAmount} বস্তা`;
 
       const catBangla = feedCat === "FISH" ? "মাছের ফিড" : "মুরগির ফিড";
+      const shouldAddToStock = add_to_stock !== false;
 
-      // 1. Record Stock Movement
-      const stockMovement = await recordStockMovement(
-        {
-          productId: product.id,
-          businessUnitId: feedBu.id,
-          movementType: "PURCHASE_INWARD",
-          quantity: bags,
-          unitPrice: costPerBag,
-          referenceType: "PURCHASE",
-          referenceNo: purchaseRef,
-          date: movementDate,
-          note: note
-            ? `${note} | সাপ্লায়ার: ${supplier.name} | ইনপুট: ${unitDisplay} (${totalKg.toFixed(2)} কেজি / ${bags.toFixed(2)} বস্তা)`
-            : `${catBangla} স্টক ইন (${supplier.name}): ${unitDisplay} (${totalKg.toFixed(2)} কেজি / ${bags.toFixed(2)} বস্তা)`,
-          userId: authResult.user.id,
-        },
-        tx
-      );
+      // 1. Record Stock Movement (Manual Opt-Out supported for direct market sales — Req 14)
+      let newStockQty = parseFloat(product.quantity || "0") || 0;
+      if (shouldAddToStock) {
+        const stockMovement = await recordStockMovement(
+          {
+            productId: product.id,
+            businessUnitId: feedBu.id,
+            movementType: "PURCHASE_INWARD",
+            quantity: bags,
+            unitPrice: costPerBag,
+            referenceType: "PURCHASE",
+            referenceNo: purchaseRef,
+            date: movementDate,
+            note: note
+              ? `${note} | সাপ্লায়ার: ${supplier.name} | ইনপুট: ${unitDisplay} (${totalKg.toFixed(2)} কেজি / ${bags.toFixed(2)} বস্তা)`
+              : `${catBangla} স্টক ইন (${supplier.name}): ${unitDisplay} (${totalKg.toFixed(2)} কেজি / ${bags.toFixed(2)} বস্তা)`,
+            userId: authResult.user.id,
+          },
+          tx
+        );
+        newStockQty = stockMovement.newStock;
+      }
 
       // Update product cost price & feed bag weight
       if (costPerBag > 0) {
@@ -394,7 +494,7 @@ export async function POST(req: NextRequest) {
         cash_paid: cashPaid,
         egg_credit_applied: eggCreditApplied,
         due_amount: effectiveDue,
-        new_quantity: stockMovement.newStock,
+        new_quantity: newStockQty,
       };
     });
 

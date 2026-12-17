@@ -13,14 +13,16 @@ import {
   X,
   Loader2,
   Pencil,
+  Trash2,
   AlertCircle,
   CheckCircle2,
   UserCheck,
+  Tag,
 } from "lucide-react";
 import { formatBdCurrency, formatBdDate } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { CustomDatePicker } from "@/components/ui/date-picker";
-import { PageSkeleton } from "@/components/ui";
+import { PageSkeleton, DeleteConfirmModal } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
 import { SupplierModal, SupplierData } from "@/components/suppliers/supplier-modal";
 
@@ -82,6 +84,7 @@ interface SupplierItem {
 interface CornData {
   summary: {
     total_products: number;
+    total_corn_types?: number;
     total_stock_bags: number;
     total_stock_kg: number;
     total_stock_mon: number;
@@ -90,6 +93,8 @@ interface CornData {
     total_sold_amount: number;
   };
   corn_products: CornProduct[];
+  stocked_corn_products?: CornProduct[];
+  corn_types?: CornProduct[];
   purchase_history: CornPurchaseRow[];
   sales_history: CornSaleRow[];
   suppliers: SupplierItem[];
@@ -99,7 +104,7 @@ export default function CornStockPage() {
   const { toast } = useToast();
   const [data, setData] = useState<CornData | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeTab, setActiveTab] = useState<"stock" | "purchases" | "sales">("stock");
+  const [activeTab, setActiveTab] = useState<"stock" | "purchases" | "sales" | "types">("stock");
 
   // Stock-In Modal
   const [isStockInOpen, setIsStockInOpen] = useState(false);
@@ -108,6 +113,7 @@ export default function CornStockPage() {
   const [selectedSupplierId, setSelectedSupplierId] = useState("");
   const [stockUnit, setStockUnit] = useState<"bag" | "mon" | "kg" | "gram">("bag");
   const [stockAmount, setStockAmount] = useState("10");
+  const [stockExtraKg, setStockExtraKg] = useState("");
   const [costPerUnit, setCostPerUnit] = useState("1550");
   const [paidAmount, setPaidAmount] = useState("0");
   const [paymentMethod, setPaymentMethod] = useState("Cash");
@@ -121,8 +127,10 @@ export default function CornStockPage() {
   const [newProdCost, setNewProdCost] = useState("1550");
   const [newProdSell, setNewProdSell] = useState("1700");
 
-  // Edit Corn Product Modal
+  // Edit / Delete Corn Type Modal
   const [editingProd, setEditingProd] = useState<CornProduct | null>(null);
+  const [deleteCornTarget, setDeleteCornTarget] = useState<CornProduct | null>(null);
+  const [deletingCorn, setDeletingCorn] = useState(false);
   const [editName, setEditName] = useState("");
   const [editCost, setEditCost] = useState("");
   const [editSell, setEditSell] = useState("");
@@ -157,35 +165,50 @@ export default function CornStockPage() {
     loadData();
   }, []);
 
+  const allCornTypes = useMemo(() => data?.corn_types || data?.corn_products || [], [data]);
+  const stockedCornList = useMemo(
+    () => data?.stocked_corn_products || allCornTypes.filter((p) => p.quantity > 0),
+    [data, allCornTypes]
+  );
+
   const selectedProduct = useMemo(() => {
-    return (data?.corn_products || []).find((p) => String(p.id) === String(selectedProdId)) || null;
-  }, [data, selectedProdId]);
+    return allCornTypes.find((p) => String(p.id) === String(selectedProdId)) || null;
+  }, [allCornTypes, selectedProdId]);
 
   const computedPreview = useMemo(() => {
     const qtyNum = parseFloat(stockAmount) || 0;
+    const extraKgNum = stockUnit === "mon" || stockUnit === "bag" ? Math.max(0, parseFloat(stockExtraKg) || 0) : 0;
     const rateNum = parseFloat(costPerUnit) || 0;
     const bagWeight = selectedProduct?.bag_weight_kg || 50;
 
     let eqBags = qtyNum;
-    let eqKg = qtyNum * bagWeight;
-    if (stockUnit === "mon") {
-      eqKg = qtyNum * 40;
+    let eqKg = qtyNum * bagWeight + extraKgNum;
+    let billUnits = qtyNum;
+    if (stockUnit === "bag") {
+      eqKg = qtyNum * bagWeight + extraKgNum;
+      eqBags = bagWeight > 0 ? eqKg / bagWeight : qtyNum;
+      billUnits = eqBags;
+    } else if (stockUnit === "mon") {
+      eqKg = qtyNum * 40 + extraKgNum;
       eqBags = bagWeight > 0 ? eqKg / bagWeight : 0;
+      billUnits = eqKg / 40;
     } else if (stockUnit === "kg") {
       eqKg = qtyNum;
       eqBags = bagWeight > 0 ? eqKg / bagWeight : 0;
+      billUnits = qtyNum;
     } else if (stockUnit === "gram") {
       eqKg = qtyNum / 1000;
       eqBags = bagWeight > 0 ? eqKg / bagWeight : 0;
+      billUnits = qtyNum;
     }
     const eqMon = eqKg / 40;
-    const totalBill = Number((qtyNum * rateNum).toFixed(2));
+    const totalBill = Number((billUnits * rateNum).toFixed(2));
     const due = Math.max(0, totalBill - (parseFloat(paidAmount) || 0));
     return { eqBags, eqKg, eqMon, totalBill, due };
-  }, [stockAmount, costPerUnit, paidAmount, stockUnit, selectedProduct]);
+  }, [stockAmount, stockExtraKg, costPerUnit, paidAmount, stockUnit, selectedProduct]);
 
   const openStockInModal = (prod?: CornProduct) => {
-    const target = prod || data?.corn_products?.[0];
+    const target = prod || allCornTypes[0];
     if (target) {
       setSelectedProdId(String(target.id));
       setCostPerUnit(String(target.cost_price || 1550));
@@ -195,6 +218,7 @@ export default function CornStockPage() {
     }
     setStockUnit("bag");
     setStockAmount("10");
+    setStockExtraKg("");
     setPaidAmount("0");
     setPaymentMethod("Cash");
     setStockDate(new Date().toISOString().split("T")[0]);
@@ -218,6 +242,7 @@ export default function CornStockPage() {
           supplier_id: Number(selectedSupplierId),
           unit: stockUnit,
           amount: parseFloat(stockAmount) || 0,
+          extra_kg: stockUnit === "mon" || stockUnit === "bag" ? Math.max(0, parseFloat(stockExtraKg) || 0) : 0,
           bag_weight_kg: selectedProduct?.bag_weight_kg || 50,
           cost_price_per_unit: parseFloat(costPerUnit) || 0,
           paid_amount: parseFloat(paidAmount) || 0,
@@ -230,6 +255,7 @@ export default function CornStockPage() {
       if (res.ok && json.status === "success") {
         toast.success(json.message || "ভুট্টা স্টক সফলভাবে যুক্ত হয়েছে!", "সফল");
         setIsStockInOpen(false);
+        setActiveTab("stock");
         await loadData();
       } else {
         toast.error(json.message || "সংরক্ষণ করা যায়নি", "ব্যর্থ");
@@ -238,6 +264,24 @@ export default function CornStockPage() {
       toast.error(err?.message || "সার্ভার এরর", "ত্রুটি");
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteCornType = async () => {
+    if (!deleteCornTarget) return;
+    try {
+      setDeletingCorn(true);
+      const res = await fetch(`/api/corn?id=${deleteCornTarget.id}`, { method: "DELETE" });
+      const json = await res.json();
+      if (res.ok && json.status === "success") {
+        toast.success(json.message || "ভুট্টার ধরন মুছে ফেলা হয়েছে", "সফল");
+        setDeleteCornTarget(null);
+        await loadData();
+      } else {
+        toast.error(json.message || "মুছে ফেলা যায়নি", "ত্রুটি");
+      }
+    } finally {
+      setDeletingCorn(false);
     }
   };
 
@@ -430,12 +474,13 @@ export default function CornStockPage() {
         </div>
       </div>
 
-      {/* Tabs */}
+      {/* Tabs (including dedicated ভুট্টার ধরন tab — Req 13) */}
       <div className="flex flex-wrap gap-2">
         {[
-          { key: "stock", label: `বর্তমান ভুট্টা স্টক (${data?.corn_products?.length || 0})` },
+          { key: "stock", label: `বর্তমান ভুট্টা স্টক (${stockedCornList.length})` },
           { key: "purchases", label: `ভুট্টা ক্রয় ইতিহাস (${data?.purchase_history?.length || 0})` },
           { key: "sales", label: `ভুট্টা বিক্রয় ইতিহাস (${data?.sales_history?.length || 0})` },
+          { key: "types", label: `ভুট্টার ধরন (${allCornTypes.length})` },
         ].map((t) => (
           <button
             key={t.key}
@@ -452,7 +497,7 @@ export default function CornStockPage() {
         ))}
       </div>
 
-      {/* Tab 1: Current Stock */}
+      {/* Tab 1: Current Stock (ONLY varieties with quantity > 0 — Synced 1:1 with Sales Portal!) */}
       {activeTab === "stock" && (
         <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] overflow-hidden">
           <div className="overflow-x-auto">
@@ -469,14 +514,14 @@ export default function CornStockPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {(data?.corn_products || []).length === 0 ? (
+                {stockedCornList.length === 0 ? (
                   <tr>
                     <td colSpan={7} className="p-8 text-center text-slate-400 font-bold">
-                      কোনো ভুট্টা পণ্য পাওয়া যায়নি। উপরে &quot;+ নতুন ভুট্টার ধরন&quot; বাটনে ক্লিক করে যুক্ত করুন।
+                      বর্তমানে কোনো ভুট্টা মজুত নেই। উপরে &quot;+ ভুট্টা ক্রয় / স্টক ইন&quot; বাটনে ক্লিক করে স্টক যোগ করুন।
                     </td>
                   </tr>
                 ) : (
-                  (data?.corn_products || []).map((p) => (
+                  stockedCornList.map((p) => (
                     <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
                       <td className="p-3">
                         <div className="font-bold text-slate-900 dark:text-white">{p.product_name}</div>
@@ -659,6 +704,101 @@ export default function CornStockPage() {
         </div>
       )}
 
+      {/* Tab 4: Corn Types Management (Edit & Delete — Req 13) */}
+      {activeTab === "types" && (
+        <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] overflow-hidden">
+          <div className="px-4 py-2.5 bg-sky-50/70 dark:bg-sky-950/20 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <span className="text-xs font-extrabold text-[#1e3a5f] dark:text-sky-300 flex items-center gap-1.5">
+              <Tag className="w-3.5 h-3.5" />
+              ভুট্টার ধরন তালিকা ({allCornTypes.length} টি ধরন — ক্রয় / স্টক ইন ড্রপডাউনে স্বয়ংক্রিয়ভাবে দেখায়)
+            </span>
+            <button
+              type="button"
+              onClick={() => setIsCreateProdOpen(true)}
+              className="px-3 py-1 rounded-lg bg-[#1e3a5f] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+            >
+              <Plus className="w-3 h-3" /> নতুন ধরন
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-xs border-collapse">
+              <thead>
+                <tr className="bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold">
+                  <th className="p-3 text-center w-14">ক্র: নং</th>
+                  <th className="p-3">ভুট্টার ধরনের নাম</th>
+                  <th className="p-3 text-center">বস্তা ওজন</th>
+                  <th className="p-3 text-center">স্টক অবস্থা</th>
+                  <th className="p-3 text-right">নির্ধারিত ক্রয় দর</th>
+                  <th className="p-3 text-right">নির্ধারিত বিক্রয় দর</th>
+                  <th className="p-3 text-center w-36">অ্যাকশন</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {allCornTypes.length === 0 ? (
+                  <tr>
+                    <td colSpan={7} className="p-8 text-center text-slate-400 font-bold">
+                      কোনো ভুট্টার ধরন যুক্ত নেই। &quot;+ নতুন ভুট্টার ধরন&quot; বাটনে ক্লিক করে যোগ করুন।
+                    </td>
+                  </tr>
+                ) : (
+                  allCornTypes.map((p, idx) => (
+                    <tr key={p.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+                      <td className="p-3 text-center font-bold text-slate-400">{idx + 1}</td>
+                      <td className="p-3">
+                        <div className="font-bold text-slate-900 dark:text-white">{p.product_name}</div>
+                        <div className="text-[11px] font-mono text-slate-400">{p.product_code}</div>
+                      </td>
+                      <td className="p-3 text-center font-semibold">{p.bag_weight_kg} কেজি</td>
+                      <td className="p-3 text-center">
+                        {p.quantity > 0 ? (
+                          <span className="px-2.5 py-0.5 rounded-full bg-sky-100 text-[#1e3a5f] font-bold text-[11px]">
+                            মজুত: {p.quantity} {p.unit}
+                          </span>
+                        ) : (
+                          <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-500 font-bold text-[11px]">
+                            স্টক ০ (ক্রয় বাকি)
+                          </span>
+                        )}
+                      </td>
+                      <td className="p-3 text-right font-mono font-semibold">{formatBdCurrency(p.cost_price)}</td>
+                      <td className="p-3 text-right font-mono font-bold text-[#1e3a5f] dark:text-sky-400">
+                        {formatBdCurrency(p.sell_price)}
+                      </td>
+                      <td className="p-3">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingProd(p);
+                              setEditName(p.product_name);
+                              setEditCost(String(p.cost_price));
+                              setEditSell(String(p.sell_price));
+                              setEditQty(String(p.quantity));
+                            }}
+                            className="p-1.5 rounded-lg bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 cursor-pointer"
+                            title="সম্পাদনা করুন"
+                          >
+                            <Pencil className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setDeleteCornTarget(p)}
+                            className="p-1.5 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 cursor-pointer"
+                            title="মুছে ফেলুন"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
       {/* Modal 1: Corn Stock-In */}
       {isStockInOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs">
@@ -689,7 +829,7 @@ export default function CornStockPage() {
                   <div className="flex items-center gap-2">
                     <div className="flex-1 min-w-0">
                       <CustomSelect
-                        options={(data?.corn_products || []).map((p) => ({
+                        options={allCornTypes.map((p) => ({
                           value: String(p.id),
                           label: p.product_name,
                           subLabel: `বর্তমান: ${p.quantity} ${p.unit}`,
@@ -697,7 +837,7 @@ export default function CornStockPage() {
                         value={selectedProdId}
                         onChange={(v) => {
                           setSelectedProdId(String(v));
-                          const m = data?.corn_products?.find((p) => String(p.id) === String(v));
+                          const m = allCornTypes.find((p) => String(p.id) === String(v));
                           if (m && m.cost_price > 0) setCostPerUnit(String(m.cost_price));
                         }}
                         placeholder="ভুট্টা নির্বাচন করুন"
@@ -743,8 +883,8 @@ export default function CornStockPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
+              <div className="grid grid-cols-12 gap-2.5">
+                <div className={stockUnit === "mon" || stockUnit === "bag" ? "col-span-4" : "col-span-4"}>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     স্টক একক (Unit) *
                   </label>
@@ -756,19 +896,22 @@ export default function CornStockPage() {
                       { value: "gram", label: "গ্রাম (Gram)" },
                     ]}
                     value={stockUnit}
-                    onChange={(v) => setStockUnit(v as any)}
+                    onChange={(v) => {
+                      setStockUnit(v as any);
+                      if (v !== "mon" && v !== "bag") setStockExtraKg("");
+                    }}
                     placeholder="একক"
                   />
                 </div>
 
-                <div>
+                <div className={stockUnit === "mon" || stockUnit === "bag" ? "col-span-3" : "col-span-4"}>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     পরিমাণ ({stockUnit === "bag" ? "বস্তা" : stockUnit === "mon" ? "মণ" : stockUnit === "kg" ? "কেজি" : "গ্রাম"}) *
                   </label>
                   <input
                     type="number"
                     step="any"
-                    min="0.001"
+                    min="0"
                     required
                     value={stockAmount}
                     onChange={(e) => setStockAmount(e.target.value)}
@@ -776,7 +919,24 @@ export default function CornStockPage() {
                   />
                 </div>
 
-                <div>
+                {(stockUnit === "mon" || stockUnit === "bag") && (
+                  <div className="col-span-2">
+                    <label className="block text-xs font-bold text-amber-700 dark:text-amber-400 mb-1.5">
+                      + কেজি
+                    </label>
+                    <input
+                      type="number"
+                      step="any"
+                      min="0"
+                      placeholder="0"
+                      value={stockExtraKg}
+                      onChange={(e) => setStockExtraKg(e.target.value)}
+                      className="w-full h-[42px] px-2.5 rounded-xl bg-amber-50/40 dark:bg-slate-800 border border-amber-300 dark:border-amber-700 text-xs font-bold text-amber-800"
+                    />
+                  </div>
+                )}
+
+                <div className={stockUnit === "mon" || stockUnit === "bag" ? "col-span-3" : "col-span-4"}>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1.5">
                     প্রতি {stockUnit === "bag" ? "বস্তা" : stockUnit === "mon" ? "মণ" : stockUnit === "kg" ? "কেজি" : "গ্রাম"} দর (৳) *
                   </label>
@@ -1037,6 +1197,16 @@ export default function CornStockPage() {
           setSelectedSupplierId(String(created.id));
           loadData();
         }}
+      />
+
+      {/* Delete Corn Type Confirm Modal */}
+      <DeleteConfirmModal
+        isOpen={Boolean(deleteCornTarget)}
+        onClose={() => setDeleteCornTarget(null)}
+        onConfirm={handleDeleteCornType}
+        title="ভুট্টার ধরন মুছে ফেলুন"
+        itemName={deleteCornTarget?.product_name || ""}
+        isLoading={deletingCorn}
       />
     </div>
   );

@@ -3,6 +3,7 @@ import prisma from "@/lib/prisma";
 import { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/auth";
 import { recordActivity } from "@/lib/audit-service";
+import { isPublicCustomerRecord } from "@/lib/public-customer-service";
 
 export const dynamic = "force-dynamic";
 
@@ -66,6 +67,7 @@ export async function GET(req: NextRequest) {
     const dateStr = searchParams.get("date") || todayStr;
 
     const [y, m, d] = dateStr.split("-").map(Number);
+    const utcDate = new Date(Date.UTC(y, m - 1, d, 0, 0, 0, 0));
     const startDate = new Date(y, m - 1, d, 0, 0, 0, 0);
     const endDate = new Date(y, m - 1, d, 23, 59, 59, 999);
     const weekdayBn = getWeekdayBn(dateStr);
@@ -89,12 +91,22 @@ export async function GET(req: NextRequest) {
       prisma.orders.findMany({
         where: {
           OR: [
+            { invoice_date: utcDate },
             { invoice_date: { gte: startDate, lte: endDate } },
             { invoice_date: null, created_at: { gte: startDate, lte: endDate } },
           ],
         },
         include: {
-          customers: { select: { id: true, customer_name: true, previous_due_amount: true } },
+          customers: {
+            select: {
+              id: true,
+              customer_id: true,
+              customer_name: true,
+              mobile: true,
+              previous_due_amount: true,
+              customer_status: true,
+            },
+          },
           order_details: {
             include: {
               products: {
@@ -119,7 +131,16 @@ export async function GET(req: NextRequest) {
           ],
         },
         include: {
-          customers: { select: { id: true, customer_name: true, previous_due_amount: true } },
+          customers: {
+            select: {
+              id: true,
+              customer_id: true,
+              customer_name: true,
+              mobile: true,
+              previous_due_amount: true,
+              customer_status: true,
+            },
+          },
         },
         orderBy: { id: "asc" },
       }),
@@ -151,6 +172,7 @@ export async function GET(req: NextRequest) {
       prisma.customers.findMany({
         select: {
           id: true,
+          customer_id: true,
           customer_name: true,
           mobile: true,
           previous_due_amount: true,
@@ -164,10 +186,10 @@ export async function GET(req: NextRequest) {
         select: { id: true, type_name: true },
         orderBy: { id: "asc" },
       }),
-      // History aggregation queries (last 90 days)
-      prisma.orders.findMany({
-        where: { created_at: { gte: historyStart } },
-        select: { invoice_date: true, created_at: true, paid_amount: true },
+      // History aggregation queries (last 90 days — strictly checkout cash from ORDER ledger to avoid double-counting FIFO due collections!)
+      prisma.party_ledger_entries.findMany({
+        where: { party_type: "CUSTOMER", reference_type: "ORDER", created_at: { gte: historyStart } },
+        select: { date: true, created_at: true, credit: true },
       }),
       prisma.customer_payment_details.findMany({
         where: { created_at: { gte: historyStart } },
@@ -183,6 +205,80 @@ export async function GET(req: NextRequest) {
       }),
     ]);
 
+    // Dynamically reconstruct exact running balances anchored to each customer's LIVE profile due!
+    const involvedCustomerIds = new Set<bigint>();
+    const liveProfileDueMap = new Map<number, number>();
+    for (const cp of customerPayments) {
+      if (cp.customer_id) {
+        involvedCustomerIds.add(cp.customer_id);
+        liveProfileDueMap.set(
+          Number(cp.customer_id),
+          Number(Math.max(0, parseFloat(cp.customers?.previous_due_amount || "0") || 0).toFixed(2))
+        );
+      }
+    }
+    for (const o of orders) {
+      if (o.customer_id) {
+        involvedCustomerIds.add(o.customer_id);
+        liveProfileDueMap.set(
+          Number(o.customer_id),
+          Number(Math.max(0, parseFloat(o.customers?.previous_due_amount || "0") || 0).toFixed(2))
+        );
+      }
+    }
+
+    const ledgerBalanceMap = new Map<string, { beforeBal: number; afterBal: number; debit: number; credit: number }>();
+    const orderCheckoutPaidMap = new Map<number, number>();
+    if (involvedCustomerIds.size > 0) {
+      const ledgerRows = await prisma.party_ledger_entries.findMany({
+        where: {
+          party_type: "CUSTOMER",
+          customer_id: { in: Array.from(involvedCustomerIds) },
+        },
+        orderBy: { id: "desc" },
+        select: {
+          id: true,
+          customer_id: true,
+          reference_type: true,
+          reference_id: true,
+          debit: true,
+          credit: true,
+        },
+      });
+
+      const byCustomer = new Map<number, typeof ledgerRows>();
+      for (const row of ledgerRows) {
+        if (!row.customer_id) continue;
+        const cid = Number(row.customer_id);
+        const list = byCustomer.get(cid) || [];
+        list.push(row);
+        byCustomer.set(cid, list);
+        if (row.reference_type === "ORDER" && row.reference_id) {
+          orderCheckoutPaidMap.set(
+            Number(row.reference_id),
+            Number(parseFloat(String(row.credit || "0")) || 0)
+          );
+        }
+      }
+
+      for (const [cid, rowsDesc] of byCustomer.entries()) {
+        let runningAfter = liveProfileDueMap.get(cid) ?? 0;
+        for (const r of rowsDesc) {
+          const debit = Number(parseFloat(String(r.debit || "0")) || 0);
+          const credit = Number(parseFloat(String(r.credit || "0")) || 0);
+          const afterBal = Number(Math.max(0, runningAfter).toFixed(2));
+          const beforeBal = Number(Math.max(0, runningAfter - (debit - credit)).toFixed(2));
+          if (r.reference_type && r.reference_id) {
+            const key = `${cid}:${r.reference_type}:${Number(r.reference_id)}`;
+            if (!ledgerBalanceMap.has(key)) {
+              ledgerBalanceMap.set(key, { beforeBal, afterBal, debit, credit });
+            }
+          }
+          runningAfter = beforeBal;
+        }
+      }
+    }
+
     // Unified Daily Collection Entries: Category | Name | Collection Amount | Expense Amount
     interface DailyEntry {
       id: string;
@@ -195,26 +291,43 @@ export async function GET(req: NextRequest) {
       note: string;
       payment_method: string;
       amount: number;
+      bill_amount: number | null;
+      discount_amount: number;
       expense_amount: number;
       previous_due: number | null;
       remaining_due: number | null;
+      current_profile_due: number | null;
+      is_public_customer: boolean;
       customer_id: number | null;
       expense_type_id: number | null;
       ref_no: string;
+      created_at: string | null;
+      sort_ts: number;
     }
 
-    const entries: DailyEntry[] = [];
+    const collectionEntries: DailyEntry[] = [];
+    const expenseEntries: DailyEntry[] = [];
     let totalEggSaleAmount = 0;
     let totalEggCash = 0;
 
-    // 1. Customer Due Collections (Editable & Deletable!)
+    // 1. Customer Due Collections (Dynamically synced with live Customer Profile ledger!)
     for (const cp of customerPayments) {
       const amt = parseFloat(cp.paid_amount || "0") || 0;
       if (amt <= 0) continue;
+      const disc = parseFloat(cp.discount_amount || "0") || 0;
+      const totalDeduct = Number((amt + disc).toFixed(2));
       const { category, cleanNote } = parseCategoryFromTrx(cp.transaction_id);
-      const prevDue = parseFloat(cp.previous_due_amount || "0") || 0;
-      const remDue = parseFloat(cp.due_amount || "0") || 0;
-      entries.push({
+      const cid = Number(cp.customer_id);
+      const isPub = cp.customers ? isPublicCustomerRecord(cp.customers) : false;
+      const liveDue = liveProfileDueMap.get(cid) ?? 0;
+      const dyn = ledgerBalanceMap.get(`${cid}:DUE_COLLECTION:${Number(cp.id)}`);
+
+      const remDue = dyn ? dyn.afterBal : liveDue;
+      const prevDue = dyn
+        ? dyn.beforeBal
+        : Number((remDue + totalDeduct).toFixed(2));
+
+      collectionEntries.push({
         id: `due-${cp.id}`,
         raw_id: Number(cp.id),
         entry_type: "DUE_COLLECTION",
@@ -225,21 +338,42 @@ export async function GET(req: NextRequest) {
         note: cleanNote,
         payment_method: cp.payment_method || "Cash",
         amount: Number(amt.toFixed(2)),
+        bill_amount: null,
+        discount_amount: Number(disc.toFixed(2)),
         expense_amount: 0,
         previous_due: Number(prevDue.toFixed(2)),
         remaining_due: Number(remDue.toFixed(2)),
-        customer_id: Number(cp.customer_id),
+        current_profile_due: liveDue,
+        is_public_customer: isPub,
+        customer_id: cid,
         expense_type_id: null,
         ref_no: `COL-${cp.id}`,
+        created_at: cp.created_at ? new Date(cp.created_at).toISOString() : null,
+        sort_ts: cp.created_at ? new Date(cp.created_at).getTime() : 0,
       });
     }
 
-    // 2. Same-day Sales (Orders with paid_amount > 0 or Egg Sales)
+    // 2. Same-day Sales (Strictly checkout cash paid — prevents double-counting dues later paid via DUE_COLLECTION!)
     for (const o of orders) {
       const custName = o.customers?.customer_name || "নগদ কাস্টমার";
-      const paid = Number(o.paid_amount || 0);
-      const due = Number(o.due_amount || 0);
-      const prevDue = Number(o.previous_due_amount || 0);
+      const isPub = o.customers ? isPublicCustomerRecord(o.customers) : false;
+      const netPayable = Math.max(
+        0,
+        Number(
+          (
+            Number(o.sub_total || 0) +
+            Number(o.delivery_charge || 0) -
+            Number(o.discount_amount || 0) -
+            Number(o.return_adjustment_amount || 0)
+          ).toFixed(2)
+        )
+      );
+      const ledgerCheckoutPaid = orderCheckoutPaidMap.get(Number(o.id));
+      const paid =
+        ledgerCheckoutPaid !== undefined
+          ? Math.max(0, ledgerCheckoutPaid)
+          : Number(o.paid_amount || 0);
+      const orderDue = Number(o.due_amount || 0);
       const payMethod = o.order_payment_details?.[0]?.payment_method || "Cash";
       const category = detectOrderCategory(o.order_details);
 
@@ -257,7 +391,25 @@ export async function GET(req: NextRequest) {
       }
 
       if (paid > 0) {
-        entries.push({
+        const cid = o.customer_id ? Number(o.customer_id) : null;
+        const liveDue = cid ? (liveProfileDueMap.get(cid) ?? 0) : null;
+        const dyn = cid ? ledgerBalanceMap.get(`${cid}:ORDER:${Number(o.id)}`) : undefined;
+
+        let prevDueVal: number | null = null;
+        let remDueVal: number | null = null;
+        if (isPub) {
+          // Public Customer counter sale is standalone: show bill -> paid -> this memo due
+          prevDueVal = null;
+          remDueVal = Number(Math.max(0, orderDue).toFixed(2));
+        } else if (dyn) {
+          prevDueVal = dyn.beforeBal;
+          remDueVal = dyn.afterBal;
+        } else if (liveDue !== null) {
+          remDueVal = liveDue;
+          prevDueVal = Number(Math.max(0, liveDue - Math.max(0, netPayable - paid)).toFixed(2));
+        }
+
+        collectionEntries.push({
           id: `sale-${o.id}`,
           raw_id: Number(o.id),
           entry_type: "CASH_SALE",
@@ -268,12 +420,18 @@ export async function GET(req: NextRequest) {
           note: `মেমো #${o.order_no || o.id}`,
           payment_method: payMethod,
           amount: Number(paid.toFixed(2)),
+          bill_amount: netPayable,
+          discount_amount: 0,
           expense_amount: 0,
-          previous_due: prevDue > 0 ? Number(prevDue.toFixed(2)) : null,
-          remaining_due: due > 0 ? Number(due.toFixed(2)) : 0,
-          customer_id: o.customer_id ? Number(o.customer_id) : null,
+          previous_due: prevDueVal,
+          remaining_due: remDueVal,
+          current_profile_due: liveDue,
+          is_public_customer: isPub,
+          customer_id: cid,
           expense_type_id: null,
           ref_no: o.order_no || `#${o.id}`,
+          created_at: o.created_at ? new Date(o.created_at).toISOString() : null,
+          sort_ts: o.created_at ? new Date(o.created_at).getTime() : 0,
         });
       }
     }
@@ -281,7 +439,7 @@ export async function GET(req: NextRequest) {
     // 3. Standalone Vehicle Trip Fares & Direct Trip Costs
     for (const tr of vehicleTrips) {
       if (!tr.order_id && tr.charge_paid_by !== "OFFICE" && Number(tr.collected_amount || 0) > 0) {
-        entries.push({
+        collectionEntries.push({
           id: `trip-fare-${tr.id}`,
           raw_id: Number(tr.id),
           entry_type: "VEHICLE_FARE",
@@ -292,12 +450,18 @@ export async function GET(req: NextRequest) {
           note: `${tr.vehicles?.vehicle_no || ""} • ${tr.trip_no}`,
           payment_method: "Cash",
           amount: Number(Number(tr.collected_amount).toFixed(2)),
+          bill_amount: null,
+          discount_amount: 0,
           expense_amount: 0,
           previous_due: null,
           remaining_due: null,
+          current_profile_due: null,
+          is_public_customer: false,
           customer_id: tr.customer_id ? Number(tr.customer_id) : null,
           expense_type_id: null,
           ref_no: tr.trip_no,
+          created_at: tr.created_at ? new Date(tr.created_at).toISOString() : null,
+          sort_ts: tr.created_at ? new Date(tr.created_at).getTime() : 0,
         });
       }
 
@@ -307,7 +471,7 @@ export async function GET(req: NextRequest) {
         Number(tr.fuel_cost || 0) +
         Number(tr.toll_other_cost || 0);
       if (tripCost > 0) {
-        entries.push({
+        expenseEntries.push({
           id: `trip-exp-${tr.id}`,
           raw_id: Number(tr.id),
           entry_type: "TRIP_EXPENSE",
@@ -318,12 +482,18 @@ export async function GET(req: NextRequest) {
           note: `লোডার: ${tr.loader_names || "—"} • ${tr.destination}`,
           payment_method: "Cash",
           amount: 0,
+          bill_amount: null,
+          discount_amount: 0,
           expense_amount: Number(tripCost.toFixed(2)),
           previous_due: null,
           remaining_due: null,
+          current_profile_due: null,
+          is_public_customer: false,
           customer_id: null,
           expense_type_id: null,
           ref_no: tr.trip_no,
+          created_at: tr.created_at ? new Date(tr.created_at).toISOString() : null,
+          sort_ts: tr.created_at ? new Date(tr.created_at).getTime() : 0,
         });
       }
     }
@@ -332,7 +502,7 @@ export async function GET(req: NextRequest) {
     for (const ex of expenses) {
       const amt = Number(ex.expense_amount || 0);
       if (amt <= 0) continue;
-      entries.push({
+      expenseEntries.push({
         id: `exp-${ex.id}`,
         raw_id: Number(ex.id),
         entry_type: "GENERAL_EXPENSE",
@@ -343,12 +513,18 @@ export async function GET(req: NextRequest) {
         note: "",
         payment_method: "Cash",
         amount: 0,
+        bill_amount: null,
+        discount_amount: 0,
         expense_amount: Number(amt.toFixed(2)),
         previous_due: null,
         remaining_due: null,
+        current_profile_due: null,
+        is_public_customer: false,
         customer_id: null,
         expense_type_id: Number(ex.expense_type_id),
         ref_no: `EXP-${ex.id}`,
+        created_at: ex.created_at ? new Date(ex.created_at).toISOString() : null,
+        sort_ts: ex.created_at ? new Date(ex.created_at).getTime() : 0,
       });
     }
 
@@ -356,7 +532,7 @@ export async function GET(req: NextRequest) {
     for (const vx of vehicleExpenses) {
       const amt = Number(vx.amount || 0);
       if (amt <= 0) continue;
-      entries.push({
+      expenseEntries.push({
         id: `vexp-${vx.id}`,
         raw_id: Number(vx.id),
         entry_type: "VEHICLE_EXPENSE",
@@ -367,14 +543,25 @@ export async function GET(req: NextRequest) {
         note: vx.note || vx.expense_category || "",
         payment_method: vx.payment_method || "Cash",
         amount: 0,
+        bill_amount: null,
+        discount_amount: 0,
         expense_amount: Number(amt.toFixed(2)),
         previous_due: null,
         remaining_due: null,
+        current_profile_due: null,
+        is_public_customer: false,
         customer_id: null,
         expense_type_id: null,
         ref_no: vx.expense_no,
+        created_at: vx.created_at ? new Date(vx.created_at).toISOString() : null,
+        sort_ts: vx.created_at ? new Date(vx.created_at).getTime() : 0,
       });
     }
+
+    // Sort collections chronologically (so running due flows cleanly in exact time order!), then expenses chronologically
+    collectionEntries.sort((a, b) => a.sort_ts - b.sort_ts);
+    expenseEntries.sort((a, b) => a.sort_ts - b.sort_ts);
+    const entries: DailyEntry[] = [...collectionEntries, ...expenseEntries];
 
     const totalCollections = entries.reduce((s, e) => s + e.amount, 0);
     const totalExpenses = entries.reduce((s, e) => s + e.expense_amount, 0);
@@ -403,9 +590,9 @@ export async function GET(req: NextRequest) {
     };
 
     for (const ro of recentOrders) {
-      const paid = Number(ro.paid_amount || 0);
+      const paid = Number(parseFloat(String(ro.credit || "0")) || 0);
       if (paid <= 0) continue;
-      const rec = touchHistory(toLocalDateStr(ro.invoice_date || ro.created_at));
+      const rec = touchHistory(toLocalDateStr(ro.date || ro.created_at));
       if (rec) {
         rec.total_collection += paid;
         rec.entry_count += 1;
@@ -464,13 +651,15 @@ export async function GET(req: NextRequest) {
           total_expenses: Number(totalExpenses.toFixed(2)),
           net_cash_in_hand: Number(netCashInHand.toFixed(2)),
         },
-        customers: customers.map((c) => ({
-          id: Number(c.id),
-          name: c.customer_name,
-          mobile: c.mobile,
-          due: parseFloat(c.previous_due_amount || "0") || 0,
-          customer_status: c.customer_status || "ACTIVE",
-        })),
+        customers: customers
+          .filter((c) => !isPublicCustomerRecord(c))
+          .map((c) => ({
+            id: Number(c.id),
+            name: c.customer_name,
+            mobile: c.mobile,
+            due: parseFloat(c.previous_due_amount || "0") || 0,
+            customer_status: c.customer_status || "ACTIVE",
+          })),
         expense_types: expenseTypes.map((et) => ({
           id: Number(et.id),
           type_name: et.type_name,
@@ -515,20 +704,22 @@ export async function PUT(req: NextRequest) {
         if (!existing) throw new Error("কালেকশন রেকর্ড পাওয়া যায়নি");
 
         const oldPaid = parseFloat(existing.paid_amount || "0") || 0;
+        const oldDisc = parseFloat(existing.discount_amount || "0") || 0;
         const prevDueAtPayment = parseFloat(existing.previous_due_amount || "0") || 0;
         const delta = Number((newPaid - oldPaid).toFixed(2));
 
+        let updatedCustDue = 0;
         const cust = await tx.customers.findUnique({ where: { id: existing.customer_id } });
         if (cust) {
           const curCustDue = parseFloat(cust.previous_due_amount || "0") || 0;
-          const updatedCustDue = Number(Math.max(0, curCustDue - delta).toFixed(2));
+          updatedCustDue = Number(Math.max(0, curCustDue - delta).toFixed(2));
           await tx.customers.update({
             where: { id: cust.id },
             data: { previous_due_amount: String(updatedCustDue) },
           });
         }
 
-        const updatedDueAfter = Number(Math.max(0, prevDueAtPayment - newPaid).toFixed(2));
+        const updatedDueAfter = Number(Math.max(0, prevDueAtPayment - (newPaid + oldDisc)).toFixed(2));
         const storedTrx = `[CAT:${newCategory}]${newNote ? ` ${newNote}` : ""}`.slice(0, 250);
 
         await tx.customer_payment_details.update({
@@ -542,12 +733,12 @@ export async function PUT(req: NextRequest) {
           },
         });
 
-        // Sync party_ledger_entries
+        // Sync party_ledger_entries with total deduction (paid + existing discount)
         await tx.party_ledger_entries.updateMany({
           where: { reference_type: "DUE_COLLECTION", reference_id: paymentId },
           data: {
-            credit: new Prisma.Decimal(newPaid.toFixed(2)),
-            balance: new Prisma.Decimal(updatedDueAfter.toFixed(2)),
+            credit: new Prisma.Decimal((newPaid + oldDisc).toFixed(2)),
+            balance: new Prisma.Decimal(updatedCustDue.toFixed(2)),
             note: `[CAT:${newCategory}] | বকেয়া আদায় (${newMethod})${newNote ? ` | ${newNote}` : ""}`,
           },
         });

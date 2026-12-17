@@ -6,6 +6,7 @@ import { createPortal } from "react-dom";
 import { Printer, X, Truck, MapPin, User, Phone } from "lucide-react";
 import { BRAND } from "@/lib/brand";
 import { formatUnitBangla } from "@/lib/tiles-calculator";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface ChallanItem {
   id: number;
@@ -239,6 +240,13 @@ export function ChallanPrintReceipt({ challan, onClose }: ChallanPrintProps) {
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
+              <SharePrintButton
+                title={`ডেলিভারি চালান — ${challan.challan_no}`}
+                text={`${BRAND.COMPANY_NAME_BN} (${BRAND.COMPANY_NAME_EN})\nডেলিভারি চালান: ${challan.challan_no}\nমেমো নং: ${challan.order_no}\nকাস্টমার: ${challan.customer_name || "নগদ/খুচরা কাস্টমার"}${challan.driver_name ? `\nড্রাইভার: ${challan.driver_name}` : ""}`}
+                label="শেয়ার"
+                variant="ghost"
+                size="sm"
+              />
               <button
                 type="button"
                 onClick={() => window.print()}

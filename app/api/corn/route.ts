@@ -202,11 +202,14 @@ export async function GET() {
         purchase_payable_amount: parseFloat(s.purchase_payable_amount || "0") || 0,
       }));
 
+    const stockedCornProducts = cornProducts.filter((p) => p.quantity > 0);
+
     return NextResponse.json({
       status: "success",
       data: {
         summary: {
-          total_products: cornProducts.length,
+          total_products: stockedCornProducts.length,
+          total_corn_types: cornProducts.length,
           total_stock_bags: Number(totalStockBags.toFixed(2)),
           total_stock_kg: Number(totalStockKg.toFixed(2)),
           total_stock_mon: Number((totalStockKg / 40).toFixed(2)),
@@ -215,6 +218,8 @@ export async function GET() {
           total_sold_amount: Number(totalSoldAmount.toFixed(2)),
         },
         corn_products: cornProducts,
+        stocked_corn_products: stockedCornProducts,
+        corn_types: cornProducts,
         purchase_history: purchaseHistory,
         sales_history: salesHistory,
         suppliers,
@@ -306,15 +311,16 @@ export async function POST(req: NextRequest) {
       });
     }
 
-    // Option B: Corn Stock-In Purchase (Cash / Supplier Credit — No Exchange)
-    const rawAmount = parseFloat(String(amount || "0"));
+    // Option B: Corn Stock-In Purchase (Cash / Supplier Credit — No Exchange; supports compound মণ+কেজি / বস্তা+কেজি)
+    const rawAmount = parseFloat(String(amount || "0")) || 0;
+    const extraKgNum = Math.max(0, parseFloat(String(body.extra_kg || "0")) || 0);
     if (!supplier_id) {
       return NextResponse.json({ status: "fail", message: "সরবরাহকারী নির্বাচন করুন" }, { status: 400 });
     }
     if (!product_id) {
       return NextResponse.json({ status: "fail", message: "ভুট্টা পণ্য নির্বাচন করুন" }, { status: 400 });
     }
-    if (isNaN(rawAmount) || rawAmount <= 0) {
+    if (rawAmount <= 0 && extraKgNum <= 0) {
       return NextResponse.json({ status: "fail", message: "সঠিক পরিমাণ লিখুন" }, { status: 400 });
     }
 
@@ -342,25 +348,37 @@ export async function POST(req: NextRequest) {
       const isBagStock = dbUnitBangla === "বস্তা";
 
       let effQty = rawAmount;
+      let billUnits = rawAmount;
       if (isBagStock) {
         if (unitLower === "mon" || unitLower === "maund" || unitLower === "মণ") {
-          effQty = Number(((rawAmount * 40) / bagWeight).toFixed(3));
+          const totalKg = rawAmount * 40 + extraKgNum;
+          effQty = Number((totalKg / bagWeight).toFixed(4));
+          billUnits = totalKg / 40;
         } else if (unitLower === "kg" || unitLower === "কেজি") {
-          effQty = Number((rawAmount / bagWeight).toFixed(3));
+          effQty = Number((rawAmount / bagWeight).toFixed(4));
+          billUnits = rawAmount;
         } else if (unitLower === "gram" || unitLower === "গ্রাম" || unitLower === "gm") {
-          effQty = Number((rawAmount / 1000 / bagWeight).toFixed(3));
+          effQty = Number((rawAmount / 1000 / bagWeight).toFixed(4));
+          billUnits = rawAmount;
+        } else {
+          const totalKg = rawAmount * bagWeight + extraKgNum;
+          effQty = Number((totalKg / bagWeight).toFixed(4));
+          billUnits = effQty;
         }
       } else {
         if (unitLower === "mon" || unitLower === "maund" || unitLower === "মণ") {
-          effQty = rawAmount * 40;
+          effQty = rawAmount * 40 + extraKgNum;
+          billUnits = effQty / 40;
         } else if (unitLower === "bag" || unitLower === "বস্তা") {
-          effQty = rawAmount * bagWeight;
+          effQty = rawAmount * bagWeight + extraKgNum;
+          billUnits = effQty / bagWeight;
         } else if (unitLower === "gram" || unitLower === "গ্রাম" || unitLower === "gm") {
           effQty = rawAmount / 1000;
+          billUnits = rawAmount;
         }
       }
 
-      const lineTotal = Number((rawAmount * inputCost).toFixed(2));
+      const lineTotal = Number((billUnits * inputCost).toFixed(2));
       const effUnitCost = effQty > 0 ? Number((lineTotal / effQty).toFixed(2)) : inputCost;
       const dueAmount = Math.max(0, Number((lineTotal - cashPaid).toFixed(2)));
       const purchaseCode = `CORN-${purDate.toISOString().slice(0, 10).replace(/-/g, "")}-${Math.floor(1000 + Math.random() * 9000)}`;
@@ -539,6 +557,51 @@ export async function PUT(req: NextRequest) {
   } catch (error: any) {
     return NextResponse.json(
       { status: "fail", message: error?.message || "আপডেট ব্যর্থ হয়েছে" },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: NextRequest) {
+  try {
+    const authResult = await requireAuth(req);
+    if (authResult.errorResponse) return authResult.errorResponse;
+
+    const { searchParams } = new URL(req.url);
+    const id = searchParams.get("id");
+    if (!id) {
+      return NextResponse.json({ status: "fail", message: "ভুট্টার ধরন আইডি আবশ্যক" }, { status: 400 });
+    }
+
+    const prodId = BigInt(id);
+    const existing = await prisma.products.findUnique({ where: { id: prodId } });
+    if (!existing) {
+      return NextResponse.json({ status: "fail", message: "ভুট্টার ধরন খুঁজে পাওয়া যায়নি" }, { status: 404 });
+    }
+
+    const [purchaseCount, orderCount, movementCount] = await Promise.all([
+      prisma.purchase_order_details.count({ where: { product_id: prodId } }),
+      prisma.order_details.count({ where: { product_id: prodId } }),
+      prisma.stock_movements.count({ where: { product_id: prodId } }),
+    ]);
+
+    if (purchaseCount > 0 || orderCount > 0 || movementCount > 0) {
+      await prisma.products.update({
+        where: { id: prodId },
+        data: { status: "deleted", quantity: "0" },
+      });
+    } else {
+      await prisma.products.delete({ where: { id: prodId } });
+    }
+
+    return NextResponse.json({
+      status: "success",
+      message: `"${existing.product_name}" ভুট্টার ধরন সফলভাবে মুছে ফেলা হয়েছে!`,
+    });
+  } catch (error: any) {
+    console.error("Corn DELETE Error:", error);
+    return NextResponse.json(
+      { status: "fail", message: error?.message || "মুছে ফেলা যায়নি" },
       { status: 500 }
     );
   }

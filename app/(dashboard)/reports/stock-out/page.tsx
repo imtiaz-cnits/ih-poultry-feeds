@@ -20,6 +20,7 @@ import Link from "next/link";
 import { exportReportToPdf } from "@/lib/pdf-export";
 import { formatBdCurrency } from "@/lib/utils";
 import { Pagination , PageSkeleton } from "@/components/ui";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface ProductItem {
   id: number;
@@ -186,6 +187,14 @@ export default function StockOutReportPage() {
             <Plus className="w-4 h-4" />
             <span>Create Purchase Order</span>
           </Link>
+
+          <SharePrintButton
+            title="স্টক আউট / নিম্ন স্টক রিপোর্ট — মেসার্স ইমাম হাসমী"
+            text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nস্টক আউট রিপোর্ট\nস্টক শূন্য পণ্য: ${summary?.out_of_stock_count || 0} টি`}
+            label="শেয়ার"
+            variant="outline"
+            size="md"
+          />
 
           <button
             onClick={() => window.print()}

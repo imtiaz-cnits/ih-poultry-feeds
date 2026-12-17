@@ -7,6 +7,7 @@ import {
   reverseEggCollection,
 } from "@/lib/egg-service";
 import { recordActivity } from "@/lib/audit-service";
+import { calcCompoundEggPieces, formatEggsTrayPcs } from "@/lib/unit-calculator";
 
 export const dynamic = "force-dynamic";
 
@@ -43,21 +44,26 @@ export async function POST(req: NextRequest) {
       product_id,
       total_collected,
       quantity_pieces,
+      extra_pieces = 0,
       unit = "piece",
+      items,
       date,
       note,
       flock_id,
     } = body;
 
-    const rawQty = Number(quantity_pieces ?? total_collected ?? 0);
-    const unitLower = String(unit || "piece").toLowerCase();
-    let totalPieces = Math.floor(rawQty);
-    if (unitLower === "hali" || unitLower === "হালি") {
-      totalPieces = Math.round(rawQty * 4);
-    } else if (unitLower === "tray" || unitLower === "khacha" || unitLower === "খাঁচা") {
-      totalPieces = Math.round(rawQty * 30);
-    } else if (unitLower === "dozen" || unitLower === "ডজন") {
-      totalPieces = Math.round(rawQty * 12);
+    let totalPieces = 0;
+    if (Array.isArray(items) && items.length > 0) {
+      for (const line of items) {
+        totalPieces += calcCompoundEggPieces(
+          Number(line.qty || 0),
+          String(line.unit || "piece"),
+          Number(line.extra_pieces || 0)
+        );
+      }
+    } else {
+      const rawQty = Number(quantity_pieces ?? total_collected ?? 0);
+      totalPieces = calcCompoundEggPieces(rawQty, String(unit || "piece"), Number(extra_pieces || 0));
     }
 
     if (!totalPieces || totalPieces <= 0) {
@@ -82,13 +88,13 @@ export async function POST(req: NextRequest) {
         userId: authResult.user.id,
         action: "CREATE",
         module: "Poultry & Egg",
-        description: `Collected ${totalPieces} eggs into unified egg stock (New Total: ${result.totalPieces} pcs)`,
+        description: `Collected ${totalPieces} eggs (${formatEggsTrayPcs(totalPieces)}) into unified egg stock (New Total: ${result.totalPieces} pcs)`,
       });
     } catch {}
 
     return NextResponse.json({
       status: "success",
-      message: `${totalPieces.toLocaleString("en-US")} টি ডিম মোট স্টকে সফলভাবে যোগ হয়েছে! (মোট মজুত: ${result.totalPieces.toLocaleString("en-US")} পিস)`,
+      message: `${formatEggsTrayPcs(totalPieces)} (${totalPieces.toLocaleString("en-US")} পিস) ডিম স্টকে সফলভাবে যোগ হয়েছে! (মোট মজুত: ${formatEggsTrayPcs(result.totalPieces)})`,
       data: result,
     });
   } catch (error: any) {

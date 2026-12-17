@@ -33,6 +33,7 @@ import { CustomSelect, Pagination , PageSkeleton } from "@/components/ui";
 import { CustomDatePicker } from "@/components/ui/date-picker";
 import { formatBoxAndPcs, formatTileOrItemQty, parseBoxAndPcs } from "@/lib/tiles-calculator";
 import { useToast } from "@/components/ui/toast";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface ReturnItem {
   id: number;
@@ -1641,6 +1642,13 @@ function PurchaseReturnsManagementContent() {
                     </h3>
                   </div>
                   <div className="flex items-center gap-2">
+                    <SharePrintButton
+                      title={`ক্রয় ফেরত ভাউচার #RET${String(selectedReturnForPrint.id).padStart(5, "0")}`}
+                      text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nক্রয় ফেরত ভাউচার: #RET${String(selectedReturnForPrint.id).padStart(5, "0")}\nপরিমাণ: ${formatBdCurrency(selectedReturnForPrint.amount || 0)}`}
+                      label="শেয়ার"
+                      variant="ghost"
+                      size="sm"
+                    />
                     <button
                       type="button"
                       onClick={() => window.print()}

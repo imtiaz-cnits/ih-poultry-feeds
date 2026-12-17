@@ -15,7 +15,9 @@ import {
   Layers,
 } from "lucide-react";
 import { formatBdCurrency } from "@/lib/utils";
+import { calcCompoundEggPieces, formatEggsTrayPcs } from "@/lib/unit-calculator";
 import { CustomDatePicker, CustomSelect, useToast, PageSkeleton } from "@/components/ui";
+import { Trash2 } from "lucide-react";
 
 interface UnifiedEggStock {
   product_id: number;
@@ -48,20 +50,23 @@ export default function StockEggsPage() {
   const [stock, setStock] = useState<UnifiedEggStock | null>(null);
   const [gradeProducts, setGradeProducts] = useState<GradeEggStock[]>([]);
 
-  // Collect Eggs Modal State
+  // Collect Eggs Modal State (Supports compound খাঁচা + পিস and multi-unit lines)
   const [isCollectOpen, setIsCollectOpen] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [collectProductId, setCollectProductId] = useState<string>("");
-  const [collectUnit, setCollectUnit] = useState<"piece" | "hali" | "tray">("piece");
-  const [collectQty, setCollectQty] = useState<string>("");
+  const [collectLines, setCollectLines] = useState<
+    Array<{ unit: "tray" | "hali" | "dozen" | "piece"; qty: string; extra_pieces: string }>
+  >([{ unit: "tray", qty: "", extra_pieces: "" }]);
   const [collectDate, setCollectDate] = useState<string>(new Date().toISOString().split("T")[0]);
   const [collectNote, setCollectNote] = useState<string>("");
 
-  // Adjust Stock Modal State
+  // Adjust Stock Modal State (Compound খাঁচা + পিস synced with total pieces)
   const [isAdjustOpen, setIsAdjustOpen] = useState(false);
   const [adjusting, setAdjusting] = useState(false);
   const [adjustProductId, setAdjustProductId] = useState<string>("");
   const [adjustProductName, setAdjustProductName] = useState<string>("ডিম");
+  const [adjustTrays, setAdjustTrays] = useState<string>("0");
+  const [adjustExtraPcs, setAdjustExtraPcs] = useState<string>("0");
   const [adjustPieces, setAdjustPieces] = useState<string>("0");
   const [adjustSellPrice, setAdjustSellPrice] = useState<string>("12");
   const [adjustNote, setAdjustNote] = useState<string>("");
@@ -123,12 +128,16 @@ export default function StockEggsPage() {
       : currentPieces * (stock?.sell_price || 12);
   const currentSellPrice = currentPieces > 0 ? totalEggStockValue / currentPieces : stock?.sell_price || 12;
 
-  const incomingPiecesPreview = (() => {
-    const num = parseFloat(collectQty || "0") || 0;
-    if (collectUnit === "hali") return Math.round(num * 4);
-    if (collectUnit === "tray") return Math.round(num * 30);
-    return Math.round(num);
-  })();
+  const incomingPiecesPreview = collectLines.reduce(
+    (sum, line) =>
+      sum +
+      calcCompoundEggPieces(
+        parseFloat(line.qty || "0") || 0,
+        line.unit,
+        parseFloat(line.extra_pieces || "0") || 0
+      ),
+    0
+  );
 
   const handleOpenCollect = (prodId?: number) => {
     const targetId = prodId
@@ -137,8 +146,7 @@ export default function StockEggsPage() {
       ? String(gradeProducts[0].id)
       : "";
     setCollectProductId(targetId);
-    setCollectUnit("piece");
-    setCollectQty("");
+    setCollectLines([{ unit: "tray", qty: "", extra_pieces: "" }]);
     setCollectDate(new Date().toISOString().split("T")[0]);
     setCollectNote("");
     setIsCollectOpen(true);
@@ -153,13 +161,20 @@ export default function StockEggsPage() {
 
     try {
       setSubmitting(true);
+      const payloadItems = collectLines
+        .map((l) => ({
+          qty: parseFloat(l.qty || "0") || 0,
+          unit: l.unit,
+          extra_pieces: l.unit === "piece" ? 0 : Math.round(parseFloat(l.extra_pieces || "0") || 0),
+        }))
+        .filter((l) => calcCompoundEggPieces(l.qty, l.unit, l.extra_pieces) > 0);
+
       const res = await fetch("/api/egg/collections", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           product_id: collectProductId ? Number(collectProductId) : undefined,
-          quantity_pieces: parseFloat(collectQty),
-          unit: collectUnit,
+          items: payloadItems,
           date: collectDate,
           note: collectNote.trim() || undefined,
         }),
@@ -180,17 +195,19 @@ export default function StockEggsPage() {
   };
 
   const handleOpenAdjust = (gradeItem?: GradeEggStock) => {
+    const basePcs = gradeItem ? gradeItem.pieces : currentPieces;
     if (gradeItem) {
       setAdjustProductId(String(gradeItem.id));
       setAdjustProductName(gradeItem.product_name);
-      setAdjustPieces(String(gradeItem.pieces));
       setAdjustSellPrice(String(gradeItem.sell_price || 9.5));
     } else {
       setAdjustProductId(stock?.product_id ? String(stock.product_id) : "");
       setAdjustProductName(stock?.name || "ডিম");
-      setAdjustPieces(String(currentPieces));
       setAdjustSellPrice(String(stock?.sell_price || 9.5));
     }
+    setAdjustPieces(String(basePcs));
+    setAdjustTrays(String(Math.floor(basePcs / 30)));
+    setAdjustExtraPcs(String(basePcs % 30));
     setAdjustNote("");
     setIsAdjustOpen(true);
   };
@@ -274,10 +291,10 @@ export default function StockEggsPage() {
             <Boxes className="w-4 h-4 text-[#1e3a5f]" />
           </div>
           <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-1">
-            {currentPieces.toLocaleString("en-US")} পিস
+            {formatEggsTrayPcs(currentPieces)}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
-            বর্তমান মোট বিক্রয়যোগ্য ডিম
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 font-semibold mt-0.5">
+            মোট {currentPieces.toLocaleString("en-US")} পিস বিক্রয়যোগ্য ডিম
           </div>
         </div>
 
@@ -287,10 +304,10 @@ export default function StockEggsPage() {
             <Layers className="w-4 h-4 text-sky-600" />
           </div>
           <div className="text-xl font-black text-sky-700 dark:text-sky-400 mt-1">
-            {currentTrays.toLocaleString("en-US")} খাঁচা
+            {currentTrays.toLocaleString("en-US")} খাঁচা{currentRemPieces > 0 ? ` ${currentRemPieces} পিস` : ""}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5">
-            + {currentRemPieces} পিস (৩০ পিস = ১ খাঁচা)
+            ৩০ পিস = ১ খাঁচা ({currentPieces.toLocaleString("en-US")} পিস)
           </div>
         </div>
 
@@ -366,14 +383,17 @@ export default function StockEggsPage() {
                         <span>{g.product_name}</span>
                       </div>
                     </td>
-                    <td className="text-center font-black text-[#1e3a5f] dark:text-sky-400 text-base p-[12px]">
-                      {g.pieces.toLocaleString("en-US")} পিস
+                    <td className="text-center font-black text-[#1e3a5f] dark:text-sky-400 text-sm p-[12px]">
+                      <div>{formatEggsTrayPcs(g.pieces)}</div>
+                      <div className="text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        ({g.pieces.toLocaleString("en-US")} পিস)
+                      </div>
                     </td>
                     <td className="text-center font-bold text-sky-700 dark:text-sky-400 p-[12px]">
                       {gTrays.toLocaleString("en-US")} খাঁচা
                       {gRem > 0 && (
-                        <span className="text-[10px] text-slate-400 font-normal block">
-                          + {gRem} পিস
+                        <span className="text-[11px] text-amber-600 dark:text-amber-400 font-bold block">
+                          {gRem} পিস
                         </span>
                       )}
                     </td>
@@ -447,15 +467,15 @@ export default function StockEggsPage() {
                     <Egg className="w-4 h-4 text-[#1e3a5f]" />
                     <div className="font-bold text-slate-900 dark:text-white text-sm">{g.product_name}</div>
                   </div>
-                  <span className="px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-[#1e3a5f] font-black text-[#1e3a5f] dark:text-sky-400 text-sm">
-                    {g.pieces.toLocaleString("en-US")} পিস
+                  <span className="px-2 py-0.5 rounded-lg bg-sky-50 dark:bg-sky-950/60 border border-sky-200 dark:border-[#1e3a5f] font-black text-[#1e3a5f] dark:text-sky-400 text-xs">
+                    {formatEggsTrayPcs(g.pieces)}
                   </span>
                 </div>
 
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-center">
-                    <span className="text-[10px] text-slate-400 block">খাঁচা</span>
-                    <span className="font-bold text-sky-700 dark:text-sky-400">{gTrays} খাঁচা</span>
+                    <span className="text-[10px] text-slate-400 block">মোট পিস</span>
+                    <span className="font-bold text-sky-700 dark:text-sky-400">{g.pieces.toLocaleString("en-US")} পিস</span>
                   </div>
                   <div className="p-2 rounded-lg bg-white dark:bg-slate-800 border border-slate-200/70 dark:border-slate-700/70 text-center">
                     <span className="text-[10px] text-slate-400 block">হালি</span>
@@ -532,52 +552,159 @@ export default function StockEggsPage() {
                     />
                   </div>
                 )}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      একক <span className="text-red-500">*</span>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                      সংগৃহীত ডিম (খাঁচা + পিস / বহু-একক) <span className="text-red-500">*</span>
                     </label>
-                    <CustomSelect
-                      options={[
-                        { value: "piece", label: "পিস (Pcs)" },
-                        { value: "hali", label: "হালি (৪ পিস)" },
-                        { value: "tray", label: "খাঁচা / ট্রে (৩০ পিস)" },
-                      ]}
-                      value={collectUnit}
-                      onChange={(v) => setCollectUnit(v as "piece" | "hali" | "tray")}
-                      placeholder="একক নির্বাচন করুন"
-                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCollectLines((prev) => [
+                          ...prev,
+                          { unit: "tray", qty: "", extra_pieces: "" },
+                        ])
+                      }
+                      className="text-[11px] font-bold text-[#1e3a5f] dark:text-sky-400 hover:underline flex items-center gap-0.5 cursor-pointer"
+                    >
+                      <Plus className="w-3.5 h-3.5" />
+                      <span>আরও একক যোগ</span>
+                    </button>
                   </div>
-                  <div>
-                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
-                      সংগৃহীত পরিমাণ <span className="text-red-500">*</span>
-                    </label>
-                    <input
-                      type="number"
-                      min="1"
-                      step="any"
-                      required
-                      placeholder="যেমন: 1000"
-                      value={collectQty}
-                      onChange={(e) => setCollectQty(e.target.value)}
-                      className="w-full h-[42px] px-3 text-sm bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-[#1e3a5f] dark:text-sky-400 font-black focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
-                    />
-                  </div>
+
+                  {collectLines.map((line, lIdx) => {
+                    const linePcs = calcCompoundEggPieces(
+                      parseFloat(line.qty || "0") || 0,
+                      line.unit,
+                      parseFloat(line.extra_pieces || "0") || 0
+                    );
+                    return (
+                      <div
+                        key={lIdx}
+                        className="p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 space-y-2"
+                      >
+                        <div className="grid grid-cols-12 gap-2 items-end">
+                          <div className={line.unit === "piece" ? "col-span-6" : "col-span-5"}>
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              একক
+                            </label>
+                            <CustomSelect
+                              options={[
+                                { value: "tray", label: "খাঁচা (৩০ পিস)" },
+                                { value: "hali", label: "হালি (৪ পিস)" },
+                                { value: "dozen", label: "ডজন (১২ পিস)" },
+                                { value: "piece", label: "পিস (১ পিস)" },
+                              ]}
+                              value={line.unit}
+                              onChange={(v) =>
+                                setCollectLines((prev) =>
+                                  prev.map((item, i) =>
+                                    i === lIdx
+                                      ? {
+                                          ...item,
+                                          unit: v as "tray" | "hali" | "dozen" | "piece",
+                                          extra_pieces: v === "piece" ? "" : item.extra_pieces,
+                                        }
+                                      : item
+                                  )
+                                )
+                              }
+                            />
+                          </div>
+                          <div className={line.unit === "piece" ? "col-span-5" : "col-span-3"}>
+                            <label className="block text-[10px] font-bold text-slate-500 mb-1">
+                              {line.unit === "tray"
+                                ? "খাঁচা"
+                                : line.unit === "hali"
+                                ? "হালি"
+                                : line.unit === "dozen"
+                                ? "ডজন"
+                                : "পিস"}
+                            </label>
+                            <input
+                              type="number"
+                              min="0"
+                              step="any"
+                              placeholder="১২"
+                              value={line.qty}
+                              onChange={(e) =>
+                                setCollectLines((prev) =>
+                                  prev.map((item, i) =>
+                                    i === lIdx ? { ...item, qty: e.target.value } : item
+                                  )
+                                )
+                              }
+                              className="w-full h-[42px] px-2.5 text-sm bg-white dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-[#1e3a5f] dark:text-sky-400 font-black focus:outline-none focus:ring-2 focus:ring-[#1e3a5f]"
+                            />
+                          </div>
+                          {line.unit !== "piece" && (
+                            <div className="col-span-3">
+                              <label className="block text-[10px] font-bold text-amber-700 dark:text-amber-400 mb-1">
+                                + পিস
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                step="1"
+                                placeholder="৭"
+                                value={line.extra_pieces}
+                                onChange={(e) =>
+                                  setCollectLines((prev) =>
+                                    prev.map((item, i) =>
+                                      i === lIdx
+                                        ? { ...item, extra_pieces: e.target.value }
+                                        : item
+                                    )
+                                  )
+                                }
+                                className="w-full h-[42px] px-2.5 text-sm bg-white dark:bg-[#1e293b] border border-amber-300 dark:border-amber-700 rounded-xl text-amber-700 dark:text-amber-300 font-black focus:outline-none focus:ring-2 focus:ring-amber-500"
+                              />
+                            </div>
+                          )}
+                          <div className="col-span-1 flex justify-end pb-1.5">
+                            {collectLines.length > 1 && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCollectLines((prev) => prev.filter((_, i) => i !== lIdx))
+                                }
+                                className="p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
+                                title="মুছুন"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        {linePcs > 0 && (
+                          <div className="text-[11px] font-bold text-[#1e3a5f] dark:text-sky-300">
+                            হিসাব: {formatEggsTrayPcs(linePcs)} ({linePcs.toLocaleString("en-US")} পিস)
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Live Cumulative Preview */}
                 <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/40 border border-sky-200 dark:border-[#1e3a5f] space-y-1.5">
                   <div className="flex items-center justify-between text-slate-600 dark:text-slate-300">
                     <span>বর্তমান ডিম স্টক:</span>
-                    <span className="font-bold">{basePieces.toLocaleString("en-US")} পিস</span>
+                    <span className="font-bold">
+                      {formatEggsTrayPcs(basePieces)} ({basePieces.toLocaleString("en-US")} পিস)
+                    </span>
                   </div>
                   <div className="flex items-center justify-between text-[#1e3a5f] dark:text-sky-400">
                     <span>নতুন যোগ হবে:</span>
-                    <span className="font-bold">+{incomingPiecesPreview.toLocaleString("en-US")} পিস</span>
+                    <span className="font-bold">
+                      +{formatEggsTrayPcs(incomingPiecesPreview)} ({incomingPiecesPreview.toLocaleString("en-US")} পিস)
+                    </span>
                   </div>
                   <div className="flex items-center justify-between pt-1.5 border-t border-sky-200 dark:border-[#1e3a5f] font-black text-sm text-[#1e3a5f] dark:text-sky-300">
                     <span>নতুন মোট ডিম স্টক:</span>
-                    <span>{(basePieces + incomingPiecesPreview).toLocaleString("en-US")} পিস</span>
+                    <span>
+                      {formatEggsTrayPcs(basePieces + incomingPiecesPreview)} ({(basePieces + incomingPiecesPreview).toLocaleString("en-US")} পিস)
+                    </span>
                   </div>
                 </div>
 
@@ -646,6 +773,42 @@ export default function StockEggsPage() {
 
             <form onSubmit={handleAdjustSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
               <div className="p-5 space-y-4 flex-1 min-h-0 overflow-y-auto text-xs">
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      খাঁচা (৩০ পিস)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={adjustTrays}
+                      onChange={(e) => {
+                        const t = Math.max(0, Math.floor(Number(e.target.value || 0)));
+                        const p = Math.max(0, Math.floor(Number(adjustExtraPcs || 0)));
+                        setAdjustTrays(e.target.value);
+                        setAdjustPieces(String(t * 30 + p));
+                      }}
+                      className="w-full h-[42px] px-3 text-base bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-[#1e3a5f] dark:text-sky-400 font-black"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-amber-700 dark:text-amber-400 mb-1">
+                      + অতিরিক্ত পিস
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      value={adjustExtraPcs}
+                      onChange={(e) => {
+                        const t = Math.max(0, Math.floor(Number(adjustTrays || 0)));
+                        const p = Math.max(0, Math.floor(Number(e.target.value || 0)));
+                        setAdjustExtraPcs(e.target.value);
+                        setAdjustPieces(String(t * 30 + p));
+                      }}
+                      className="w-full h-[42px] px-3 text-base bg-slate-50 dark:bg-[#1e293b] border border-amber-300 dark:border-amber-700 rounded-xl text-amber-700 dark:text-amber-300 font-black"
+                    />
+                  </div>
+                </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
                     বর্তমান মোট ডিম (পিস) <span className="text-red-500">*</span>
@@ -655,9 +818,17 @@ export default function StockEggsPage() {
                     min="0"
                     required
                     value={adjustPieces}
-                    onChange={(e) => setAdjustPieces(e.target.value)}
+                    onChange={(e) => {
+                      const total = Math.max(0, Math.floor(Number(e.target.value || 0)));
+                      setAdjustPieces(e.target.value);
+                      setAdjustTrays(String(Math.floor(total / 30)));
+                      setAdjustExtraPcs(String(total % 30));
+                    }}
                     className="w-full h-[42px] px-3 text-base bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-[#1e3a5f] dark:text-sky-400 font-black"
                   />
+                  <div className="text-[11px] font-bold text-sky-700 dark:text-sky-400 mt-1">
+                    প্রদর্শিত হবে: {formatEggsTrayPcs(Math.max(0, Math.floor(Number(adjustPieces || 0))))}
+                  </div>
                 </div>
 
                 <div>

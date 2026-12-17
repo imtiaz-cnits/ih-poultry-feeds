@@ -23,14 +23,34 @@ import {
   AlertTriangle,
   Wheat,
   X,
+  FileText,
+  Bookmark,
+  BookmarkCheck,
+  Store,
+  ListChecks,
+  ExternalLink,
+  Calendar,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
 } from "lucide-react";
-import { usePosStore, Customer } from "@/lib/pos-store";
-import { formatBdCurrency } from "@/lib/utils";
+import Link from "next/link";
+import { usePosStore, Customer, createEmptyDispatchRow } from "@/lib/pos-store";
+import { formatBdCurrency, formatBdDate } from "@/lib/utils";
 import { formatUnitBangla } from "@/lib/tiles-calculator";
+import {
+  calcCompoundEggPieces,
+  formatCompoundEggLabel,
+  formatCompoundWeightLabel,
+  formatEggsTrayPcs,
+} from "@/lib/unit-calculator";
 import { ThermalReceiptModal } from "@/components/pos/thermal-receipt";
 import { CustomerModal } from "@/components/pos/customer-modal";
 import { useToast } from "@/components/ui/toast";
 import { CustomSelect, SelectOption } from "@/components/ui/custom-select";
+import { CustomDatePicker } from "@/components/ui/date-picker";
+import { SharePrintButton } from "@/components/share-print-button";
+import { BrandPrintLogo } from "@/components/brand-print-logo";
 import { BRAND } from "@/lib/brand";
 
 interface FeedProductRow {
@@ -93,9 +113,58 @@ interface EggStockOption {
 
 interface RowSaleDraft {
   qty: string;
+  extra_kg?: string;
+  extra_pieces?: string;
   unit: string;
   rate: string;
   grade?: string;
+}
+
+interface PublicSaleOrderLine {
+  id: number;
+  product_id: number;
+  product_name: string;
+  unit: string;
+  quantity: number;
+  unit_price: number;
+  line_total: number;
+}
+
+interface PublicSaleOrder {
+  id: number;
+  order_no: string;
+  date: string;
+  created_at: string;
+  sub_total: number;
+  discount_amount: number;
+  delivery_charge: number;
+  paid_amount: number;
+  due_amount: number;
+  payment_method: string;
+  note: string;
+  items: PublicSaleOrderLine[];
+  items_summary: string;
+}
+
+function getLocalTodayIso(): string {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+}
+
+function shiftDateIso(iso: string, deltaDays: number): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+  return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+}
+
+function splitAmountEvenly(total: number, count: number): number[] {
+  if (count <= 0) return [];
+  if (count === 1) return [Number(total.toFixed(2))];
+  const base = Math.floor((total / count) * 100) / 100;
+  const rem = Number((total - base * count).toFixed(2));
+  return Array.from({ length: count }, (_, idx) =>
+    Number((base + (idx === 0 ? rem : 0)).toFixed(2))
+  );
 }
 
 const EGG_UNIT_OPTIONS: SelectOption[] = [
@@ -144,6 +213,7 @@ function SalesPortalContent() {
   const searchInputRef = useRef<HTMLInputElement>(null);
 
   const {
+    _hasHydrated,
     cart,
     selectedCustomer,
     discount,
@@ -154,6 +224,8 @@ function SalesPortalContent() {
     paymentMethod,
     transactionId,
     orderNote,
+    dispatchRows,
+    drafts,
     addItem,
     removeItem,
     updateQty,
@@ -165,6 +237,14 @@ function SalesPortalContent() {
     setPaidAmount,
     setPaymentMethod,
     clearCart,
+    addDispatchRow,
+    updateDispatchRow,
+    removeDispatchRow,
+    resetDispatchRows,
+    saveDraft,
+    loadDraft,
+    deleteDraft,
+    clearAllDrafts,
     getSubTotal,
     getCustomerDeliveryCharge,
     getGrandTotal,
@@ -180,7 +260,7 @@ function SalesPortalContent() {
   const [otherProducts, setOtherProducts] = useState<GeneralProductRow[]>([]);
   const [customers, setCustomers] = useState<Customer[]>([]);
 
-  // Own Vehicles, Drivers & Loaders for Inline Dispatch & Egg Loading
+  // Own Vehicles, Drivers & Loaders for Multi-Vehicle Dispatch & Egg Loading (Req 2)
   const [vehicles, setVehicles] = useState<
     Array<{
       id: number;
@@ -194,27 +274,39 @@ function SalesPortalContent() {
     Array<{ id: number; name: string; mobile: string; staff_role: string }>
   >([]);
   const [dispatchExpanded, setDispatchExpanded] = useState(false);
-  const [dispatchForm, setDispatchForm] = useState({
-    vehicle_id: "",
-    driver_id: "",
-    driver_name: "",
-    driver_mobile: "",
-    loader_id: "",
-    loader_names: "",
-    destination: "",
-    loading_cost: "0",
-    driver_allowance: "0",
-    fuel_cost: "0",
-  });
+  const [quickAddRowId, setQuickAddRowId] = useState<string>("");
 
   const [eggDraft, setEggDraft] = useState<RowSaleDraft>({
     qty: "1",
+    extra_pieces: "",
     unit: "Tray",
     rate: "0",
     grade: "",
   });
   const [eggPieceRateInput, setEggPieceRateInput] = useState("0");
   const [rowDrafts, setRowDrafts] = useState<Record<string, RowSaleDraft>>({});
+
+  // Drafts Drawer Modal (Req 16)
+  const [isDraftsModalOpen, setIsDraftsModalOpen] = useState(false);
+
+  // Public Customer Daily Sales Modal (Req 5 — fixed Public Customer only in Sales Portal)
+  const [customerSelectError, setCustomerSelectError] = useState(false);
+  const [isPublicHistoryOpen, setIsPublicHistoryOpen] = useState(false);
+  const [publicDate, setPublicDate] = useState<string>(() => getLocalTodayIso());
+  const [publicHistoryLoading, setPublicHistoryLoading] = useState(false);
+  const [publicHistorySearch, setPublicHistorySearch] = useState("");
+  const [publicSalesData, setPublicSalesData] = useState<{
+    date: string;
+    public_customer: { id: number; customer_id: string; customer_name: string; mobile: string };
+    summary: {
+      total_memos: number;
+      total_items: number;
+      total_sales: number;
+      total_paid: number;
+      total_due: number;
+    };
+    orders: PublicSaleOrder[];
+  } | null>(null);
 
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -269,7 +361,7 @@ function SalesPortalContent() {
         fetch("/api/products?limit=all", { cache: "no-store" }),
         fetch("/api/egg/flocks", { cache: "no-store" }),
         fetch("/api/egg/collections", { cache: "no-store" }),
-        fetch("/api/customers?page=1&limit=300&status=ACTIVE", { cache: "no-store" }),
+        fetch("/api/customers?page=1&limit=300&status=ACTIVE&include_public=1", { cache: "no-store" }),
         fetch("/api/vehicles", { cache: "no-store" }),
       ]);
 
@@ -291,7 +383,7 @@ function SalesPortalContent() {
 
         for (const p of prodsJson.data) {
           const sf = String(p.surface_finish || "");
-          if (sf === "EGG_UNIFIED" || sf.startsWith("EGG_GRADE:") || sf.startsWith("FLOCK:")) continue;
+          if (sf === "EGG_UNIFIED" || sf.startsWith("EGG_GRADE:") || sf.startsWith("FLOCK:") || sf === "PUBLIC_RETAIL") continue;
           const qtyVal = parseFloat(p.quantity || "0") || 0;
           if (qtyVal <= 0) continue;
 
@@ -443,7 +535,7 @@ function SalesPortalContent() {
         }
       }
 
-      // 4. Active Customers only for new Sales (Closed customers are managed on /customers & /customer-dues)
+      // 4. Active Customers + Fixed Public Customer (ONLY in Sales Portal dropdown — NEVER auto-selected!)
       if (custsJson.status === "success" && Array.isArray(custsJson.data)) {
         const formatted: Customer[] = custsJson.data
           .filter((c: any) => (c.customer_status || "ACTIVE") !== "CLOSED")
@@ -455,11 +547,15 @@ function SalesPortalContent() {
             address_details: c.address_details || c.address || "",
             previous_due_amount: parseFloat(c.due_amount || c.previous_due || c.previous_due_amount || 0),
             customer_status: c.customer_status || "ACTIVE",
+            is_public: Boolean(c.is_public || c.customer_status === "PUBLIC"),
             credit_limit: Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT),
           }));
         setCustomers(formatted);
-        if (!selectedCustomer && formatted.length > 0) {
-          setCustomer(formatted[0]);
+        const persistedCust = usePosStore.getState().selectedCustomer;
+        if (persistedCust) {
+          const freshMatch = formatted.find((x) => x.id === persistedCust.id);
+          if (freshMatch) setCustomer(freshMatch);
+          else setCustomer(null);
         }
       }
 
@@ -477,6 +573,34 @@ function SalesPortalContent() {
     }
   };
 
+  const loadPublicSalesHistory = async (targetDate = publicDate, query = "") => {
+    try {
+      setPublicHistoryLoading(true);
+      const params = new URLSearchParams();
+      if (targetDate) params.set("date", targetDate);
+      if (query.trim()) params.set("search", query.trim());
+      const res = await fetch(`/api/public-sales?${params.toString()}`, { cache: "no-store" });
+      const json = await res.json();
+      if (res.ok && json.status === "success") {
+        setPublicSalesData(json.data);
+      }
+    } finally {
+      setPublicHistoryLoading(false);
+    }
+  };
+
+  const handleSaveCurrentDraft = () => {
+    if (cart.length === 0) {
+      toast.error("ড্রাফট সেভ করতে কার্টে অন্তত একটি পণ্য যোগ করুন", "সতর্কতা");
+      return;
+    }
+    const saved = saveDraft();
+    if (saved) {
+      clearCart();
+      toast.success(`"${saved.label}" ড্রাফট হিসেবে সংরক্ষিত হয়েছে!`, "ড্রাফট সেভ");
+    }
+  };
+
   useEffect(() => {
     loadInitialData();
   }, []);
@@ -488,38 +612,32 @@ function SalesPortalContent() {
   );
 
   const vehicleOptions: SelectOption[] = useMemo(
-    () => [
-      { value: "", label: "-- গাড়ি নেই --" },
-      ...vehicles.map((v) => ({
+    () =>
+      vehicles.map((v) => ({
         value: String(v.id),
         label: v.vehicle_no,
         subLabel: v.vehicle_name,
       })),
-    ],
     [vehicles]
   );
 
   const driverOptions: SelectOption[] = useMemo(
-    () => [
-      { value: "", label: "-- ড্রাইভার নেই --" },
-      ...drivers.map((d) => ({
+    () =>
+      drivers.map((d) => ({
         value: String(d.id),
         label: d.name,
         subLabel: d.mobile,
       })),
-    ],
     [drivers]
   );
 
   const loaderOptions: SelectOption[] = useMemo(
-    () => [
-      { value: "", label: "-- মূল লোডার নির্বাচন --" },
-      ...loaders.map((l) => ({
+    () =>
+      loaders.map((l) => ({
         value: String(l.id),
         label: l.name,
         subLabel: l.mobile,
       })),
-    ],
     [loaders]
   );
 
@@ -642,29 +760,66 @@ function SalesPortalContent() {
     setRowDrafts((d) => ({ ...d, [k]: { ...prev, ...patch } }));
   };
 
-  // Add to Cart Handlers
+  // Highlighted Stock Summary Calculations (Req 12 & 16)
+  const stockHighlights = useMemo(() => {
+    const feedTotalBags = feedProducts.reduce((s, p) => s + p.quantity, 0);
+    const feedTotalKg = feedProducts.reduce((s, p) => s + p.quantity * (p.bag_weight_kg || 50), 0);
+    const feedTotalMon = feedTotalKg / 40;
+    const eggTotalPieces = eggStockOptions.reduce((s, e) => s + e.pieces, 0);
+    const chickTotalBirds = chickenStock.reduce((s, c) => s + c.current_birds, 0);
+    const cornTotalBags = cornProducts.reduce((s, p) => s + p.quantity, 0);
+    const cornTotalKg = cornProducts.reduce((s, p) => s + p.quantity * (p.bag_weight_kg || 50), 0);
+    const cornTotalMon = cornTotalKg / 40;
+    const otherTotalQty = otherProducts.reduce((s, p) => s + p.quantity, 0);
+    return {
+      feedTotalBags,
+      feedTotalKg,
+      feedTotalMon,
+      eggTotalPieces,
+      chickTotalBirds,
+      cornTotalBags,
+      cornTotalKg,
+      cornTotalMon,
+      otherTotalQty,
+    };
+  }, [feedProducts, eggStockOptions, chickenStock, cornProducts, otherProducts]);
+
+  // Add to Cart Handlers (supports compound মণ+কেজি / বস্তা+কেজি & খাঁচা+পিস — Req 1 & 6)
   const handleAddFeedToCart = (row: FeedProductRow) => {
     const d = getFeedDraft(row);
-    const qty = parseFloat(d.qty || "0");
-    const rate = parseFloat(d.rate || "0");
-    if (qty <= 0 || rate <= 0) {
+    const qty = parseFloat(d.qty || "0") || 0;
+    const extraKg = d.unit === "Maund" || d.unit === "Bag" ? Math.max(0, parseFloat(d.extra_kg || "0") || 0) : 0;
+    const rate = parseFloat(d.rate || "0") || 0;
+    if ((qty <= 0 && extraKg <= 0) || rate <= 0) {
       toast.error("সঠিক পরিমাণ ও বিক্রয় দর লিখুন", "সতর্কতা");
       return;
     }
     const bagKg = row.bag_weight_kg || 50;
-    const reqBags =
+    const totalKg =
       d.unit === "Maund"
-        ? (qty * 40) / bagKg
+        ? qty * 40 + extraKg
         : d.unit === "Kg"
-        ? qty / bagKg
-        : qty;
+        ? qty
+        : qty * bagKg + extraKg;
+    const reqBags = bagKg > 0 ? totalKg / bagKg : qty;
     if (reqBags > row.quantity + 0.001) {
-      toast.error(`স্টকে আছে ${row.quantity.toFixed(2)} বস্তা!`, "স্টক সতর্কতা");
+      toast.error(`স্টকে আছে ${row.quantity.toFixed(2)} বস্তা (${(row.quantity * bagKg).toFixed(0)} কেজি)!`, "স্টক সতর্কতা");
       return;
     }
+    const billQty =
+      d.unit === "Maund"
+        ? Number((totalKg / 40).toFixed(4))
+        : d.unit === "Bag"
+        ? Number(reqBags.toFixed(4))
+        : qty;
+    const displayLbl =
+      extraKg > 0
+        ? formatCompoundWeightLabel(qty, d.unit, extraKg, bagKg)
+        : `${qty} ${getUnitBanglaLabel(d.unit)}`;
+
     addItem(
       {
-        cart_key: `FEED-${row.id}-${d.unit}`,
+        cart_key: extraKg > 0 ? `FEED-${row.id}-${d.unit}-${Date.now()}` : `FEED-${row.id}-${d.unit}`,
         product_id: row.id,
         product_name: row.product_name,
         barcode: `FEED-${row.id}`,
@@ -674,6 +829,8 @@ function SalesPortalContent() {
         base_unit: "Bag",
         stock: row.quantity,
         unit: d.unit,
+        extra_qty: extraKg,
+        display_label: displayLbl,
         category: row.target_type === "FISH" ? "মাছের ফিড" : "মুরগির ফিড",
         line_discount: 0,
         stock_source: {
@@ -683,9 +840,10 @@ function SalesPortalContent() {
           target_type: row.target_type === "FISH" ? "FISH" : "POULTRY",
         },
       },
-      qty
+      billQty
     );
-    toast.success(`${row.product_name} (${qty} ${getUnitBanglaLabel(d.unit)}) কার্টে যুক্ত হয়েছে`);
+    if (extraKg > 0) updateFeedDraft(row, { extra_kg: "" });
+    toast.success(`${row.product_name} (${displayLbl}) কার্টে যুক্ত হয়েছে`);
   };
 
   const selectedEggProduct = useMemo(() => {
@@ -695,80 +853,105 @@ function SalesPortalContent() {
 
   const handleAddEggToCart = () => {
     if (!selectedEggProduct) return;
-    const qty = parseFloat(eggDraft.qty || "0");
-    const pieceRate = parseFloat(eggPieceRateInput || "0");
-    const mult = getEggUnitMultiplier(eggDraft.unit);
-    const unitRate = Number((pieceRate * mult).toFixed(2));
-    if (qty <= 0 || pieceRate <= 0) {
+    const qty = parseFloat(eggDraft.qty || "0") || 0;
+    const extraPcs =
+      eggDraft.unit === "Piece" ? 0 : Math.max(0, Math.round(parseFloat(eggDraft.extra_pieces || "0") || 0));
+    const pieceRate = parseFloat(eggPieceRateInput || "0") || 0;
+    const reqPieces = calcCompoundEggPieces(qty, eggDraft.unit, extraPcs);
+    if (reqPieces <= 0 || pieceRate <= 0) {
       toast.error("সঠিক ডিমের পরিমাণ ও দর লিখুন", "সতর্কতা");
       return;
     }
-    const reqPieces = Math.round(qty * mult);
     const inCartPieces = cart
       .filter((c) => c.stock_source?.source_type === "EGG" && Number(c.product_id) === selectedEggProduct.id)
-      .reduce((s, c) => s + Math.round(c.quantity * getEggUnitMultiplier(c.unit)), 0);
-    if (reqPieces > Math.max(0, selectedEggProduct.pieces - inCartPieces)) {
+      .reduce((s, c) => s + (c.total_pieces || Math.round(c.quantity * getEggUnitMultiplier(c.unit))), 0);
+    const availPieces = Math.max(0, selectedEggProduct.pieces - inCartPieces);
+    if (reqPieces > availPieces) {
       toast.error(
-        `স্টকে পর্যাপ্ত ডিম নেই! "${selectedEggProduct.product_name}" অবশিষ্ট: ${Math.max(0, selectedEggProduct.pieces - inCartPieces)} পিস`,
+        `স্টকে পর্যাপ্ত ডিম নেই! "${selectedEggProduct.product_name}" অবশিষ্ট: ${formatEggsTrayPcs(availPieces)} (${availPieces} পিস)`,
         "স্টক সতর্কতা"
       );
       return;
     }
 
     const gradeName = selectedEggProduct.product_name;
-    const displayLabel =
-      eggDraft.unit === "Tray"
-        ? `${gradeName} (${qty}×৩০=${reqPieces} পিস @ ৳${pieceRate})`
-        : gradeName;
+    const compoundLabel = formatCompoundEggLabel(qty, eggDraft.unit, extraPcs);
+    const mult = getEggUnitMultiplier(eggDraft.unit);
+    // When compound extra pieces > 0, bill cleanly by total pieces × pieceRate so total is exact to the paisa!
+    const usePieceBilling = extraPcs > 0 || eggDraft.unit === "Piece";
+    const cartQty = usePieceBilling ? reqPieces : qty;
+    const cartUnit = usePieceBilling ? "Piece" : eggDraft.unit;
+    const cartUnitPrice = usePieceBilling ? pieceRate : Number((pieceRate * mult).toFixed(2));
+    const displayName = `${gradeName} — ${compoundLabel} @ ৳${pieceRate}/পিস`;
 
     addItem(
       {
-        cart_key: `EGG-${selectedEggProduct.id}-${eggDraft.unit}-${pieceRate}`,
+        cart_key:
+          extraPcs > 0
+            ? `EGG-${selectedEggProduct.id}-CMP-${Date.now()}`
+            : `EGG-${selectedEggProduct.id}-${eggDraft.unit}-${pieceRate}`,
         product_id: selectedEggProduct.id,
-        product_name: displayLabel,
+        product_name: displayName,
         barcode: `EGG-${selectedEggProduct.id}`,
         cost_price: selectedEggProduct.cost_price || 0,
-        selling_price: unitRate,
+        selling_price: cartUnitPrice,
         base_price: pieceRate,
         base_unit: "Piece",
         stock: selectedEggProduct.pieces,
-        unit: eggDraft.unit,
+        unit: cartUnit,
+        extra_qty: extraPcs,
+        total_pieces: reqPieces,
+        display_label: compoundLabel,
         category: "ডিম",
         line_discount: 0,
         stock_source: {
           source_type: "EGG",
           source_id: selectedEggProduct.id,
-          egg_grade: displayLabel,
+          egg_grade: displayName,
         },
       },
-      qty
+      cartQty
     );
+    setEggDraft((p) => ({ ...p, extra_pieces: "" }));
     setDispatchExpanded(true);
-    toast.success(`${gradeName} কার্টে যুক্ত হয়েছে — ড্রাইভার ও ডিম লোডার নির্বাচন করুন`);
+    toast.success(`${gradeName} (${compoundLabel}) কার্টে যুক্ত হয়েছে — ড্রাইভার ও লোডার নির্বাচন করুন`);
   };
 
   const handleAddCornToCart = (row: GeneralProductRow) => {
     const d = getCornDraft(row);
-    const qty = parseFloat(d.qty || "0");
-    const rate = parseFloat(d.rate || "0");
-    if (qty <= 0 || rate <= 0) {
+    const qty = parseFloat(d.qty || "0") || 0;
+    const extraKg = d.unit === "Maund" || d.unit === "Bag" ? Math.max(0, parseFloat(d.extra_kg || "0") || 0) : 0;
+    const rate = parseFloat(d.rate || "0") || 0;
+    if ((qty <= 0 && extraKg <= 0) || rate <= 0) {
       toast.error("সঠিক পরিমাণ ও বিক্রয় দর লিখুন", "সতর্কতা");
       return;
     }
     const bagKg = row.bag_weight_kg || 50;
-    const reqBags =
+    const totalKg =
       d.unit === "Maund"
-        ? (qty * 40) / bagKg
+        ? qty * 40 + extraKg
         : d.unit === "Kg"
-        ? qty / bagKg
-        : qty;
+        ? qty
+        : qty * bagKg + extraKg;
+    const reqBags = bagKg > 0 ? totalKg / bagKg : qty;
     if (reqBags > row.quantity + 0.001) {
       toast.error(`স্টকে পর্যাপ্ত ভুট্টা নেই! বর্তমান: ${row.quantity} বস্তা`, "স্টক সতর্কতা");
       return;
     }
+    const billQty =
+      d.unit === "Maund"
+        ? Number((totalKg / 40).toFixed(4))
+        : d.unit === "Bag"
+        ? Number(reqBags.toFixed(4))
+        : qty;
+    const displayLbl =
+      extraKg > 0
+        ? formatCompoundWeightLabel(qty, d.unit, extraKg, bagKg)
+        : `${qty} ${getUnitBanglaLabel(d.unit)}`;
+
     addItem(
       {
-        cart_key: `CORN-${row.id}-${d.unit}`,
+        cart_key: extraKg > 0 ? `CORN-${row.id}-${d.unit}-${Date.now()}` : `CORN-${row.id}-${d.unit}`,
         product_id: row.id,
         product_name: row.product_name,
         barcode: `CORN-${row.id}`,
@@ -778,6 +961,8 @@ function SalesPortalContent() {
         base_unit: d.unit,
         stock: row.quantity,
         unit: d.unit,
+        extra_qty: extraKg,
+        display_label: displayLbl,
         category: "ভুট্টা (Corn - নগদ)",
         line_discount: 0,
         is_cash_only: true,
@@ -787,9 +972,10 @@ function SalesPortalContent() {
           bag_weight_kg: bagKg,
         },
       },
-      qty
+      billQty
     );
-    toast.success(`${row.product_name} কার্টে যুক্ত হয়েছে (ভুট্টা — নগদ বিক্রয়)`);
+    if (extraKg > 0) updateCornDraft(row, { extra_kg: "" });
+    toast.success(`${row.product_name} (${displayLbl}) কার্টে যুক্ত হয়েছে (ভুট্টা — নগদ বিক্রয়)`);
   };
 
   const handleAddChickToCart = (row: ChickenStockRow) => {
@@ -892,7 +1078,19 @@ function SalesPortalContent() {
           default_driver_name: null,
         };
         setVehicles((prev) => [newV, ...prev]);
-        setDispatchForm((p) => ({ ...p, vehicle_id: String(newV.id) }));
+        const targetRowId = quickAddRowId || dispatchRows[0]?.row_id;
+        const targetRow = dispatchRows.find((r) => r.row_id === targetRowId);
+        if (targetRow) {
+          const existingVehicles = Array.isArray(targetRow.vehicles) ? targetRow.vehicles : [];
+          const alreadyHas = existingVehicles.some((x) => x.id === newV.id);
+          const nextVehicles = alreadyHas
+            ? existingVehicles
+            : [...existingVehicles, { id: newV.id, vehicle_no: newV.vehicle_no, vehicle_name: newV.vehicle_name }];
+          updateDispatchRow(targetRow.row_id, {
+            vehicle_id: String(nextVehicles[0]?.id || newV.id),
+            vehicles: nextVehicles,
+          });
+        }
         setQuickVehicleForm({ vehicle_no: "", vehicle_name: "", vehicle_type: "PICKUP", capacity_info: "" });
         setQuickAddType(null);
         toast.success("নতুন গাড়ি সংরক্ষিত ও সিলেক্ট হয়েছে!", "সফল");
@@ -934,23 +1132,28 @@ function SalesPortalContent() {
           staff_role: role,
         };
         setVehicleStaff((prev) => [newStaff, ...prev]);
-        if (role === "DRIVER") {
-          setDispatchForm((p) => ({
-            ...p,
-            driver_id: String(newStaff.id),
-            driver_name: newStaff.name,
-            driver_mobile: newStaff.mobile,
-          }));
-        } else {
-          setDispatchForm((p) => ({
-            ...p,
-            loader_id: String(newStaff.id),
-            loader_names: newStaff.name,
-          }));
+        const targetRowId = quickAddRowId || dispatchRows[0]?.row_id;
+        const targetRow = dispatchRows.find((r) => r.row_id === targetRowId);
+        if (targetRow) {
+          if (role === "DRIVER") {
+            const exists = targetRow.drivers.some((d) => d.id === newStaff.id || d.name === newStaff.name);
+            if (!exists) {
+              updateDispatchRow(targetRow.row_id, {
+                drivers: [...targetRow.drivers, { id: newStaff.id, name: newStaff.name, mobile: newStaff.mobile }],
+              });
+            }
+          } else {
+            const exists = targetRow.loaders.some((l) => l.id === newStaff.id || l.name === newStaff.name);
+            if (!exists) {
+              updateDispatchRow(targetRow.row_id, {
+                loaders: [...targetRow.loaders, { id: newStaff.id, name: newStaff.name }],
+              });
+            }
+          }
         }
         setQuickStaffForm({ name: "", mobile: "", license_no: "", per_trip_rate: "0" });
         setQuickAddType(null);
-        toast.success(`${role === "LOADER" ? "নতুন লোডার" : "নতুন ড্রাইভার"} সংরক্ষিত ও সিলেক্ট হয়েছে!`, "সফল");
+        toast.success(`${role === "LOADER" ? "নতুন লোডার" : "নতুন ড্রাইভার"} সংরক্ষিত ও যুক্ত হয়েছে!`, "সফল");
       } else {
         toast.error(json.message || "সংরক্ষণ ব্যর্থ হয়েছে", "ত্রুটি");
       }
@@ -962,13 +1165,18 @@ function SalesPortalContent() {
   const customerOptions: SelectOption[] = useMemo(
     () =>
       customers.map((c) => {
+        const isPub = Boolean(c.is_public || c.customer_status === "PUBLIC");
         const limit = Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
-        const overLimit = c.previous_due_amount >= limit;
+        const overLimit = !isPub && c.previous_due_amount >= limit;
         return {
           value: c.id,
-          label: c.customer_name,
-          subLabel: `${c.mobile || ""}${c.address_details ? ` • ${c.address_details}` : ""}`,
-          badge: overLimit
+          label: isPub ? `🏪 ${c.customer_name}` : c.customer_name,
+          subLabel: isPub
+            ? "ফিক্সড খুচরা / পাবলিক কাউন্টার কাস্টমার"
+            : `${c.mobile || ""}${c.address_details ? ` • ${c.address_details}` : ""}`,
+          badge: isPub
+            ? "পাবলিক"
+            : overLimit
             ? `লিমিট ক্রস: ${formatBdCurrency(c.previous_due_amount)}`
             : c.previous_due_amount > 0
             ? `জের: ${formatBdCurrency(c.previous_due_amount)}`
@@ -984,9 +1192,11 @@ function SalesPortalContent() {
       return;
     }
     if (!selectedCustomer) {
-      toast.error("অনুগ্রহ করে কাস্টমার নির্বাচন করুন।", "সতর্কতা");
+      setCustomerSelectError(true);
+      toast.error("অনুগ্রহ করে প্রথমে কাস্টমার নির্বাচন করুন!", "কাস্টমার আবশ্যক");
       return;
     }
+    setCustomerSelectError(false);
 
     try {
       setSubmittingOrder(true);
@@ -999,6 +1209,10 @@ function SalesPortalContent() {
         product_id: item.product_id || 0,
         product_name: item.product_name,
         quantity: item.quantity,
+        extra_qty: item.extra_qty || 0,
+        total_pieces: item.total_pieces || 0,
+        display_label: item.display_label || "",
+        is_public_item: Boolean(item.is_public_item || item.stock_source?.source_type === "PUBLIC"),
         unit: item.unit || "Piece",
         price: item.cost_price || 0,
         unit_price: item.selling_price,
@@ -1019,7 +1233,10 @@ function SalesPortalContent() {
         net_payable: netPayable,
         paid_amount: paidAmount,
         due_amount: currentDue,
-        previous_due_amount: selectedCustomer.previous_due_amount || 0,
+        previous_due_amount:
+          selectedCustomer.is_public || selectedCustomer.customer_status === "PUBLIC"
+            ? 0
+            : selectedCustomer.previous_due_amount || 0,
         payment_method: paymentMethod,
         transaction_id: transactionId || null,
         order_note: orderNote.trim() || null,
@@ -1027,26 +1244,51 @@ function SalesPortalContent() {
         items: mappedItems,
       };
 
-      // If vehicle selected OR driver/loader filled with a fallback first vehicle
-      const effectiveVehicleId =
-        dispatchForm.vehicle_id ||
-        ((dispatchForm.driver_id || dispatchForm.loader_names.trim()) && vehicles.length > 0
-          ? String(vehicles[0].id)
-          : "");
+      // Multi-Vehicle, Multi-Driver & Multi-Loader Dispatches (supports multiple vehicle tags in ONE card!)
+      const activeDispatches: any[] = [];
+      for (const row of dispatchRows) {
+        const rowVehicleIds: number[] =
+          Array.isArray(row.vehicles) && row.vehicles.length > 0
+            ? row.vehicles.map((v) => Number(v.id)).filter((id) => id > 0)
+            : row.vehicle_id && Number(row.vehicle_id) > 0
+            ? [Number(row.vehicle_id)]
+            : (row.drivers.length > 0 || row.loaders.length > 0) && vehicles.length > 0
+            ? [Number(vehicles[0].id)]
+            : [];
 
-      if (effectiveVehicleId) {
-        orderPayload.vehicle_dispatch = {
-          vehicle_id: Number(effectiveVehicleId),
-          driver_id: dispatchForm.driver_id ? Number(dispatchForm.driver_id) : null,
-          driver_name: dispatchForm.driver_name,
-          driver_mobile: dispatchForm.driver_mobile,
-          loader_id: dispatchForm.loader_id ? Number(dispatchForm.loader_id) : null,
-          loader_names: dispatchForm.loader_names,
-          destination: dispatchForm.destination || selectedCustomer.address_details || selectedCustomer.customer_name,
-          loading_cost: Number(dispatchForm.loading_cost || 0),
-          driver_allowance: Number(dispatchForm.driver_allowance || 0),
-          fuel_cost: Number(dispatchForm.fuel_cost || 0),
-        };
+        if (rowVehicleIds.length === 0) continue;
+
+        const primaryDriver = row.drivers[0] || null;
+        const primaryLoader = row.loaders[0] || null;
+        const loadSplits = splitAmountEvenly(Number(row.loading_cost || 0), rowVehicleIds.length);
+        const allowSplits = splitAmountEvenly(Number(row.driver_allowance || 0), rowVehicleIds.length);
+        const fuelSplits = splitAmountEvenly(Number(row.fuel_cost || 0), rowVehicleIds.length);
+        const fareSplits = splitAmountEvenly(Number(row.delivery_charge || 0), rowVehicleIds.length);
+
+        rowVehicleIds.forEach((vid, vIdx) => {
+          activeDispatches.push({
+            vehicle_id: vid,
+            driver_id: primaryDriver?.id || null,
+            driver_name: row.drivers.map((d) => d.name).join(", "),
+            driver_mobile: row.drivers.map((d) => d.mobile).filter(Boolean).join(", "),
+            driver_names: row.drivers.map((d) => d.name),
+            driver_mobiles: row.drivers.map((d) => d.mobile).filter(Boolean),
+            loader_id: primaryLoader?.id || null,
+            loader_names: row.loaders.map((l) => l.name).join(", "),
+            loader_names_list: row.loaders.map((l) => l.name),
+            destination:
+              row.destination?.trim() || selectedCustomer.address_details || selectedCustomer.customer_name,
+            delivery_charge: fareSplits[vIdx] || 0,
+            loading_cost: loadSplits[vIdx] || 0,
+            driver_allowance: allowSplits[vIdx] || 0,
+            fuel_cost: fuelSplits[vIdx] || 0,
+          });
+        });
+      }
+
+      if (activeDispatches.length > 0) {
+        orderPayload.vehicle_dispatches = activeDispatches;
+        orderPayload.vehicle_dispatch = activeDispatches[0];
       }
 
       const res = await fetch("/api/orders", {
@@ -1073,18 +1315,8 @@ function SalesPortalContent() {
           }
         }
         clearCart();
-        setDispatchForm({
-          vehicle_id: "",
-          driver_id: "",
-          driver_name: "",
-          driver_mobile: "",
-          loader_id: "",
-          loader_names: "",
-          destination: "",
-          loading_cost: "0",
-          driver_allowance: "0",
-          fuel_cost: "0",
-        });
+        setCustomer(null);
+        resetDispatchRows("");
         setDispatchExpanded(false);
         setMobileView("catalog");
         await loadInitialData();
@@ -1104,11 +1336,14 @@ function SalesPortalContent() {
 
   const subtotal = getSubTotal();
   const netPayable = getGrandTotal();
-  const prevDue = selectedCustomer?.previous_due_amount || 0;
+  const isSelectedPublic = Boolean(
+    selectedCustomer && (selectedCustomer.is_public || selectedCustomer.customer_status === "PUBLIC")
+  );
+  const prevDue = isSelectedPublic ? 0 : selectedCustomer?.previous_due_amount || 0;
   const totalWithPrev = prevDue + netPayable;
   const finalBalanceDue = Math.max(0, totalWithPrev - paidAmount);
   const customerLimit = Number(selectedCustomer?.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
-  const isOverDueLimit = Boolean(selectedCustomer && finalBalanceDue >= customerLimit);
+  const isOverDueLimit = Boolean(selectedCustomer && !isSelectedPublic && finalBalanceDue >= customerLimit);
 
   return (
     <div className="flex-1 min-h-0 h-full flex flex-col bg-[#faf7f2] dark:bg-[#090e1a] text-slate-800 dark:text-slate-100 select-none overflow-hidden">
@@ -1129,20 +1364,42 @@ function SalesPortalContent() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap sm:flex-nowrap">
-          <div className="flex-1 sm:flex-none sm:w-80 min-w-[200px]">
+          <button
+            type="button"
+            onClick={() => {
+              const todayIso = getLocalTodayIso();
+              setPublicDate(todayIso);
+              setPublicHistorySearch("");
+              setIsPublicHistoryOpen(true);
+              loadPublicSalesHistory(todayIso, "");
+            }}
+            className="h-[38px] px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#0f1f38] text-xs font-black flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap shadow-xs"
+            title="পাবলিক কাস্টমারের আজকের ও পূর্ববর্তী দিনের সকল খুচরা বিক্রয় দেখুন"
+          >
+            <Store className="w-3.5 h-3.5" />
+            <span>পাবলিক কাস্টমার</span>
+          </button>
+          <div className="flex-1 sm:flex-none sm:w-72 md:w-80 min-w-[200px]">
             <CustomSelect
               options={customerOptions}
-              value={selectedCustomer?.id}
+              value={selectedCustomer?.id ?? ""}
               onChange={(val) => {
                 const c = customers.find((x) => x.id === Number(val));
                 if (c) {
+                  setCustomerSelectError(false);
                   setCustomer(c);
-                  setDispatchForm((p) => ({ ...p, destination: c.address_details || p.destination }));
+                  if (dispatchRows[0] && !dispatchRows[0].destination) {
+                    updateDispatchRow(dispatchRows[0].row_id, { destination: c.address_details || "" });
+                  }
                 }
               }}
-              placeholder="কাস্টমার নির্বাচন করুন..."
+              placeholder="কাস্টমার নির্বাচন করুন *"
               searchThreshold={5}
-              triggerClassName="h-[38px] text-xs font-bold"
+              triggerClassName={`h-[38px] text-xs font-bold ${
+                customerSelectError && !selectedCustomer
+                  ? "border-rose-500 ring-2 ring-rose-500/30"
+                  : ""
+              }`}
             />
           </div>
           <button
@@ -1202,16 +1459,18 @@ function SalesPortalContent() {
                 </button>
               ))}
             </div>
-            <div className="relative sm:w-48 shrink-0">
-              <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
-              <input
-                ref={searchInputRef}
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="পণ্য খুঁজুন..."
-                className="w-full h-[34px] pl-8 pr-3 rounded-xl bg-white dark:bg-slate-900 border border-[#d6d0c4] dark:border-[#263449] text-xs"
-              />
+            <div className="flex items-center gap-1.5 shrink-0">
+              <div className="relative flex-1 sm:w-48 shrink-0">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-2.5" />
+                <input
+                  ref={searchInputRef}
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="পণ্য খুঁজুন..."
+                  className="w-full h-[34px] pl-8 pr-2.5 rounded-xl bg-white dark:bg-slate-900 border border-[#d6d0c4] dark:border-[#263449] text-xs"
+                />
+              </div>
             </div>
           </div>
 
@@ -1220,10 +1479,13 @@ function SalesPortalContent() {
             {/* A. FEED SECTION (90% Poultry Feed FIRST + 10% Fish Feed) */}
             {(selectedCategory === "ALL" || selectedCategory === "FEED") && (
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1.5">
                   <span className="text-xs font-black text-[#1e3a5f] dark:text-amber-300 flex items-center gap-1.5">
                     <Boxes className="w-4 h-4 text-amber-600" />
                     ফিড স্টক (৯০% মুরগির ফিড ও ১০% মাছের ফিড)
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#1e3a5f] text-white text-[10.5px] font-black shadow-2xs">
+                    মোট মজুত: {Number(stockHighlights.feedTotalBags.toFixed(1)).toLocaleString()} বস্তা • {stockHighlights.feedTotalMon.toFixed(1)} মণ • {Math.round(stockHighlights.feedTotalKg).toLocaleString()} কেজি
                   </span>
                 </div>
                 {/* Mobile Compact Box View (< md) */}
@@ -1309,7 +1571,7 @@ function SalesPortalContent() {
                       <tr className="table-header-brand">
                         <th className="p-2 text-left">ফিডের নাম</th>
                         <th className="p-2 text-center">মজুত</th>
-                        <th className="p-2 text-center w-20">পরিমাণ</th>
+                        <th className="p-2 text-center w-36 min-w-[136px]">পরিমাণ</th>
                         <th className="p-2 text-center w-28">একক</th>
                         <th className="p-2 text-center w-24">দর (৳)</th>
                         <th className="p-2 text-center w-14">যোগ</th>
@@ -1332,18 +1594,37 @@ function SalesPortalContent() {
                                 {f.target_type === "FISH" ? "মাছের ফিড (১০%)" : "মুরগির ফিড (৯০%)"} • {f.bag_weight_kg} কেজি/বস্তা
                               </span>
                             </td>
-                            <td className="p-2 text-center whitespace-nowrap font-bold text-[#1e3a5f] dark:text-sky-300">
-                              {f.quantity.toFixed(1)} বস্তা
+                            <td className="p-2 text-center whitespace-nowrap">
+                              <span className="inline-block px-2 py-0.5 rounded-lg bg-sky-100 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-800 font-black text-[#1e3a5f] dark:text-sky-300">
+                                {Number(f.quantity.toFixed(1))} বস্তা
+                              </span>
+                              <div className="text-[9.5px] font-bold text-slate-500 mt-0.5">
+                                {((f.quantity * f.bag_weight_kg) / 40).toFixed(1)} মণ • {Math.round(f.quantity * f.bag_weight_kg)} কেজি
+                              </div>
                             </td>
                             <td className="p-1.5">
-                              <input
-                                type="number"
-                                min="0.5"
-                                step="any"
-                                value={d.qty}
-                                onChange={(e) => updateFeedDraft(f, { qty: e.target.value })}
-                                className="w-full h-[34px] px-2 rounded-lg border border-[#d6d0c4] dark:border-[#263449] text-center font-bold bg-white dark:bg-slate-900"
-                              />
+                              <div className="flex items-center justify-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={d.qty}
+                                  onChange={(e) => updateFeedDraft(f, { qty: e.target.value })}
+                                  className="w-16 min-w-[56px] h-[34px] px-1.5 rounded-lg border border-[#d6d0c4] dark:border-[#263449] text-center font-bold bg-white dark:bg-slate-900"
+                                />
+                                {(d.unit === "Maund" || d.unit === "Bag") && (
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    placeholder="+কেজি"
+                                    title="অতিরিক্ত কেজি (যেমন: ১ মণ ৫ কেজি)"
+                                    value={d.extra_kg || ""}
+                                    onChange={(e) => updateFeedDraft(f, { extra_kg: e.target.value })}
+                                    className="w-14 min-w-[52px] h-[34px] px-1 rounded-lg border border-amber-300 dark:border-amber-700 text-center text-[11px] font-bold text-amber-800 dark:text-amber-300 bg-amber-50/40 dark:bg-slate-900 shrink-0"
+                                  />
+                                )}
+                              </div>
                             </td>
                             <td className="p-1.5">
                               <CustomSelect
@@ -1382,24 +1663,34 @@ function SalesPortalContent() {
               </div>
             )}
 
-            {/* B. EGGS SECTION (Real DB Egg Stocks + Trays x 30 x per-piece rate) */}
-            {(selectedCategory === "ALL" || selectedCategory === "EGGS") && selectedEggProduct && (
+            {/* B. EGGS SECTION (Compound খাঁচা + পিস entry & highlighted খাঁচা+পিস stock — Req 1, 6, 12, 16) */}
+            {(selectedCategory === "ALL" || selectedCategory === "EGGS") && selectedEggProduct && (() => {
+              const previewEggPcs = calcCompoundEggPieces(
+                parseFloat(eggDraft.qty || "0") || 0,
+                eggDraft.unit,
+                eggDraft.unit === "Piece" ? 0 : parseFloat(eggDraft.extra_pieces || "0") || 0
+              );
+              const previewEggTotal = previewEggPcs * (parseFloat(eggPieceRateInput || "0") || 0);
+              return (
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1.5">
                   <span className="text-xs font-black text-[#1e3a5f] dark:text-amber-300 flex items-center gap-1.5">
                     <Egg className="w-4 h-4 text-amber-600" />
-                    ডিম বিক্রয় ({selectedEggProduct.product_name}: {selectedEggProduct.pieces.toLocaleString()} পিস / {selectedEggProduct.trays.toLocaleString()} খাঁচা)
+                    ডিম বিক্রয় ({selectedEggProduct.product_name})
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-amber-600 text-white text-[10.5px] font-black shadow-2xs">
+                    মজুত: {formatEggsTrayPcs(selectedEggProduct.pieces)} ({selectedEggProduct.pieces.toLocaleString()} পিস)
                   </span>
                 </div>
                 <div className="p-3 rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 space-y-2">
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2 items-end text-xs">
-                    <div>
+                  <div className="grid grid-cols-12 gap-2 items-end text-xs">
+                    <div className="col-span-12 sm:col-span-3">
                       <label className="block text-[10.5px] font-bold mb-1">ডিমের স্টক নির্বাচন</label>
                       <CustomSelect
                         options={eggStockOptions.map((eg) => ({
                           value: String(eg.id),
                           label: eg.product_name,
-                          subLabel: `${eg.pieces.toLocaleString()} পিস (${eg.trays} খাঁচা)`,
+                          subLabel: `${formatEggsTrayPcs(eg.pieces)} (${eg.pieces.toLocaleString()} পিস)`,
                         }))}
                         value={String(selectedEggProduct.id)}
                         onChange={(val) => {
@@ -1419,28 +1710,49 @@ function SalesPortalContent() {
                         searchThreshold={5}
                       />
                     </div>
-                    <div>
+                    <div className={eggDraft.unit === "Piece" ? "col-span-6 sm:col-span-3" : "col-span-6 sm:col-span-2"}>
                       <label className="block text-[10.5px] font-bold mb-1">একক</label>
                       <CustomSelect
                         options={EGG_UNIT_OPTIONS}
                         value={eggDraft.unit}
-                        onChange={(val) => setEggDraft((p) => ({ ...p, unit: String(val) }))}
+                        onChange={(val) =>
+                          setEggDraft((p) => ({
+                            ...p,
+                            unit: String(val),
+                            extra_pieces: val === "Piece" ? "" : p.extra_pieces,
+                          }))
+                        }
                         triggerClassName="h-[36px] text-xs font-bold"
                         matchTriggerWidth
                       />
                     </div>
-                    <div>
-                      <label className="block text-[10.5px] font-bold mb-1">পরিমাণ ({getUnitBanglaLabel(eggDraft.unit)})</label>
+                    <div className={eggDraft.unit === "Piece" ? "col-span-6 sm:col-span-2" : "col-span-3 sm:col-span-2"}>
+                      <label className="block text-[10.5px] font-bold mb-1">{getUnitBanglaLabel(eggDraft.unit)}</label>
                       <input
                         type="number"
-                        min="1"
+                        min="0"
                         step="any"
                         value={eggDraft.qty}
                         onChange={(e) => setEggDraft((p) => ({ ...p, qty: e.target.value }))}
                         className="w-full h-[36px] px-2 rounded-xl border border-[#d6d0c4] bg-white dark:bg-slate-900 text-center font-bold"
                       />
                     </div>
-                    <div>
+                    {eggDraft.unit !== "Piece" && (
+                      <div className="col-span-3 sm:col-span-1">
+                        <label className="block text-[10.5px] font-bold text-amber-800 dark:text-amber-300 mb-1">+ পিস</label>
+                        <input
+                          type="number"
+                          min="0"
+                          step="1"
+                          placeholder="0"
+                          title="অতিরিক্ত পিস (যেমন: ১ খাঁচা ৫ পিস)"
+                          value={eggDraft.extra_pieces || ""}
+                          onChange={(e) => setEggDraft((p) => ({ ...p, extra_pieces: e.target.value }))}
+                          className="w-full h-[36px] px-1.5 rounded-xl border border-amber-400 bg-white dark:bg-slate-900 text-center font-bold text-amber-800"
+                        />
+                      </div>
+                    )}
+                    <div className="col-span-6 sm:col-span-2">
                       <label className="block text-[10.5px] font-bold mb-1">প্রতি পিস দর (৳)</label>
                       <input
                         type="number"
@@ -1451,7 +1763,7 @@ function SalesPortalContent() {
                         className="w-full h-[36px] px-2 rounded-xl border border-[#d6d0c4] bg-white dark:bg-slate-900 text-right font-mono font-bold"
                       />
                     </div>
-                    <div className="col-span-2 sm:col-span-1">
+                    <div className="col-span-6 sm:col-span-2">
                       <button
                         type="button"
                         onClick={handleAddEggToCart}
@@ -1463,32 +1775,33 @@ function SalesPortalContent() {
                   </div>
                   <div className="text-[11px] font-bold text-amber-900 dark:text-amber-300 flex justify-between flex-wrap gap-1">
                     <span>
-                      হিসাব: {eggDraft.qty || 0} {getUnitBanglaLabel(eggDraft.unit)} ={" "}
-                      {Math.round(
-                        (parseFloat(eggDraft.qty || "0") || 0) * getEggUnitMultiplier(eggDraft.unit)
-                      ).toLocaleString()}{" "}
-                      পিস × ৳{eggPieceRateInput}
+                      হিসাব:{" "}
+                      {formatCompoundEggLabel(
+                        parseFloat(eggDraft.qty || "0") || 0,
+                        eggDraft.unit,
+                        eggDraft.unit === "Piece" ? 0 : parseFloat(eggDraft.extra_pieces || "0") || 0
+                      )}{" "}
+                      × ৳{eggPieceRateInput}
                     </span>
-                    <span className="font-mono">
-                      মোট:{" "}
-                      {formatBdCurrency(
-                        (parseFloat(eggDraft.qty || "0") || 0) *
-                          getEggUnitMultiplier(eggDraft.unit) *
-                          (parseFloat(eggPieceRateInput || "0") || 0)
-                      )}
+                    <span className="font-mono font-black">
+                      মোট: {formatBdCurrency(previewEggTotal)}
                     </span>
                   </div>
                 </div>
               </div>
-            )}
+              );
+            })()}
 
             {/* C. DAY-OLD CHICKS & POULTRY SECTION (Cash Only — No Exchange!) */}
             {(selectedCategory === "ALL" || selectedCategory === "CHICKS") && filteredChicks.length > 0 && (
               <div>
-                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1.5">
                   <span className="text-xs font-black text-[#1e3a5f] dark:text-amber-300 flex items-center gap-1.5">
                     <Package className="w-4 h-4 text-[#1e3a5f]" />
                     ১ দিনের বাচ্চা ও মুরগির স্টক
+                    <span className="px-2 py-0.5 rounded-full bg-[#1e3a5f] text-white text-[10.5px] font-black">
+                      মোট মজুত: {stockHighlights.chickTotalBirds.toLocaleString()} টি
+                    </span>
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-bold">
                     বাচ্চা ক্যাশ বিক্রয় — এক্সচেঞ্জ প্রযোজ্য নয়
@@ -1578,7 +1891,11 @@ function SalesPortalContent() {
                                   : `🏠 ${c.shed_name} (নিজস্ব লেয়ার)`}
                               </div>
                             </td>
-                            <td className="p-2 text-center font-bold">{c.current_birds.toLocaleString()} টি</td>
+                            <td className="p-2 text-center">
+                              <span className="inline-block px-2 py-0.5 rounded-lg bg-sky-100 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-800 font-black text-[#1e3a5f] dark:text-sky-300">
+                                {c.current_birds.toLocaleString()} টি
+                              </span>
+                            </td>
                             <td className="p-1.5">
                               <input
                                 type="number"
@@ -1619,10 +1936,13 @@ function SalesPortalContent() {
             {/* D. CORN (ভুট্টা) SECTION — Dedicated Sector, Cash Only, No Exchange! */}
             {(selectedCategory === "ALL" || selectedCategory === "CORN") && filteredCorns.length > 0 && (
               <div>
-                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1">
+                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1.5">
                   <span className="text-xs font-black text-[#1e3a5f] dark:text-amber-300 flex items-center gap-1.5">
                     <Wheat className="w-4 h-4 text-amber-600" />
                     ভুট্টা স্টক (Corn)
+                    <span className="px-2 py-0.5 rounded-full bg-[#1e3a5f] text-white text-[10.5px] font-black">
+                      মোট মজুত: {Number(stockHighlights.cornTotalBags.toFixed(1)).toLocaleString()} বস্তা • {stockHighlights.cornTotalMon.toFixed(1)} মণ • {Math.round(stockHighlights.cornTotalKg).toLocaleString()} কেজি
+                    </span>
                   </span>
                   <span className="px-2 py-0.5 rounded-md bg-amber-100 text-amber-900 text-[10px] font-bold">
                     ভুট্টা ক্যাশ বিক্রয় — এক্সচেঞ্জ প্রযোজ্য নয়
@@ -1701,7 +2021,7 @@ function SalesPortalContent() {
                       <tr className="table-header-brand">
                         <th className="p-2 text-left">ভুট্টার বিবরণ</th>
                         <th className="p-2 text-center">মজুত</th>
-                        <th className="p-2 text-center w-20">পরিমাণ</th>
+                        <th className="p-2 text-center w-36 min-w-[136px]">পরিমাণ</th>
                         <th className="p-2 text-center w-28">একক</th>
                         <th className="p-2 text-center w-24">দর (৳)</th>
                         <th className="p-2 text-center w-14">যোগ</th>
@@ -1716,18 +2036,37 @@ function SalesPortalContent() {
                               <div className="font-bold text-slate-900 dark:text-white">{p.product_name}</div>
                               <div className="text-[10px] text-amber-700 font-semibold">🌽 ভুট্টা • ক্যাশ বিক্রয়</div>
                             </td>
-                            <td className="p-2 text-center font-bold">
-                              {p.quantity} {p.unit}
+                            <td className="p-2 text-center whitespace-nowrap">
+                              <span className="inline-block px-2 py-0.5 rounded-lg bg-amber-100 dark:bg-amber-950/60 border border-amber-300 font-black text-amber-900 dark:text-amber-300">
+                                {p.quantity} {p.unit}
+                              </span>
+                              <div className="text-[9.5px] font-bold text-slate-500 mt-0.5">
+                                {((p.quantity * (p.bag_weight_kg || 50)) / 40).toFixed(1)} মণ • {Math.round(p.quantity * (p.bag_weight_kg || 50))} কেজি
+                              </div>
                             </td>
                             <td className="p-1.5">
-                              <input
-                                type="number"
-                                min="0.1"
-                                step="any"
-                                value={d.qty}
-                                onChange={(e) => updateCornDraft(p, { qty: e.target.value })}
-                                className="w-full h-[34px] px-2 rounded-lg border border-[#d6d0c4] text-center font-bold bg-white dark:bg-slate-900"
-                              />
+                              <div className="flex items-center justify-center gap-1.5">
+                                <input
+                                  type="number"
+                                  min="0"
+                                  step="any"
+                                  value={d.qty}
+                                  onChange={(e) => updateCornDraft(p, { qty: e.target.value })}
+                                  className="w-16 min-w-[56px] h-[34px] px-1.5 rounded-lg border border-[#d6d0c4] text-center font-bold bg-white dark:bg-slate-900"
+                                />
+                                {(d.unit === "Maund" || d.unit === "Bag") && (
+                                  <input
+                                    type="number"
+                                    min="0"
+                                    step="any"
+                                    placeholder="+কেজি"
+                                    title="অতিরিক্ত কেজি (যেমন: ১ মণ ৫ কেজি)"
+                                    value={d.extra_kg || ""}
+                                    onChange={(e) => updateCornDraft(p, { extra_kg: e.target.value })}
+                                    className="w-14 min-w-[52px] h-[34px] px-1 rounded-lg border border-amber-300 text-center text-[11px] font-bold text-amber-800 bg-amber-50/40 dark:bg-slate-900 shrink-0"
+                                  />
+                                )}
+                              </div>
                             </td>
                             <td className="p-1.5">
                               <CustomSelect
@@ -1769,10 +2108,13 @@ function SalesPortalContent() {
             {/* E. MEDICINE & OTHER PRODUCTS */}
             {(selectedCategory === "ALL" || selectedCategory === "MEDICINE") && filteredOthers.length > 0 && (
               <div>
-                <div className="flex items-center justify-between mb-1.5">
+                <div className="flex items-center justify-between mb-1.5 flex-wrap gap-1.5">
                   <span className="text-xs font-black text-[#1e3a5f] dark:text-amber-300 flex items-center gap-1.5">
                     <Activity className="w-4 h-4 text-rose-600" />
                     ঔষধ, ট্রে ও অন্যান্য পণ্য
+                  </span>
+                  <span className="px-2.5 py-0.5 rounded-full bg-[#1e3a5f] text-white text-[10.5px] font-black shadow-2xs">
+                    {filteredOthers.length} আইটেম • মোট মজুত: {Number(stockHighlights.otherTotalQty.toFixed(1)).toLocaleString()} ইউনিট
                   </span>
                 </div>
                 {/* Mobile Compact Box View (< md) */}
@@ -1837,7 +2179,7 @@ function SalesPortalContent() {
                       <tr className="table-header-brand">
                         <th className="p-2 text-left">পণ্যের নাম</th>
                         <th className="p-2 text-center">মজুত</th>
-                        <th className="p-2 text-center w-20">পরিমাণ</th>
+                        <th className="p-2 text-center w-24">পরিমাণ</th>
                         <th className="p-2 text-center w-24">দর (৳)</th>
                         <th className="p-2 text-center w-14">যোগ</th>
                       </tr>
@@ -1851,8 +2193,10 @@ function SalesPortalContent() {
                               <div className="font-bold text-slate-900 dark:text-white">{p.product_name}</div>
                               <div className="text-[10px] text-slate-400">{p.category}</div>
                             </td>
-                            <td className="p-2 text-center font-bold">
-                              {p.quantity} {p.unit}
+                            <td className="p-2 text-center">
+                              <span className="inline-block px-2 py-0.5 rounded-lg bg-sky-100 dark:bg-sky-950/60 border border-sky-300 dark:border-sky-800 font-black text-[#1e3a5f] dark:text-sky-300">
+                                {p.quantity} {p.unit}
+                              </span>
                             </td>
                             <td className="p-1.5">
                               <input
@@ -1913,14 +2257,25 @@ function SalesPortalContent() {
               <ShoppingCart className="w-4 h-4 text-amber-300 hidden lg:block" />
               <span className="text-xs font-black truncate">বিক্রয় কার্ট ({cart.length} আইটেম)</span>
             </div>
-            <button
-              type="button"
-              onClick={() => clearCart()}
-              className="text-[11px] font-bold text-amber-200 hover:text-white flex items-center gap-1 cursor-pointer shrink-0"
-            >
-              <RotateCcw className="w-3 h-3" />
-              <span>রিসেট</span>
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsDraftsModalOpen(true)}
+                className="px-2.5 py-1 rounded-lg bg-amber-400 hover:bg-amber-300 text-[#0f1f38] text-[11px] font-black flex items-center gap-1 cursor-pointer shadow-xs"
+                title="সংরক্ষিত ড্রাফট তালিকা দেখুন"
+              >
+                <BookmarkCheck className="w-3.5 h-3.5" />
+                <span>ড্রাফট ({drafts.length})</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => clearCart()}
+                className="text-[11px] font-bold text-amber-200 hover:text-white flex items-center gap-1 cursor-pointer shrink-0"
+              >
+                <RotateCcw className="w-3 h-3" />
+                <span>রিসেট</span>
+              </button>
+            </div>
           </div>
 
           {/* Independently Scrollable Cart Items + Vehicle/Driver/Loader Section */}
@@ -1954,7 +2309,19 @@ function SalesPortalContent() {
                   >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-bold text-slate-900 dark:text-white leading-tight">{item.product_name}</div>
+                        <div className="font-bold text-slate-900 dark:text-white leading-tight flex items-center gap-1.5 flex-wrap">
+                          <span>{item.product_name}</span>
+                          {item.is_public_item && (
+                            <span className="px-1.5 py-0.5 rounded bg-amber-200 text-amber-950 text-[9.5px] font-black">
+                              খুচরা / পাবলিক
+                            </span>
+                          )}
+                        </div>
+                        {item.display_label && (
+                          <div className="text-[10.5px] font-bold text-[#1e3a5f] dark:text-sky-300 mt-0.5">
+                            পরিমাণ: {item.display_label}
+                          </div>
+                        )}
                         {item.is_cash_only && (
                           <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-amber-100 text-amber-900 text-[9.5px] font-bold">
                             নগদ বিক্রয় (এক্সচেঞ্জ নেই)
@@ -1999,187 +2366,341 @@ function SalesPortalContent() {
               })
             )}
 
-            {/* Inline Own Vehicle, Driver & Loader Dispatch — ONLY visible AFTER adding product to cart, at the bottom of cart list */}
-            {cart.length > 0 && (
+            {/* Multi-Vehicle, Multi-Driver & Multi-Loader Dispatch — ONLY visible AFTER adding product to cart (Req 1 & 2) */}
+            {cart.length > 0 && (() => {
+              const selectedVehicleCount = dispatchRows.reduce(
+                (sum, r) => sum + ((r.vehicles?.length || 0) > 0 ? r.vehicles.length : r.vehicle_id ? 1 : 0),
+                0
+              );
+              const hasAnyDispatch =
+                selectedVehicleCount > 0 ||
+                dispatchRows.some((r) => r.drivers.length > 0 || r.loaders.length > 0);
+              return (
               <div className="rounded-xl border border-amber-300 dark:border-amber-800/60 bg-amber-50/50 dark:bg-amber-950/20 overflow-hidden mt-2">
-                <button
-                  type="button"
-                  onClick={() => setDispatchExpanded((o) => !o)}
-                  className="w-full px-3 py-2 flex items-center justify-between text-xs font-black text-[#1e3a5f] dark:text-amber-300 cursor-pointer"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <Truck className="w-4 h-4 text-amber-600" />
+                <div className="w-full px-3 py-2 flex items-center justify-between gap-2 text-xs font-black text-[#1e3a5f] dark:text-amber-300">
+                  <button
+                    type="button"
+                    onClick={() => setDispatchExpanded((o) => !o)}
+                    className="flex items-center gap-1.5 cursor-pointer flex-1 text-left"
+                  >
+                    <Truck className="w-4 h-4 text-amber-600 shrink-0" />
                     <span>
                       {hasEggInCart
                         ? "🥚 ডিম লোডিং, ড্রাইভার ও গাড়ি নির্ধারণ"
                         : "নিজস্ব গাড়ি, ড্রাইভার ও লোডার নির্ধারণ"}
-                      {(dispatchForm.vehicle_id || dispatchForm.driver_id || dispatchForm.loader_id) && " (যুক্ত ✓)"}
+                      {hasAnyDispatch &&
+                        ` (${Math.max(1, selectedVehicleCount)} গাড়ি ✓)`}
                     </span>
-                  </span>
-                  {dispatchExpanded ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
-                </button>
+                    {dispatchExpanded ? <ChevronUp className="w-4 h-4 ml-auto" /> : <ChevronDown className="w-4 h-4 ml-auto" />}
+                  </button>
+                </div>
 
                 {dispatchExpanded && (
-                  <div className="px-3 pb-3 pt-1.5 space-y-2 text-[11px] border-t border-amber-200 dark:border-amber-800/40">
+                  <div className="px-3 pb-3 pt-1.5 space-y-2.5 text-[11px] border-t border-amber-200 dark:border-amber-800/40">
                     {hasEggInCart && (
                       <div className="px-2.5 py-1 rounded-lg bg-[#1e3a5f] text-white text-[10.5px] font-bold">
-                        ডিম লোড করার ড্রাইভার ও কে ডিম লোড করলো নিচে সিলেক্ট করুন — ইনভয়েস ও লোডার/ড্রাইভার হিসাবে স্বয়ংক্রিয়ভাবে যুক্ত হবে।
+                        একাধিক গাড়ি, ড্রাইভার ও ডিম লোডার ট্যাগ আকারে যোগ করা যাবে — ইনভয়েস ও স্টাফ হিসাবে স্বয়ংক্রিয়ভাবে যুক্ত হবে।
                       </div>
                     )}
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <div>
-                        <label className="block font-bold mb-0.5">কোন গাড়ি</label>
-                        <div className="flex items-center gap-1">
-                          <div className="flex-1 min-w-0">
-                            <CustomSelect
-                              options={vehicleOptions}
-                              value={dispatchForm.vehicle_id}
-                              onChange={(val) => {
-                                const vId = String(val);
-                                const v = vehicles.find((x) => String(x.id) === vId);
-                                const drv = v?.default_driver_id
-                                  ? drivers.find((d) => d.id === v.default_driver_id)
-                                  : undefined;
-                                setDispatchForm((p) => ({
-                                  ...p,
-                                  vehicle_id: vId,
-                                  driver_id: v?.default_driver_id ? String(v.default_driver_id) : p.driver_id,
-                                  driver_name: v?.default_driver_name || drv?.name || p.driver_name,
-                                  driver_mobile: drv?.mobile || p.driver_mobile,
-                                }));
+                    {dispatchRows.map((row, rIdx) => {
+                      const rowVehicles = Array.isArray(row.vehicles) ? row.vehicles : [];
+                      return (
+                      <div
+                        key={row.row_id}
+                        className="p-2.5 rounded-xl bg-white/90 dark:bg-slate-900/70 border border-amber-200 dark:border-amber-800/60 space-y-2.5"
+                      >
+                        {dispatchRows.length > 1 && (
+                          <div className="flex items-center justify-between">
+                            <span className="text-[10.5px] font-black text-[#1e3a5f] dark:text-sky-300">
+                              🚚 গন্তব্য / ডিসপ্যাচ #{rIdx + 1}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => removeDispatchRow(row.row_id)}
+                              className="text-[10px] font-bold text-rose-600 hover:underline flex items-center gap-0.5 cursor-pointer"
+                            >
+                              <Trash2 className="w-3 h-3" /> বাদ দিন
+                            </button>
+                          </div>
+                        )}
+
+                        {/* Multiple Vehicles Selector + Removable Tags */}
+                        <div>
+                          <label className="block font-bold mb-0.5">
+                            কোন গাড়ি (একাধিক যোগ করা যাবে)
+                          </label>
+                          <div className="flex items-center gap-1">
+                            <div className="flex-1 min-w-0">
+                              <CustomSelect
+                                options={vehicleOptions}
+                                value=""
+                                onChange={(val) => {
+                                  const vId = String(val);
+                                  const v = vehicles.find((x) => String(x.id) === vId);
+                                  if (!v) return;
+                                  const exists = rowVehicles.some((x) => x.id === v.id);
+                                  const nextVehicles = exists
+                                    ? rowVehicles
+                                    : [...rowVehicles, { id: v.id, vehicle_no: v.vehicle_no, vehicle_name: v.vehicle_name }];
+                                  const drv = v.default_driver_id
+                                    ? drivers.find((d) => d.id === v.default_driver_id)
+                                    : undefined;
+                                  let nextDrivers = row.drivers;
+                                  if (drv && !row.drivers.some((x) => x.id === drv.id || x.name === drv.name)) {
+                                    nextDrivers = [...row.drivers, { id: drv.id, name: drv.name, mobile: drv.mobile }];
+                                  }
+                                  updateDispatchRow(row.row_id, {
+                                    vehicle_id: String(nextVehicles[0]?.id || ""),
+                                    vehicles: nextVehicles,
+                                    drivers: nextDrivers,
+                                  });
+                                }}
+                                placeholder="+ গাড়ি বাছুন (একাধিক যোগ করা যাবে)..."
+                                triggerClassName="h-[34px] text-xs font-bold"
+                                searchThreshold={5}
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuickAddRowId(row.row_id);
+                                setQuickAddType("VEHICLE");
                               }}
-                              placeholder="-- গাড়ি নির্বাচন --"
-                              triggerClassName="h-[34px] text-xs font-bold"
-                              searchThreshold={5}
+                              title="নতুন গাড়ি যোগ করুন"
+                              className="w-[34px] h-[34px] rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs"
+                            >
+                              <Plus className="w-4 h-4 text-white" />
+                            </button>
+                          </div>
+                          {rowVehicles.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {rowVehicles.map((vh, vIdx) => (
+                                <span
+                                  key={`${vh.id}-${vIdx}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#132642] text-white text-[10px] font-bold"
+                                >
+                                  <Truck className="w-3 h-3 text-amber-300 shrink-0" />
+                                  <span>
+                                    {vh.vehicle_no}
+                                    {vh.vehicle_name ? ` (${vh.vehicle_name})` : ""}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const nextVehicles = rowVehicles.filter((_, idx) => idx !== vIdx);
+                                      updateDispatchRow(row.row_id, {
+                                        vehicle_id: String(nextVehicles[0]?.id || ""),
+                                        vehicles: nextVehicles,
+                                      });
+                                    }}
+                                    className="hover:text-amber-300 cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Multiple Drivers Picker + Chips */}
+                        <div>
+                          <label className="block font-bold mb-0.5">
+                            ড্রাইভার নির্বাচন (একাধিক যোগ করা যাবে)
+                          </label>
+                          <div className="flex items-center gap-1">
+                            <div className="flex-1 min-w-0">
+                              <CustomSelect
+                                options={driverOptions}
+                                value=""
+                                onChange={(val) => {
+                                  const dId = String(val);
+                                  const d = drivers.find((x) => String(x.id) === dId);
+                                  if (!d) return;
+                                  if (!row.drivers.some((x) => x.id === d.id || x.name === d.name)) {
+                                    updateDispatchRow(row.row_id, {
+                                      drivers: [...row.drivers, { id: d.id, name: d.name, mobile: d.mobile }],
+                                    });
+                                  }
+                                }}
+                                placeholder="+ ড্রাইভার বাছুন..."
+                                triggerClassName="h-[34px] text-xs font-bold"
+                                searchThreshold={5}
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuickAddRowId(row.row_id);
+                                setQuickAddType("DRIVER");
+                              }}
+                              title="নতুন ড্রাইভার যোগ করুন"
+                              className="w-[34px] h-[34px] rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs"
+                            >
+                              <Plus className="w-4 h-4 text-white" />
+                            </button>
+                          </div>
+                          {row.drivers.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {row.drivers.map((dr, dIdx) => (
+                                <span
+                                  key={`${dr.id || dr.name}-${dIdx}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#1e3a5f] text-white text-[10px] font-bold"
+                                >
+                                  <span>
+                                    {dr.name}
+                                    {dr.mobile ? ` (${dr.mobile})` : ""}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateDispatchRow(row.row_id, {
+                                        drivers: row.drivers.filter((_, idx) => idx !== dIdx),
+                                      })
+                                    }
+                                    className="hover:text-amber-300 cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Multiple Loaders Picker + Chips */}
+                        <div>
+                          <label className="block font-bold mb-0.5">
+                            {hasEggInCart
+                              ? "ডিম লোডার নির্বাচন (একাধিক যোগ করা যাবে)"
+                              : "মাল লোডার নির্বাচন (একাধিক যোগ করা যাবে)"}
+                          </label>
+                          <div className="flex items-center gap-1">
+                            <div className="flex-1 min-w-0">
+                              <CustomSelect
+                                options={loaderOptions}
+                                value=""
+                                onChange={(val) => {
+                                  const lId = String(val);
+                                  const ldr = loaders.find((x) => String(x.id) === lId);
+                                  if (!ldr) return;
+                                  if (!row.loaders.some((x) => x.id === ldr.id || x.name === ldr.name)) {
+                                    updateDispatchRow(row.row_id, {
+                                      loaders: [...row.loaders, { id: ldr.id, name: ldr.name }],
+                                    });
+                                  }
+                                }}
+                                placeholder="+ লোডার বাছুন..."
+                                triggerClassName="h-[34px] text-xs font-bold"
+                                searchThreshold={5}
+                              />
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setQuickAddRowId(row.row_id);
+                                setQuickAddType("LOADER");
+                              }}
+                              title="নতুন লোডার যোগ করুন"
+                              className="w-[34px] h-[34px] rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs"
+                            >
+                              <Plus className="w-4 h-4 text-white" />
+                            </button>
+                          </div>
+                          {row.loaders.length > 0 && (
+                            <div className="flex flex-wrap gap-1 mt-1.5">
+                              {row.loaders.map((ld, lIdx) => (
+                                <span
+                                  key={`${ld.id || ld.name}-${lIdx}`}
+                                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-600 text-white text-[10px] font-bold"
+                                >
+                                  <span>{ld.name}</span>
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      updateDispatchRow(row.row_id, {
+                                        loaders: row.loaders.filter((_, idx) => idx !== lIdx),
+                                      })
+                                    }
+                                    className="hover:text-amber-200 cursor-pointer"
+                                  >
+                                    <X className="w-3 h-3" />
+                                  </button>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Destination + Separate Individual Labeled Cost Fields */}
+                        <div className="grid grid-cols-1 sm:grid-cols-12 gap-1.5 items-end">
+                          <div className="sm:col-span-5">
+                            <label className="block font-bold mb-0.5 text-[10.5px]">কোথায় যাবে (গন্তব্য)</label>
+                            <input
+                              type="text"
+                              value={row.destination}
+                              onChange={(e) => updateDispatchRow(row.row_id, { destination: e.target.value })}
+                              placeholder="গন্তব্যের ঠিকানা"
+                              className="w-full h-[32px] px-2 rounded-lg border border-[#d6d0c4] bg-white dark:bg-slate-900 text-[11px]"
                             />
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setQuickAddType("VEHICLE")}
-                            title="নতুন গাড়ি যোগ করুন"
-                            className="w-[34px] h-[34px] rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs"
-                          >
-                            <Plus className="w-4 h-4 text-white" />
-                          </button>
-                        </div>
-                      </div>
-                      <div>
-                        <label className="block font-bold mb-0.5">কোন ড্রাইভার</label>
-                        <div className="flex items-center gap-1">
-                          <div className="flex-1 min-w-0">
-                            <CustomSelect
-                              options={driverOptions}
-                              value={dispatchForm.driver_id}
-                              onChange={(val) => {
-                                const dId = String(val);
-                                const d = drivers.find((x) => String(x.id) === dId);
-                                setDispatchForm((p) => ({
-                                  ...p,
-                                  driver_id: dId,
-                                  driver_name: d?.name || "",
-                                  driver_mobile: d?.mobile || "",
-                                }));
-                              }}
-                              placeholder="-- ড্রাইভার নির্বাচন --"
-                              triggerClassName="h-[34px] text-xs font-bold"
-                              searchThreshold={5}
-                            />
+                          <div className="sm:col-span-7 grid grid-cols-3 gap-1.5">
+                            <div>
+                              <label className="block font-bold mb-0.5 text-[10px] text-slate-600 dark:text-slate-300 truncate">
+                                লোডিং (৳)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={row.loading_cost}
+                                onChange={(e) => updateDispatchRow(row.row_id, { loading_cost: e.target.value })}
+                                className="w-full h-[32px] px-1.5 rounded-lg border border-[#d6d0c4] bg-white dark:bg-slate-900 text-center font-mono font-bold text-[11px]"
+                                title="লোডিং খরচ (লোডার বিল)"
+                              />
+                            </div>
+                            <div>
+                              <label
+                                className="block font-bold mb-0.5 text-[10px] text-slate-600 dark:text-slate-300 truncate"
+                                title="ড্রাইভারের ট্রিপ ভাতা / খোরাকি (গাড়ি ভাড়া নিচের ঘরে দিন)"
+                              >
+                                ড্রাই. ভাতা (৳)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={row.driver_allowance}
+                                onChange={(e) => updateDispatchRow(row.row_id, { driver_allowance: e.target.value })}
+                                className="w-full h-[32px] px-1.5 rounded-lg border border-[#d6d0c4] bg-white dark:bg-slate-900 text-center font-mono font-bold text-[11px]"
+                                title="ড্রাইভারের ট্রিপ ভাতা / খোরাকি (খরচ)"
+                              />
+                            </div>
+                            <div>
+                              <label className="block font-bold mb-0.5 text-[10px] text-slate-600 dark:text-slate-300 truncate">
+                                তেল (৳)
+                              </label>
+                              <input
+                                type="number"
+                                min="0"
+                                placeholder="0"
+                                value={row.fuel_cost}
+                                onChange={(e) => updateDispatchRow(row.row_id, { fuel_cost: e.target.value })}
+                                className="w-full h-[32px] px-1.5 rounded-lg border border-[#d6d0c4] bg-white dark:bg-slate-900 text-center font-mono font-bold text-[11px]"
+                                title="তেল খরচ"
+                              />
+                            </div>
                           </div>
-                          <button
-                            type="button"
-                            onClick={() => setQuickAddType("DRIVER")}
-                            title="নতুন ড্রাইভার যোগ করুন"
-                            className="w-[34px] h-[34px] rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs"
-                          >
-                            <Plus className="w-4 h-4 text-white" />
-                          </button>
                         </div>
                       </div>
-                    </div>
-
-                    <div>
-                      <label className="block font-bold mb-0.5">
-                        {hasEggInCart ? "ডিম কে লোড করেছে (লোডার)" : "কে মাল গাড়িতে লোড করছে (লোডার)"}
-                      </label>
-                      <div className="flex items-center gap-1">
-                        <div className="flex-1 min-w-0">
-                          <CustomSelect
-                            options={loaderOptions}
-                            value={dispatchForm.loader_id}
-                            onChange={(val) => {
-                              const lId = String(val);
-                              const ldr = loaders.find((x) => String(x.id) === lId);
-                              setDispatchForm((p) => ({
-                                ...p,
-                                loader_id: lId,
-                                loader_names: ldr ? ldr.name : "",
-                              }));
-                            }}
-                            placeholder="-- লোডার নির্বাচন করুন --"
-                            triggerClassName="h-[34px] text-xs font-bold"
-                            searchThreshold={5}
-                          />
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => setQuickAddType("LOADER")}
-                          title="নতুন লোডার যোগ করুন"
-                          className="w-[34px] h-[34px] rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white flex items-center justify-center shrink-0 cursor-pointer shadow-xs"
-                        >
-                          <Plus className="w-4 h-4 text-white" />
-                        </button>
-                      </div>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      <div>
-                        <label className="block font-bold mb-0.5">কোথায় যাবে (গন্তব্য)</label>
-                        <input
-                          type="text"
-                          value={dispatchForm.destination}
-                          onChange={(e) => setDispatchForm((p) => ({ ...p, destination: e.target.value }))}
-                          placeholder="গন্তব্যের ঠিকানা"
-                          className="w-full h-[30px] px-2 rounded-lg border border-[#d6d0c4] bg-white dark:bg-slate-900"
-                        />
-                      </div>
-                      <div>
-                        <label className="block font-bold mb-0.5">লোডিং / ড্রাইভার / তেল খরচ</label>
-                        <div className="grid grid-cols-3 gap-1">
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="লোড"
-                            value={dispatchForm.loading_cost}
-                            onChange={(e) => setDispatchForm((p) => ({ ...p, loading_cost: e.target.value }))}
-                            className="h-[30px] px-1 rounded border border-[#d6d0c4] bg-white dark:bg-slate-900 text-center"
-                            title="লোডিং খরচ (লোডার বিল)"
-                          />
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="ভাতা"
-                            value={dispatchForm.driver_allowance}
-                            onChange={(e) => setDispatchForm((p) => ({ ...p, driver_allowance: e.target.value }))}
-                            className="h-[30px] px-1 rounded border border-[#d6d0c4] bg-white dark:bg-slate-900 text-center"
-                            title="ড্রাইভার ভাতা"
-                          />
-                          <input
-                            type="number"
-                            min="0"
-                            placeholder="তেল"
-                            value={dispatchForm.fuel_cost}
-                            onChange={(e) => setDispatchForm((p) => ({ ...p, fuel_cost: e.target.value }))}
-                            className="h-[30px] px-1 rounded border border-[#d6d0c4] bg-white dark:bg-slate-900 text-center"
-                            title="তেল খরচ"
-                          />
-                        </div>
-                      </div>
-                    </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
-            )}
+              );
+            })()}
           </div>
 
           {/* PINNED BOTTOM CHECKOUT CONTROLS (Always visible, strict 100vh rule) */}
@@ -2294,14 +2815,17 @@ function SalesPortalContent() {
               </div>
             </div>
 
-            {/* Submit & Full Paid Buttons */}
+            {/* Draft & Submit Buttons (Req 16 — replaced নগদ ফুল পেইড with ড্রাফট!) */}
             <div className="flex gap-1.5">
               <button
                 type="button"
-                onClick={() => setPaidAmount(netPayable)}
-                className="h-[40px] px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#0f1f38] font-black text-xs cursor-pointer shrink-0"
+                disabled={cart.length === 0}
+                onClick={handleSaveCurrentDraft}
+                className="h-[40px] px-3 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#0f1f38] font-black text-xs flex items-center gap-1 cursor-pointer shrink-0 disabled:opacity-50"
+                title="বর্তমান কার্ট ড্রাফট হিসেবে সংরক্ষণ করুন"
               >
-                নগদ ফুল পেইড
+                <Bookmark className="w-3.5 h-3.5" />
+                <span>ড্রাফট</span>
               </button>
               <button
                 type="button"
@@ -2378,6 +2902,392 @@ function SalesPortalContent() {
           receiptData={completedOrder}
           onClose={() => setIsReceiptModalOpen(false)}
         />
+      )}
+
+      {/* Saved Drafts Drawer / Modal (Req 16) */}
+      {isDraftsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl w-full max-w-lg shadow-2xl border border-[#d6d0c4] dark:border-[#263449] overflow-hidden max-h-[88vh] flex flex-col">
+            <div className="modal-header-brand px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+              <div className="flex items-center gap-2">
+                <BookmarkCheck className="w-5 h-5 text-amber-300" />
+                <div>
+                  <h3 className="text-sm font-black m-0 text-white">সংরক্ষিত ড্রাফট তালিকা ({drafts.length})</h3>
+                  <p className="text-[10.5px] text-sky-100 m-0">যেকোনো ড্রাফট কার্টে তুলুন অথবা মুছে ফেলুন</p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsDraftsModalOpen(false)}
+                className="w-7 h-7 rounded-full bg-[#dc2626] hover:bg-red-700 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4 text-white" />
+              </button>
+            </div>
+            <div className="p-4 overflow-y-auto flex-1 space-y-2.5 text-xs">
+              {drafts.length === 0 ? (
+                <div className="py-10 text-center text-slate-400 font-bold">
+                  কোনো সংরক্ষিত ড্রাফট নেই। কার্টে পণ্য যোগ করে &ldquo;ড্রাফট&rdquo; বাটনে ক্লিক করুন।
+                </div>
+              ) : (
+                drafts.map((dr) => (
+                  <div
+                    key={dr.id}
+                    className="p-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-[#faf7f2]/70 dark:bg-slate-800/50 space-y-2"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-black text-[#1e3a5f] dark:text-sky-300">{dr.label}</div>
+                        <div className="text-[10.5px] text-slate-500">
+                          কাস্টমার: <strong>{dr.selectedCustomer?.customer_name || "খুচরা কাস্টমার"}</strong> •{" "}
+                          {dr.cart.length} আইটেম • {new Date(dr.savedAt).toLocaleString("en-GB")}
+                        </div>
+                      </div>
+                      <span className="font-mono font-black text-sm text-[#1e3a5f] dark:text-amber-300">
+                        {formatBdCurrency(dr.totalAmount)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-300 truncate">
+                      {dr.cart.map((c) => `${c.product_name} (${c.display_label || c.quantity})`).join(", ")}
+                    </div>
+                    <div className="flex items-center justify-end gap-2 pt-1 border-t border-slate-200 dark:border-slate-700">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          deleteDraft(dr.id);
+                          toast.info("ড্রাফট মুছে ফেলা হয়েছে");
+                        }}
+                        className="px-3 py-1 rounded-lg bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                      >
+                        <Trash2 className="w-3 h-3" /> মুছুন
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          loadDraft(dr.id);
+                          deleteDraft(dr.id);
+                          setIsDraftsModalOpen(false);
+                          toast.success("ড্রাফট কার্টে লোড করা হয়েছে!", "সফল");
+                        }}
+                        className="px-3 py-1 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold text-[11px] flex items-center gap-1 cursor-pointer"
+                      >
+                        <ShoppingCart className="w-3 h-3 text-amber-300" /> কার্টে তুলুন
+                      </button>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+            {drafts.length > 0 && (
+              <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between bg-slate-50 dark:bg-slate-900">
+                <button
+                  type="button"
+                  onClick={() => {
+                    clearAllDrafts();
+                    toast.info("সকল ড্রাফট ক্লিয়ার করা হয়েছে");
+                  }}
+                  className="px-3.5 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  সব ড্রাফট ক্লিয়ার করুন
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsDraftsModalOpen(false)}
+                  className="px-4 py-1.5 rounded-xl bg-slate-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  বন্ধ করুন
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Large Public Customer Daily Sales Modal (Req 5 — Today default + Previous Days Calendar) */}
+      {isPublicHistoryOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-2 sm:p-4">
+          <div className="bg-white dark:bg-[#111827] rounded-2xl w-full max-w-5xl shadow-2xl border border-[#d6d0c4] dark:border-[#263449] overflow-hidden max-h-[92vh] flex flex-col">
+            <div className="modal-header-brand px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-9 h-9 rounded-xl bg-amber-400/20 border border-amber-400/40 flex items-center justify-center shrink-0">
+                  <Store className="w-5 h-5 text-amber-300" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-sm sm:text-base font-black m-0 text-white truncate">
+                    পাবলিক কাস্টমার — দৈনিক খুচরা বিক্রয় তালিকা
+                  </h3>
+                  <p className="text-[11px] text-sky-100 m-0 truncate">
+                    ফিক্সড পাবলিক কাস্টমারের অধীনে সকল খুচরা বিক্রয় মেমো (ডিফল্ট আজকের তারিখ — ক্যালেন্ডার থেকে আগের দিনও দেখা যাবে)
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsPublicHistoryOpen(false)}
+                className="w-8 h-8 rounded-full bg-[#dc2626] hover:bg-red-700 text-white flex items-center justify-center cursor-pointer shrink-0"
+              >
+                <X className="w-4 h-4 text-white" />
+              </button>
+            </div>
+
+            {/* Filter & Date Toolbar */}
+            <div className="px-4 py-3 bg-[#faf7f2] dark:bg-slate-900/80 border-b border-[#d6d0c4] dark:border-[#263449] flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+              <div className="flex items-center gap-1.5 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prev = shiftDateIso(publicDate, -1);
+                    setPublicDate(prev);
+                    loadPublicSalesHistory(prev, publicHistorySearch);
+                  }}
+                  className="h-[36px] px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#d6d0c4] dark:border-[#263449] hover:border-[#1e3a5f] text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer"
+                  title="আগের দিন"
+                >
+                  <ChevronLeft className="w-4 h-4" />
+                </button>
+                <div className="w-44">
+                  <CustomDatePicker
+                    value={publicDate}
+                    onChange={(d) => {
+                      const todayIso = getLocalTodayIso();
+                      const chosen = d && d <= todayIso ? d : todayIso;
+                      setPublicDate(chosen);
+                      loadPublicSalesHistory(chosen, publicHistorySearch);
+                    }}
+                    className="h-[36px] text-xs font-bold"
+                  />
+                </div>
+                <button
+                  type="button"
+                  disabled={publicDate >= getLocalTodayIso()}
+                  onClick={() => {
+                    const next = shiftDateIso(publicDate, 1);
+                    if (next <= getLocalTodayIso()) {
+                      setPublicDate(next);
+                      loadPublicSalesHistory(next, publicHistorySearch);
+                    }
+                  }}
+                  className="h-[36px] px-2.5 rounded-xl bg-white dark:bg-slate-800 border border-[#d6d0c4] dark:border-[#263449] hover:border-[#1e3a5f] text-slate-700 dark:text-slate-200 flex items-center justify-center cursor-pointer disabled:opacity-40"
+                  title="পরের দিন"
+                >
+                  <ChevronRight className="w-4 h-4" />
+                </button>
+                {publicDate !== getLocalTodayIso() && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const todayIso = getLocalTodayIso();
+                      setPublicDate(todayIso);
+                      loadPublicSalesHistory(todayIso, publicHistorySearch);
+                    }}
+                    className="h-[36px] px-3 rounded-xl bg-[#1e3a5f] text-white text-xs font-bold cursor-pointer"
+                  >
+                    আজ
+                  </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2 flex-1 sm:flex-none justify-end">
+                <div className="relative flex-1 sm:w-56">
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+                  <input
+                    type="text"
+                    value={publicHistorySearch}
+                    onChange={(e) => {
+                      setPublicHistorySearch(e.target.value);
+                      loadPublicSalesHistory(publicDate, e.target.value);
+                    }}
+                    placeholder="মেমো নং বা পণ্যের নাম খুঁজুন..."
+                    className="w-full h-[36px] pl-8 pr-3 rounded-xl border border-[#d6d0c4] dark:border-[#263449] bg-white dark:bg-slate-900 text-xs"
+                  />
+                </div>
+                <SharePrintButton
+                  title={`পাবলিক কাস্টমার বিক্রয় তালিকা (${publicDate}) — ${BRAND.COMPANY_NAME_BN}`}
+                  text={`${BRAND.COMPANY_NAME_BN}\nপাবলিক কাস্টমার দৈনিক বিক্রয় (${publicDate})\nমোট মেমো: ${publicSalesData?.summary.total_memos || 0}টি\nমোট বিক্রয়: ${formatBdCurrency(publicSalesData?.summary.total_sales || 0)}\nনগদ আদায়: ${formatBdCurrency(publicSalesData?.summary.total_paid || 0)}`}
+                  label="শেয়ার / PDF"
+                  variant="solid"
+                  size="sm"
+                  targetSelector="#publicSalesPrintSheet"
+                  pdfFilename={`public-sales-${publicDate}`}
+                />
+              </div>
+            </div>
+
+            {/* Scrollable Body + Printable Sheet */}
+            <div className="p-4 sm:p-5 space-y-4 overflow-y-auto overflow-x-hidden flex-1 text-xs">
+              <div id="publicSalesPrintSheet" className="space-y-4">
+                <div className="print-only hidden print:block border-b-2 border-[#1e3a5f] pb-2 text-center space-y-0.5">
+                  <div className="flex justify-center">
+                    <BrandPrintLogo size="lg" />
+                  </div>
+                  <p className="text-[10.5px] text-slate-600 m-0">
+                    {BRAND.ADDRESS_BN} • {BRAND.PHONES_COMBINED}
+                  </p>
+                  <div className="font-black text-[#1e3a5f] text-xs">
+                    পাবলিক কাস্টমার — দৈনিক খুচরা বিক্রয় তালিকা ({formatBdDate(publicDate)})
+                  </div>
+                </div>
+
+                {/* 5 Summary KPI Cards */}
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                  <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800">
+                    <span className="text-[10px] font-bold text-slate-500 block">মোট মেমো</span>
+                    <strong className="text-base font-black text-[#1e3a5f] dark:text-sky-300">
+                      {publicSalesData?.summary.total_memos || 0} টি
+                    </strong>
+                  </div>
+                  <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+                    <span className="text-[10px] font-bold text-slate-500 block">মোট আইটেম</span>
+                    <strong className="text-base font-black text-slate-800 dark:text-white">
+                      {publicSalesData?.summary.total_items || 0} টি
+                    </strong>
+                  </div>
+                  <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800">
+                    <span className="text-[10px] font-bold text-slate-500 block">মোট বিক্রয়</span>
+                    <strong className="text-base font-black text-amber-800 dark:text-amber-300 font-mono">
+                      {formatBdCurrency(publicSalesData?.summary.total_sales || 0)}
+                    </strong>
+                  </div>
+                  <div className="p-3 rounded-xl bg-sky-50 dark:bg-sky-950/30 border border-sky-200 dark:border-sky-800">
+                    <span className="text-[10px] font-bold text-slate-500 block">মোট আদায়</span>
+                    <strong className="text-base font-black text-[#1e3a5f] dark:text-sky-300 font-mono">
+                      {formatBdCurrency(publicSalesData?.summary.total_paid || 0)}
+                    </strong>
+                  </div>
+                  <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-800 col-span-2 sm:col-span-1">
+                    <span className="text-[10px] font-bold text-slate-500 block">বকেয়া</span>
+                    <strong className="text-base font-black text-rose-600 dark:text-rose-400 font-mono">
+                      {formatBdCurrency(publicSalesData?.summary.total_due || 0)}
+                    </strong>
+                  </div>
+                </div>
+
+                {/* Orders Table */}
+                <div className="border border-[#d6d0c4] dark:border-[#263449] rounded-xl overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="table-header-brand text-white font-bold">
+                        <th className="p-2.5 text-center w-10">#</th>
+                        <th className="p-2.5">মেমো নং ও সময়</th>
+                        <th className="p-2.5">বিক্রীত পণ্যের বিবরণ</th>
+                        <th className="p-2.5 text-center">মাধ্যম</th>
+                        <th className="p-2.5 text-right">মোট বিল (৳)</th>
+                        <th className="p-2.5 text-right">আদায় (৳)</th>
+                        <th className="p-2.5 text-right">বাকি (৳)</th>
+                        <th className="p-2.5 text-center no-print">মেমো</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {publicHistoryLoading ? (
+                        <tr>
+                          <td colSpan={8} className="p-8 text-center text-slate-400">
+                            <Loader2 className="w-6 h-6 animate-spin mx-auto mb-1.5 text-[#1e3a5f]" />
+                            পাবলিক বিক্রয়ের তথ্য লোড হচ্ছে...
+                          </td>
+                        </tr>
+                      ) : (publicSalesData?.orders || []).length === 0 ? (
+                        <tr>
+                          <td colSpan={8} className="p-10 text-center text-slate-400 font-bold">
+                            <Calendar className="w-8 h-8 mx-auto mb-2 opacity-30" />
+                            {formatBdDate(publicDate)} তারিখে পাবলিক কাস্টমারের কোনো খুচরা বিক্রয় নেই।
+                          </td>
+                        </tr>
+                      ) : (
+                        (publicSalesData?.orders || []).map((ord, idx) => (
+                          <tr key={ord.id} className="hover:bg-sky-50/40 dark:hover:bg-slate-800/40 align-top">
+                            <td className="p-2.5 text-center font-bold text-slate-500">{idx + 1}</td>
+                            <td className="p-2.5 whitespace-nowrap">
+                              <Link
+                                href={`/invoices/${ord.id}`}
+                                className="font-mono font-black text-[#1e3a5f] dark:text-sky-300 hover:underline inline-flex items-center gap-1"
+                              >
+                                {ord.order_no}
+                                <ExternalLink className="w-3 h-3 no-print" />
+                              </Link>
+                              <div className="text-[10px] text-slate-400">
+                                {new Date(ord.created_at).toLocaleTimeString("bn-BD", {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </div>
+                            </td>
+                            <td className="p-2.5">
+                              <div className="space-y-1">
+                                {ord.items.map((it) => (
+                                  <div key={it.id} className="flex items-center justify-between gap-2 text-[11px]">
+                                    <span className="font-bold text-slate-800 dark:text-slate-100">
+                                      • {it.product_name}{" "}
+                                      <span className="text-[#1e3a5f] dark:text-amber-300">
+                                        ({it.quantity} {it.unit} × ৳{it.unit_price})
+                                      </span>
+                                    </span>
+                                    <span className="font-mono font-semibold text-slate-600 dark:text-slate-300 shrink-0">
+                                      {formatBdCurrency(it.line_total)}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </td>
+                            <td className="p-2.5 text-center whitespace-nowrap">
+                              <span className="px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[10.5px]">
+                                {ord.payment_method}
+                              </span>
+                            </td>
+                            <td className="p-2.5 text-right font-mono font-black text-slate-900 dark:text-white whitespace-nowrap">
+                              {formatBdCurrency(ord.sub_total)}
+                            </td>
+                            <td className="p-2.5 text-right font-mono font-bold text-[#1e3a5f] dark:text-sky-300 whitespace-nowrap">
+                              {formatBdCurrency(ord.paid_amount)}
+                            </td>
+                            <td className="p-2.5 text-right font-mono font-bold text-rose-600 dark:text-rose-400 whitespace-nowrap">
+                              {formatBdCurrency(ord.due_amount)}
+                            </td>
+                            <td className="p-2.5 text-center whitespace-nowrap no-print">
+                              <Link
+                                href={`/invoices/${ord.id}`}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white text-[10.5px] font-bold"
+                              >
+                                <Eye className="w-3 h-3 text-amber-300" />
+                                দেখুন
+                              </Link>
+                            </td>
+                          </tr>
+                        ))
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+
+            {/* Footer Action Bar */}
+            <div className="px-5 py-3 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex flex-wrap items-center justify-between gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => {
+                  const pubCust = customers.find((c) => c.is_public || c.customer_status === "PUBLIC");
+                  if (pubCust) {
+                    setCustomerSelectError(false);
+                    setCustomer(pubCust);
+                    toast.success("পাবলিক কাস্টমার সিলেক্ট হয়েছে — স্বাভাবিক পণ্য তালিকা থেকে বিক্রি করুন!");
+                  }
+                  setIsPublicHistoryOpen(false);
+                }}
+                className="h-[36px] px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-[#0f1f38] font-black text-xs flex items-center gap-1.5 cursor-pointer shadow-xs"
+              >
+                <Store className="w-4 h-4" />
+                <span>পাবলিক কাস্টমার সিলেক্ট করে বিক্রি করুন</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsPublicHistoryOpen(false)}
+                className="h-[36px] px-4 rounded-xl bg-[#1e3a5f] hover:bg-[#132642] text-white font-bold text-xs cursor-pointer"
+              >
+                বন্ধ করুন
+              </button>
+            </div>
+          </div>
+        </div>
       )}
 
       {/* Quick-Add Modal: New Vehicle */}

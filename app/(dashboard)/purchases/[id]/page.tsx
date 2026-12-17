@@ -9,6 +9,7 @@ import { useRouter } from "next/navigation";
 import { Printer, ArrowLeft, Loader2 } from "lucide-react";
 import { numberToBanglaWords } from "@/lib/utils";
 import { formatUnitBangla } from "@/lib/tiles-calculator";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface PurchaseDetail {
   id: number;
@@ -183,14 +184,23 @@ export default function PurchaseBillPage({
           <span>Back to Purchase List</span>
         </button>
 
-        <button
-          type="button"
-          onClick={handlePrint}
-          className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-[#274c77] hover:bg-[#1e3a5f] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm transition-all cursor-pointer"
-        >
-          <Printer className="w-4 h-4" />
-          <span>Print Bill</span>
-        </button>
+        <div className="flex items-center gap-2">
+          <SharePrintButton
+            title={`ক্রয় মেমো #${purchase.purchase_id}`}
+            text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nক্রয় ভাউচার: #${purchase.purchase_id}\nসরবরাহকারী: ${purchase.supplier?.name || "N/A"} (${purchase.supplier?.company || ""})\nমোট বিল: ৳ ${netAmount.toFixed(2)}\nপরিশোধিত: ৳ ${paidAmount.toFixed(2)}\nবকেয়া: ৳ ${todayDue.toFixed(2)}`}
+            label="শেয়ার করুন"
+            variant="outline"
+            size="md"
+          />
+          <button
+            type="button"
+            onClick={handlePrint}
+            className="px-3 sm:px-5 py-2 sm:py-2.5 rounded-lg bg-[#274c77] hover:bg-[#1e3a5f] text-white font-bold text-xs sm:text-sm flex items-center gap-1.5 sm:gap-2 shadow-sm transition-all cursor-pointer"
+          >
+            <Printer className="w-4 h-4" />
+            <span>Print Bill</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. INVOICE SHEET PAPER (Full width) */}

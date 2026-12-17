@@ -82,6 +82,10 @@ model customers {
   previous_due_amount      String?                    @db.VarChar(255)
   customer_status          String                     @default("ACTIVE") @db.VarChar(20) // "ACTIVE" | "CLOSED"
   credit_limit             Decimal                    @default(1500000.00) @db.Decimal(14, 2)
+  due_start_day            Int?                       // Monthly billing due window start day (e.g. 1)
+  due_end_day              Int?                       // Monthly billing due window end day (e.g. 7)
+  due_start_date           DateTime?                  @db.Date
+  due_end_date             DateTime?                  @db.Date
   closed_at                DateTime?                  @db.Timestamp(0)
   note                     String?                    @db.Text
   district_id              BigInt?                    @db.UnsignedBigInt
@@ -538,6 +542,11 @@ model suppliers {
   purchase_payable_amount  String?                    @db.VarChar(255)
   status                   String                     @db.VarChar(255)
   supplier_status          String                     @default("ACTIVE") @db.VarChar(20) // "ACTIVE" | "CLOSED"
+  credit_limit             Decimal                    @default(1500000.00) @db.Decimal(14, 2)
+  due_start_day            Int?                       // Monthly payable window start day (e.g. 1)
+  due_end_day              Int?                       // Monthly payable window end day (e.g. 7)
+  due_start_date           DateTime?                  @db.Date
+  due_end_date             DateTime?                  @db.Date
   closed_at                DateTime?                  @db.Timestamp(0)
   note                     String?                    @db.Text
   user_id                  BigInt                     @db.UnsignedBigInt
@@ -1091,10 +1100,10 @@ model vehicle_trips {
   trip_date        DateTime       @default(dbgenerated("(curdate())")) @db.Date
   vehicle_id       BigInt         @db.UnsignedBigInt
   driver_id        BigInt?        @db.UnsignedBigInt
-  driver_name      String?        @db.VarChar(150)
-  driver_mobile    String?        @db.VarChar(50)
+  driver_name      String?        @db.VarChar(255)
+  driver_mobile    String?        @db.VarChar(255)
   loader_id        BigInt?        @db.UnsignedBigInt
-  loader_names     String?        @db.VarChar(255)
+  loader_names     String?        @db.VarChar(500)
   cargo_type       String         @default("FEED") @db.VarChar(50) // "FEED", "EGG", "CHICKS", "CORN", "POULTRY", "MEDICINE", "MIXED", "OTHER"
   cargo_summary    String?        @db.VarChar(255)
   destination      String         @db.VarChar(255)
@@ -1156,4 +1165,21 @@ model vehicle_expenses {
   @@index([date])
   @@index([expense_category])
   @@index([user_id])
+}
+
+model party_due_schedules {
+  id          BigInt    @id @default(autoincrement()) @db.UnsignedBigInt
+  party_type  String    @db.VarChar(20) // "CUSTOMER" | "SUPPLIER"
+  party_id    BigInt    @db.UnsignedBigInt
+  amount      Decimal   @default(0.00) @db.Decimal(15, 2)
+  paid_amount Decimal   @default(0.00) @db.Decimal(15, 2)
+  start_date  DateTime? @db.Date
+  end_date    DateTime  @db.Date
+  status      String    @default("PENDING") @db.VarChar(20) // "PENDING" | "PARTIAL" | "PAID"
+  note        String?   @db.VarChar(255)
+  created_at  DateTime  @default(now()) @db.Timestamp(0)
+  updated_at  DateTime  @default(now()) @db.Timestamp(0)
+
+  @@index([party_type, party_id])
+  @@index([end_date, status])
 }

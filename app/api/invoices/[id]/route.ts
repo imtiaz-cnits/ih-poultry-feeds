@@ -4,6 +4,7 @@ import { Prisma } from "@prisma/client";
 import { requireAuth } from "@/lib/auth";
 import { getAccountByPaymentMethod } from "@/lib/financial-service";
 import { logAudit, recordActivity } from "@/lib/audit-service";
+import { isPublicCustomerRecord } from "@/lib/public-customer-service";
 
 export const dynamic = "force-dynamic";
 
@@ -77,7 +78,27 @@ export async function GET(
     const netPayable = Math.max(0, subTotal + delivery - (discount + returnAdj));
     const paid = Number(order.paid_amount || 0);
     const due = Number(order.due_amount || 0);
-    const trip = order.vehicle_trips?.[0] || null;
+    const isPublicCust = order.customers ? isPublicCustomerRecord(order.customers) : false;
+    const liveCustomerDue = Math.max(0, parseFloat(order.customers?.previous_due_amount || "0") || 0);
+    const snapshotPrevDue = Math.max(0, Number(order.previous_due_amount || 0));
+    // Reconcile stale previous_due snapshot whenever due was later paid off from customer profile (and always 0 for standalone Public Customer counter sales)
+    const effectivePrevDue = isPublicCust
+      ? 0
+      : Number(Math.max(0, Math.min(snapshotPrevDue, Math.max(0, liveCustomerDue - due))).toFixed(2));
+    const mappedTrips = (order.vehicle_trips || []).map((t) => ({
+      id: Number(t.id),
+      trip_no: t.trip_no,
+      vehicle_no: t.vehicles?.vehicle_no || "—",
+      vehicle_name: t.vehicles?.vehicle_name || "—",
+      driver_name: t.driver_name || t.driver?.name || "—",
+      driver_mobile: t.driver_mobile || t.driver?.mobile || "",
+      loader_names: t.loader_names || "—",
+      destination: t.destination,
+      delivery_charge: Number(t.delivery_charge || 0),
+      charge_paid_by: t.charge_paid_by,
+      loading_cost: Number(t.loading_cost || 0),
+    }));
+    const trip = mappedTrips[0] || null;
 
     return NextResponse.json({
       status: "success",
@@ -96,24 +117,11 @@ export async function GET(
         net_payable: netPayable,
         paid_amount: paid,
         due_amount: due,
-        previous_due_amount: Number(order.previous_due_amount || 0),
+        previous_due_amount: effectivePrevDue,
         challan_status: order.challan_status || "NOT_REQUIRED",
         has_challan: !!order.challans,
-        vehicle_trip: trip
-          ? {
-              id: Number(trip.id),
-              trip_no: trip.trip_no,
-              vehicle_no: trip.vehicles?.vehicle_no || "—",
-              vehicle_name: trip.vehicles?.vehicle_name || "—",
-              driver_name: trip.driver?.name || trip.driver_name || "—",
-              driver_mobile: trip.driver?.mobile || trip.driver_mobile || "",
-              loader_names: trip.loader_names || "—",
-              destination: trip.destination,
-              delivery_charge: Number(trip.delivery_charge || 0),
-              charge_paid_by: trip.charge_paid_by,
-              loading_cost: Number(trip.loading_cost || 0),
-            }
-          : null,
+        vehicle_trip: trip,
+        vehicle_trips: mappedTrips,
         challan: order.challans
           ? {
               id: Number(order.challans.id),
@@ -145,6 +153,8 @@ export async function GET(
           const gradeMatch = noteStr.match(/\[EGG_GRADE:([^\]]+)\]/);
           const pcsMatch = noteStr.match(/\[PIECES:(\d+)\]/);
           const nameMatch = noteStr.match(/\[NAME:([^\]]+)\]/);
+          const qtyLabelMatch = noteStr.match(/\[QTY_LABEL:([^\]]+)\]/);
+          const isPublicItem = noteStr.includes("[PUBLIC_RETAIL]") || d.products?.surface_finish === "PUBLIC_RETAIL";
           const qty = parseFloat(d.quantity || "0");
           const sellPrice = parseFloat(d.selling_price || "0");
           const unit = unitMatch ? unitMatch[1] : d.products?.units?.unit_name || "Pcs";
@@ -158,8 +168,10 @@ export async function GET(
             id: Number(d.id),
             product_id: Number(d.product_id),
             product_name: displayName,
+            is_public_item: isPublicItem,
+            qty_label: qtyLabelMatch ? qtyLabelMatch[1] : null,
             grade: d.products?.grade || null,
-            category: d.products?.categories?.category_name || null,
+            category: isPublicItem ? "খুচরা / পাবলিক" : d.products?.categories?.category_name || null,
             quantity: qty,
             pieces_total: pcsMatch ? parseInt(pcsMatch[1], 10) : null,
             price: parseFloat(d.price || "0"),
@@ -278,6 +290,9 @@ export async function DELETE(
         if (!prod) continue;
 
         const sf = prod.surface_finish || "";
+        if (sf === "PUBLIC_RETAIL") {
+          continue;
+        }
         const rawLineQty = parseFloat(String(d.quantity || "0")) || 0;
         const alreadyReturned = returnedQtyByProduct.get(prodId) || 0;
         const matchingMoves = orderStockMovements.filter((m) => Number(m.product_id) === prodId);

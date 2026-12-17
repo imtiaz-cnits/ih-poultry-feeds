@@ -29,7 +29,8 @@ import {
 } from "lucide-react";
 import { exportReportToPdf } from "@/lib/pdf-export";
 import { formatBdCurrency } from "@/lib/utils";
-import { CustomDatePicker, CustomSelect, useToast , PageSkeleton } from "@/components/ui";
+import { CustomDatePicker, CustomDateRangePicker, CustomSelect, useToast , PageSkeleton } from "@/components/ui";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface BusinessUnitProfit {
   unit_code: string;
@@ -390,23 +391,15 @@ export default function ConsolidatedAccountingPage() {
 
           {/* Action Controls */}
           <div className="flex items-center gap-2 flex-wrap justify-center sm:justify-end">
-            <div className="flex items-center gap-1.5">
-              <div className="w-[130px]">
-                <CustomDatePicker
-                  value={startDate}
-                  onChange={setStartDate}
-                  placeholder="শুরুর তারিখ"
-                />
-              </div>
-              <span className="text-xs text-slate-400 font-bold">থেকে</span>
-              <div className="w-[130px]">
-                <CustomDatePicker
-                  value={endDate}
-                  onChange={setEndDate}
-                  placeholder="শেষ তারিখ"
-                />
-              </div>
-            </div>
+            <CustomDateRangePicker
+              startDate={startDate}
+              endDate={endDate}
+              onChange={(start, end) => {
+                setStartDate(start);
+                setEndDate(end);
+              }}
+              placeholder="তারিখ রেঞ্জ নির্বাচন করুন"
+            />
 
             <button
               onClick={() => setIsReceiptModalOpen(true)}
@@ -423,6 +416,14 @@ export default function ConsolidatedAccountingPage() {
               <ArrowUpRight className="w-3.5 h-3.5" />
               পেমেন্ট ভাউচার (পরিশোধ)
             </button>
+
+            <SharePrintButton
+              title={`লাভ-ক্ষতি ও একাউন্টিং রিপোর্ট (${startDate} থেকে ${endDate})`}
+              text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nএকাউন্টিং ও লাভ-ক্ষতি রিপোর্ট\nসময়কাল: ${startDate} থেকে ${endDate}`}
+              label="শেয়ার"
+              variant="outline"
+              size="md"
+            />
 
             <button
               onClick={() => window.print()}

@@ -1,7 +1,14 @@
 import { NextRequest, NextResponse } from "next/server";
 import prisma from "@/lib/prisma";
+import { Prisma } from "@prisma/client";
 import { getAuthUser } from "@/lib/auth";
 import { recordActivity } from "@/lib/audit-service";
+import { BRAND } from "@/lib/brand";
+import {
+  buildPartyDueSummary,
+  fetchPartyDueMetaMap,
+  savePartyDueSettings,
+} from "@/lib/due-schedule-service";
 
 export const dynamic = "force-dynamic";
 
@@ -236,12 +243,31 @@ export async function GET(
     );
     const totalPaidAmount = computedPurchases.length > 0 ? totalPurchasePaid : directCollectionsPaid;
 
+    const metaMap = await fetchPartyDueMetaMap("SUPPLIER", [Number(supplier.id)]);
+    const meta = metaMap.get(Number(supplier.id));
+    const creditLimitNum = meta?.creditLimit ?? Number((supplier as any).credit_limit || BRAND.DEFAULT_DUE_LIMIT);
+    const dueStartDateStr = meta?.dueStartDate || null;
+    const dueEndDateStr = meta?.dueEndDate || null;
+    const dueSchedule = buildPartyDueSummary(currentPayable, meta);
+    const totalReturnsAmount = Number(
+      supplier.purchase_returns.reduce((s, pr) => s + (Number(pr.amount || 0) || 0), 0).toFixed(2)
+    );
+    const totalRemainingLimit = Number(Math.max(0, creditLimitNum - currentPayable).toFixed(2));
+
     return NextResponse.json({
       status: "success",
       data: {
         ...supplier,
         id: Number(supplier.id),
         purchase_payable_amount: currentPayable,
+        credit_limit: creditLimitNum,
+        remaining_credit_limit: totalRemainingLimit,
+        is_over_limit: currentPayable >= creditLimitNum && currentPayable > 0,
+        due_start_date: dueStartDateStr,
+        due_end_date: dueEndDateStr,
+        due_installments: meta?.installments || [],
+        due_schedule: dueSchedule,
+        is_due_overdue: dueSchedule.isOverdue,
         supplier_status: supplier.supplier_status || "ACTIVE",
         closed_at: supplier.closed_at,
         note: supplier.note || "",
@@ -251,6 +277,11 @@ export async function GET(
           total_paid_amount: totalPaidAmount,
           total_purchase_due: totalPurchaseDue,
           current_payable: currentPayable,
+          credit_limit: creditLimitNum,
+          remaining_credit_limit: totalRemainingLimit,
+          total_returns: totalReturnsAmount,
+          total_exchange_debit: totalFeedEggExchangeDebit,
+          is_due_overdue: dueSchedule.isOverdue,
         },
         purchases: computedPurchases.map(({ _initial_due, ...rest }) => rest),
         supplier_due_collections: supplier.supplier_due_collections.map((dc) => ({
@@ -301,7 +332,21 @@ export async function PUT(
     const supplierId = BigInt(id);
     const body = await req.json();
 
-    const { name, company, mobile, address, email, purchase_payable_amount, status, supplier_status, note } = body;
+    const {
+      name,
+      company,
+      mobile,
+      address,
+      email,
+      purchase_payable_amount,
+      credit_limit,
+      due_start_date,
+      due_end_date,
+      due_installments,
+      status,
+      supplier_status,
+      note,
+    } = body;
 
     const effStatus =
       supplier_status !== undefined
@@ -340,6 +385,21 @@ export async function PUT(
       });
     }
 
+    await savePartyDueSettings({
+      partyType: "SUPPLIER",
+      partyId: Number(updated.id),
+      creditLimit: credit_limit !== undefined ? credit_limit : undefined,
+      dueStartDate: due_start_date !== undefined ? (due_start_date || null) : undefined,
+      dueEndDate: due_end_date !== undefined ? (due_end_date || null) : undefined,
+      installments: Array.isArray(due_installments) ? due_installments : undefined,
+    });
+
+    const freshMetaMap = await fetchPartyDueMetaMap("SUPPLIER", [Number(updated.id)]);
+    const freshMeta = freshMetaMap.get(Number(updated.id));
+    const finalPayable = parseFloat(updated.purchase_payable_amount || "0") || 0;
+    const finalLimit = freshMeta?.creditLimit ?? BRAND.DEFAULT_DUE_LIMIT;
+    const finalSchedule = buildPartyDueSummary(finalPayable, freshMeta);
+
     try {
       const authUser = await getAuthUser(req);
       await recordActivity({
@@ -359,7 +419,13 @@ export async function PUT(
         ...updated,
         id: Number(updated.id),
         user_id: Number(updated.user_id),
-        purchase_payable_amount: parseFloat(updated.purchase_payable_amount || "0"),
+        purchase_payable_amount: finalPayable,
+        credit_limit: finalLimit,
+        due_start_date: freshMeta?.dueStartDate || null,
+        due_end_date: freshMeta?.dueEndDate || null,
+        due_installments: freshMeta?.installments || [],
+        due_schedule: finalSchedule,
+        is_due_overdue: finalSchedule.isOverdue,
         supplier_status: updated.supplier_status || "ACTIVE",
         note: updated.note || "",
       },

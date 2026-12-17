@@ -3,6 +3,8 @@
 import { useState } from "react";
 import { UserPlus, X, Loader2 } from "lucide-react";
 import { Customer } from "@/lib/pos-store";
+import { BRAND } from "@/lib/brand";
+import { DueScheduleEditor, EditableDueInstallment } from "@/components/due-schedule-editor";
 
 interface CustomerModalProps {
   isOpen: boolean;
@@ -18,7 +20,11 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
     email: "",
     nid: "",
     previous_due_amount: "0",
+    credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+    due_start_date: "",
+    due_end_date: "",
   });
+  const [installments, setInstallments] = useState<EditableDueInstallment[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -37,7 +43,17 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
       const res = await fetch("/api/customers", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          due_installments: installments.map((inst) => ({
+            amount: parseFloat(inst.amount || "0") || 0,
+            paid_amount: inst.paid_amount || 0,
+            start_date: inst.start_date || null,
+            end_date: inst.end_date,
+            status: inst.status,
+            note: inst.note || "",
+          })),
+        }),
       });
 
       const data = await res.json();
@@ -49,6 +65,7 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
           mobile: data.customer.mobile,
           address_details: data.customer.address_details,
           previous_due_amount: parseFloat(data.customer.previous_due_amount || "0"),
+          credit_limit: parseFloat(data.customer.credit_limit || String(BRAND.DEFAULT_DUE_LIMIT)),
         });
         setFormData({
           customer_name: "",
@@ -57,7 +74,12 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
           email: "",
           nid: "",
           previous_due_amount: "0",
+          credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+          due_start_date: "",
+          due_end_date: "",
         });
+        setInstallments([]);
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("ih-notifications-refresh"));
         onClose();
       } else {
         const rawMsg = data.message || "কাস্টমার তৈরি করতে ব্যর্থ হয়েছে";
@@ -101,9 +123,9 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
 
         {/* Modal Body */}
         <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-          <div className="p-5 overflow-y-auto flex-1 min-h-0 space-y-4">
+          <div className="p-5 overflow-y-auto overflow-x-hidden flex-1 min-h-0 space-y-4">
             {error && (
-              <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 text-xs rounded-xl font-medium">
+              <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 text-xs rounded-xl font-medium break-words">
                 {error}
               </div>
             )}
@@ -194,6 +216,37 @@ export function CustomerModal({ isOpen, onClose, onCustomerCreated }: CustomerMo
                 value={formData.nid}
                 onChange={(e) => setFormData({ ...formData, nid: e.target.value })}
                 className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
+              />
+            </div>
+
+            {/* Variable Credit Limit */}
+            <div className="md:col-span-2 space-y-1">
+              <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
+                বকেয়া লিমিট (Credit Limit ৳ — পরিবর্তনযোগ্য)
+              </label>
+              <input
+                type="number"
+                min="0"
+                step="any"
+                placeholder={String(BRAND.DEFAULT_DUE_LIMIT)}
+                value={formData.credit_limit}
+                onChange={(e) => setFormData({ ...formData, credit_limit: e.target.value })}
+                className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-mono font-bold"
+              />
+            </div>
+
+            {/* Due Payment Date Range & Step-by-Step Installments */}
+            <div className="md:col-span-2 min-w-0">
+              <DueScheduleEditor
+                totalDue={parseFloat(formData.previous_due_amount || "0") || 0}
+                startDate={formData.due_start_date}
+                endDate={formData.due_end_date}
+                onDateRangeChange={(start, end) =>
+                  setFormData({ ...formData, due_start_date: start, due_end_date: end })
+                }
+                installments={installments}
+                onInstallmentsChange={setInstallments}
+                partyLabel="বকেয়া"
               />
             </div>
           </div>

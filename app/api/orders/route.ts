@@ -16,6 +16,8 @@ import { parseFlockNoteMetadata, computeThreeStagePoultryMetrics } from "@/lib/p
 import { getStageAgeConfig } from "@/lib/age-stage-config";
 import { deductUnifiedEggStock } from "@/lib/egg-service";
 import { createVehicleTripInTx } from "@/lib/vehicle-service";
+import { calcCompoundEggPieces } from "@/lib/unit-calculator";
+import { isPublicCustomerRecord } from "@/lib/public-customer-service";
 
 export const dynamic = "force-dynamic";
 
@@ -65,6 +67,7 @@ export async function POST(req: NextRequest) {
       transaction_id,
       payment_status,
       vehicle_dispatch,
+      vehicle_dispatches,
       products: incomingProducts,
       items: incomingItems,
     } = body;
@@ -79,6 +82,10 @@ export async function POST(req: NextRequest) {
     const products = rawProducts.map((p: any) => ({
       product_id: Number(p.product_id || 0),
       quantity: parseFloat(String(p.quantity || 0)),
+      extra_qty: parseFloat(String(p.extra_qty || 0)) || 0,
+      total_pieces: p.total_pieces ? Number(p.total_pieces) : 0,
+      display_label: p.display_label ? String(p.display_label) : "",
+      is_public_item: Boolean(p.is_public_item || p.stock_source?.source_type === "PUBLIC"),
       price: parseFloat(String(p.price || p.cost_price || 0)),
       selling_price: parseFloat(String(p.selling_price || p.unit_price || p.price || 0)),
       unit: p.unit || "Piece",
@@ -97,9 +104,12 @@ export async function POST(req: NextRequest) {
       (item: any) =>
         item &&
         Number(item.quantity || 0) > 0 &&
-        (item.product_id > 0 ||
+        (item.is_public_item ||
+          item.product_id > 0 ||
           (item.stock_source &&
-            (Number(item.stock_source.source_id) > 0 || item.stock_source.source_type === "EGG")))
+            (Number(item.stock_source.source_id) > 0 ||
+              item.stock_source.source_type === "EGG" ||
+              item.stock_source.source_type === "PUBLIC")))
     );
 
     if (validItems.length === 0) {
@@ -186,7 +196,7 @@ export async function POST(req: NextRequest) {
       const lineSourceMeta = new Map<
         number,
         {
-          sourceType: "CHICKEN" | "EGG" | "FEED" | "CORN";
+          sourceType: "CHICKEN" | "EGG" | "FEED" | "CORN" | "PUBLIC";
           entityId: number;
           stage?: string;
           pieces?: number;
@@ -195,23 +205,65 @@ export async function POST(req: NextRequest) {
         }
       >();
 
+      const ensurePublicRetailProduct = async () => {
+        let pub = await tx.products.findFirst({
+          where: { surface_finish: "PUBLIC_RETAIL" },
+        });
+        if (!pub) {
+          pub = await tx.products.create({
+            data: {
+              product_name: "খুচরা / পাবলিক বিক্রয় (Public Retail)",
+              product_code: ["SYS-PUBLIC-RETAIL"],
+              quantity: "0",
+              cost_price: "0",
+              sell_price: "0",
+              status: "system",
+              brand_id: brandId!,
+              category_id: allCategories[0].id,
+              unit_id: allUnits[0].id,
+              user_id: BigInt(userId),
+              surface_finish: "PUBLIC_RETAIL",
+            },
+          });
+        }
+        return pub;
+      };
+
       const customerRecord = await tx.customers.findUnique({
         where: { id: BigInt(customer_id) },
         select: { customer_name: true, address_details: true, previous_due_amount: true },
       });
 
-      // Step 0: Resolve & deduct stock for EGG / CHICKEN / FEED stock_source items
+      // Step 0: Resolve & deduct stock for PUBLIC / EGG / CHICKEN / FEED / CORN items
       for (let i = 0; i < validItems.length; i++) {
         const item = validItems[i];
         const src = item.stock_source;
+
+        // Public / Unlisted Khuchra Sale item (Req 15 — never pollutes inventory!)
+        if (item.is_public_item || src?.source_type === "PUBLIC") {
+          const pubProd = await ensurePublicRetailProduct();
+          item.product_id = Number(pubProd.id);
+          postSaleProductStockOverride.set(item.product_id, "0");
+          lineSourceMeta.set(i, {
+            sourceType: "PUBLIC",
+            entityId: Number(pubProd.id),
+            unitLabel: item.unit,
+          });
+          sourceSyncedIndices.add(i);
+          continue;
+        }
+
         if (!src || !src.source_type) continue;
 
         const rawQty = Number(item.quantity || 0);
+        const extraQty = Number(item.extra_qty || 0);
         const u = String(item.unit || "").trim().toLowerCase();
 
         if (src.source_type === "EGG") {
-          const mult = getUnitMultiplier(item.unit);
-          const reqPieces = Math.max(1, Math.round(rawQty * mult));
+          const reqPieces =
+            item.total_pieces && item.total_pieces > 0
+              ? Math.round(item.total_pieces)
+              : Math.max(1, calcCompoundEggPieces(rawQty, item.unit, extraQty));
           const gradeTag = src.egg_grade ? ` [${src.egg_grade}]` : "";
           const eggRes = await deductUnifiedEggStock(tx, {
             productId: src.source_id > 0 ? src.source_id : item.product_id > 0 ? item.product_id : null,
@@ -220,7 +272,7 @@ export async function POST(req: NextRequest) {
             referenceType: "ORDER",
             referenceNo: orderNumber,
             date: invDate,
-            note: `ক্যাশ মেমো #${orderNumber}${gradeTag}: ${rawQty} ${item.unit} (${reqPieces} পিস)`,
+            note: `ক্যাশ মেমো #${orderNumber}${gradeTag}: ${item.display_label || `${rawQty} ${item.unit}`} (${reqPieces} পিস)`,
             userId,
             allowNegativeStock: false,
           });
@@ -322,17 +374,17 @@ export async function POST(req: NextRequest) {
           const isBagStock = src.source_type === "FEED" || dbUnitLower.includes("bag") || dbUnitLower.includes("বস্তা");
           const bagsToDeduct = !isBagStock
             ? u === "maund" || u === "mon" || u === "মণ"
-              ? Number((rawQty * 40).toFixed(3))
+              ? Number((rawQty * 40 + extraQty).toFixed(4))
               : u === "gram" || u === "গ্রাম"
-              ? Number((rawQty / 1000).toFixed(3))
+              ? Number((rawQty / 1000).toFixed(4))
               : rawQty
             : u === "maund" || u === "mon" || u === "মণ"
-            ? Number(((rawQty * 40) / bagWeight).toFixed(3))
+            ? Number(((rawQty * 40 + extraQty) / bagWeight).toFixed(4))
             : u === "kg" || u === "কেজি"
-            ? Number((rawQty / bagWeight).toFixed(3))
+            ? Number((rawQty / bagWeight).toFixed(4))
             : u === "gram" || u === "গ্রাম"
-            ? Number((rawQty / 1000 / bagWeight).toFixed(3))
-            : rawQty;
+            ? Number((rawQty / 1000 / bagWeight).toFixed(4))
+            : Number((rawQty + extraQty / bagWeight).toFixed(4));
           const availBags = parseFloat(prod.quantity || "0") || 0;
           if (bagsToDeduct > availBags + 0.001) {
             throw new Error(
@@ -387,10 +439,12 @@ export async function POST(req: NextRequest) {
       );
       const paidNum = Math.max(0, Number(paid_amount || 0));
       const computedDue = Math.max(0, Number((totalOrderValue - paidNum).toFixed(2)));
-      const prevDueBefore =
-        previous_due_amount !== undefined
-          ? Number(previous_due_amount || 0)
-          : parseFloat(customerRecord?.previous_due_amount || "0") || 0;
+      const isPublicOrder = customerRecord ? isPublicCustomerRecord(customerRecord) : false;
+      const prevDueBefore = isPublicOrder
+        ? 0
+        : previous_due_amount !== undefined
+        ? Number(previous_due_amount || 0)
+        : parseFloat(customerRecord?.previous_due_amount || "0") || 0;
 
       // 4. Create Order
       const newOrder = await tx.orders.create({
@@ -456,27 +510,32 @@ export async function POST(req: NextRequest) {
           },
         });
 
+        const qtyLabelTag = item.display_label ? `[QTY_LABEL:${item.display_label}]` : "";
         const metaTag =
-          srcMeta?.sourceType === "CHICKEN"
-            ? ` | [FLOCK:${srcMeta.entityId}][STAGE:${srcMeta.stage}][SOLD_PCS:${srcMeta.pieces}][UNIT:${item.unit || "পিস"}]`
+          srcMeta?.sourceType === "PUBLIC"
+            ? ` | [PUBLIC_RETAIL][NAME:${item.product_name}][UNIT:${item.unit}]${qtyLabelTag}`
+            : srcMeta?.sourceType === "CHICKEN"
+            ? ` | [FLOCK:${srcMeta.entityId}][STAGE:${srcMeta.stage}][SOLD_PCS:${srcMeta.pieces}][UNIT:${item.unit || "পিস"}]${qtyLabelTag}`
             : srcMeta?.sourceType === "EGG"
-            ? ` | [EGG_GRADE:${srcMeta.gradeLabel || "ডিম"}][UNIT:${item.unit}][PIECES:${srcMeta.pieces}]`
-            : ` | [UNIT:${item.unit}][NAME:${item.product_name}]`;
+            ? ` | [EGG_GRADE:${srcMeta.gradeLabel || "ডিম"}][UNIT:${item.unit}][PIECES:${srcMeta.pieces}]${qtyLabelTag}`
+            : ` | [UNIT:${item.unit}][NAME:${item.product_name}]${qtyLabelTag}`;
 
         await recordStockMovement(
           {
             productId: item.product_id,
             businessUnitId: buId,
             movementType: "SALE_OUTWARD",
-            quantity: Math.max(0.001, decrementQty),
+            quantity: Math.max(0.001, srcMeta?.sourceType === "PUBLIC" ? rawQty : decrementQty),
             unitPrice: parseFloat(String(item.selling_price || item.price || "0")),
             referenceType: "ORDER",
             referenceId: newOrder.id,
             referenceNo: orderNumber,
             date: invDate,
-            note: `ক্যাশ মেমো #${orderNumber} (${item.quantity} ${item.unit})${metaTag}`,
+            note: `ক্যাশ মেমো #${orderNumber} (${item.display_label || `${item.quantity} ${item.unit}`})${metaTag}`,
             userId,
-            allowNegativeStock: sourceSyncedIndices.has(i) && srcMeta?.sourceType !== "FEED",
+            allowNegativeStock:
+              srcMeta?.sourceType === "PUBLIC" ||
+              (sourceSyncedIndices.has(i) && srcMeta?.sourceType !== "FEED" && srcMeta?.sourceType !== "CORN"),
           },
           tx
         );
@@ -542,9 +601,17 @@ export async function POST(req: NextRequest) {
         }
       }
 
-      // 9. Optional Own Vehicle Dispatch Trip (atomically linked to this Sales Invoice!)
+      // 9. Multi-Vehicle, Multi-Driver & Multi-Loader Dispatch Trips (supports 1 or 2+ vehicles under ONE invoice — Req 2)
       let createdTripNo: string | null = null;
-      if (vehicle_dispatch && Number(vehicle_dispatch.vehicle_id) > 0) {
+      const createdTripNos: string[] = [];
+      const rawDispatchList: any[] =
+        Array.isArray(vehicle_dispatches) && vehicle_dispatches.length > 0
+          ? vehicle_dispatches.filter((d: any) => d && Number(d.vehicle_id) > 0)
+          : vehicle_dispatch && Number(vehicle_dispatch.vehicle_id) > 0
+          ? [vehicle_dispatch]
+          : [];
+
+      if (rawDispatchList.length > 0) {
         const cargoTypes = new Set(
           validItems.map((it: any) => {
             const st = it.stock_source?.source_type;
@@ -559,43 +626,83 @@ export async function POST(req: NextRequest) {
         const inferredCargo =
           cargoTypes.size > 1 ? "MIXED" : Array.from(cargoTypes)[0] || "FEED";
         const cargoSummary = validItems
-          .map((it: any) => `${it.product_name} (${it.quantity} ${it.unit})`)
+          .map((it: any) => `${it.product_name} (${it.display_label || `${it.quantity} ${it.unit}`})`)
           .join(", ")
           .slice(0, 240);
 
-        const trip = await createVehicleTripInTx(tx, {
-          vehicleId: Number(vehicle_dispatch.vehicle_id),
-          driverId: vehicle_dispatch.driver_id ? Number(vehicle_dispatch.driver_id) : null,
-          driverName: vehicle_dispatch.driver_name || null,
-          driverMobile: vehicle_dispatch.driver_mobile || null,
-          loaderId: vehicle_dispatch.loader_id ? Number(vehicle_dispatch.loader_id) : null,
-          loaderNames: vehicle_dispatch.loader_names || null,
-          cargoType: inferredCargo,
-          cargoSummary,
-          destination:
-            vehicle_dispatch.destination?.trim() ||
-            customerRecord?.address_details ||
-            customerRecord?.customer_name ||
-            "কাস্টমার ডেলিভারি",
-          partyType: "CUSTOMER",
-          customerId: Number(customer_id),
-          partyName: customerRecord?.customer_name || null,
-          orderId: newOrder.id,
-          deliveryCharge: rawDeliveryFare,
-          chargePaidBy: payer,
-          loadingCost: Number(vehicle_dispatch.loading_cost || 0),
-          driverAllowance: Number(vehicle_dispatch.driver_allowance || 0),
-          fuelCost: Number(vehicle_dispatch.fuel_cost || 0),
-          tollOtherCost: Number(vehicle_dispatch.toll_other_cost || 0),
-          collectedAmount: payer === "OFFICE" ? rawDeliveryFare : Math.min(rawDeliveryFare, paidNum),
-          paymentMethod: payment_method || "Cash",
-          tripDate: invDate,
-          status: "DELIVERED",
-          note: `মেমো #${orderNumber} ডেলিভারি`,
-          userId,
-          recordFinancials: true,
-        });
-        createdTripNo = trip.trip_no;
+        const anyIndividualFare = rawDispatchList.some((d) => Number(d.delivery_charge || 0) > 0);
+        const totalVehicles = rawDispatchList.length;
+        const baseSplitFare =
+          !anyIndividualFare && totalVehicles > 0
+            ? Math.floor((rawDeliveryFare / totalVehicles) * 100) / 100
+            : 0;
+        const splitFareRemainder =
+          !anyIndividualFare && totalVehicles > 0
+            ? Number((rawDeliveryFare - baseSplitFare * totalVehicles).toFixed(2))
+            : 0;
+        let remainingPaidForTrips = paidNum;
+
+        for (let dIdx = 0; dIdx < rawDispatchList.length; dIdx++) {
+          const disp = rawDispatchList[dIdx];
+          const tripFare = anyIndividualFare
+            ? Math.max(0, Number(disp.delivery_charge || 0))
+            : Number((baseSplitFare + (dIdx === 0 ? splitFareRemainder : 0)).toFixed(2));
+          const tripCollected =
+            payer === "OFFICE"
+              ? tripFare
+              : Number(Math.min(tripFare, Math.max(0, remainingPaidForTrips)).toFixed(2));
+          if (payer !== "OFFICE") {
+            remainingPaidForTrips = Math.max(0, Number((remainingPaidForTrips - tripCollected).toFixed(2)));
+          }
+
+          const driverNamesJoined = Array.isArray(disp.driver_names) && disp.driver_names.length > 0
+            ? disp.driver_names.filter(Boolean).join(", ")
+            : disp.driver_name || null;
+          const driverMobilesJoined = Array.isArray(disp.driver_mobiles) && disp.driver_mobiles.length > 0
+            ? disp.driver_mobiles.filter(Boolean).join(", ")
+            : disp.driver_mobile || null;
+          const loaderNamesJoined = Array.isArray(disp.loader_names_list) && disp.loader_names_list.length > 0
+            ? disp.loader_names_list.filter(Boolean).join(", ")
+            : disp.loader_names || null;
+
+          const trip = await createVehicleTripInTx(tx, {
+            vehicleId: Number(disp.vehicle_id),
+            driverId: disp.driver_id ? Number(disp.driver_id) : null,
+            driverName: driverNamesJoined,
+            driverMobile: driverMobilesJoined,
+            loaderId: disp.loader_id ? Number(disp.loader_id) : null,
+            loaderNames: loaderNamesJoined,
+            cargoType: inferredCargo,
+            cargoSummary,
+            destination:
+              disp.destination?.trim() ||
+              customerRecord?.address_details ||
+              customerRecord?.customer_name ||
+              "কাস্টমার ডেলিভারি",
+            partyType: "CUSTOMER",
+            customerId: Number(customer_id),
+            partyName: customerRecord?.customer_name || null,
+            orderId: newOrder.id,
+            deliveryCharge: tripFare,
+            chargePaidBy: payer,
+            loadingCost: Number(disp.loading_cost || 0),
+            driverAllowance: Number(disp.driver_allowance || 0),
+            fuelCost: Number(disp.fuel_cost || 0),
+            tollOtherCost: Number(disp.toll_other_cost || 0),
+            collectedAmount: tripCollected,
+            paymentMethod: payment_method || "Cash",
+            tripDate: invDate,
+            status: "DELIVERED",
+            note:
+              rawDispatchList.length > 1
+                ? `মেমো #${orderNumber} ডেলিভারি (গাড়ি ${dIdx + 1}/${rawDispatchList.length})`
+                : `মেমো #${orderNumber} ডেলিভারি`,
+            userId,
+            recordFinancials: true,
+          });
+          createdTripNos.push(trip.trip_no);
+          if (!createdTripNo) createdTripNo = trip.trip_no;
+        }
       }
 
       // 10. Audit log

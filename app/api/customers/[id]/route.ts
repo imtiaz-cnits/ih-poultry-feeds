@@ -4,6 +4,11 @@ import { Prisma } from "@prisma/client";
 import { getAuthUser } from "@/lib/auth";
 import { recordActivity } from "@/lib/audit-service";
 import { BRAND } from "@/lib/brand";
+import {
+  buildPartyDueSummary,
+  fetchPartyDueMetaMap,
+  savePartyDueSettings,
+} from "@/lib/due-schedule-service";
 
 export const dynamic = "force-dynamic";
 
@@ -251,6 +256,17 @@ export async function GET(
       }
     }
 
+    const metaMap = await fetchPartyDueMetaMap("CUSTOMER", [Number(customer.id)]);
+    const meta = metaMap.get(Number(customer.id));
+    const creditLimitNum = meta?.creditLimit ?? Number(customer.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
+    const dueStartDateStr = meta?.dueStartDate || null;
+    const dueEndDateStr = meta?.dueEndDate || null;
+    const dueSchedule = buildPartyDueSummary(currentDue, meta);
+    const totalReturnsAmount = Number(
+      customer.product_returns.reduce((s, pr) => s + (parseFloat(pr.amount || "0") || 0), 0).toFixed(2)
+    );
+    const totalRemainingLimit = Number(Math.max(0, creditLimitNum - currentDue).toFixed(2));
+
     return NextResponse.json({
       status: "success",
       data: {
@@ -263,8 +279,14 @@ export async function GET(
         address_details: customer.address_details,
         previous_due_amount: currentDue,
         customer_status: customer.customer_status || "ACTIVE",
-        credit_limit: Number(customer.credit_limit || BRAND.DEFAULT_DUE_LIMIT),
-        is_over_limit: currentDue >= Number(customer.credit_limit || BRAND.DEFAULT_DUE_LIMIT) && currentDue > 0,
+        credit_limit: creditLimitNum,
+        remaining_credit_limit: totalRemainingLimit,
+        is_over_limit: currentDue >= creditLimitNum && currentDue > 0,
+        due_start_date: dueStartDateStr,
+        due_end_date: dueEndDateStr,
+        due_installments: meta?.installments || [],
+        due_schedule: dueSchedule,
+        is_due_overdue: dueSchedule.isOverdue,
         closed_at: customer.closed_at,
         note: customer.note || "",
         created_at: customer.created_at,
@@ -280,6 +302,11 @@ export async function GET(
           total_paid_amount: totalPaidAmount,
           total_order_due: totalOrderDue,
           current_due: currentDue,
+          credit_limit: creditLimitNum,
+          remaining_credit_limit: totalRemainingLimit,
+          total_returns: totalReturnsAmount,
+          total_exchange_credit: Number(totalBarterEggValue.toFixed(2)),
+          is_due_overdue: dueSchedule.isOverdue,
         },
         orders: computedOrders.map(({ _initial_due, ...rest }) => rest),
         customer_payment_details: customer.customer_payment_details.map((cp) => ({
@@ -341,6 +368,9 @@ export async function PUT(
       previous_due_amount,
       customer_status,
       credit_limit,
+      due_start_date,
+      due_end_date,
+      due_installments,
       note,
     } = body;
 
@@ -372,6 +402,21 @@ export async function PUT(
       },
     });
 
+    await savePartyDueSettings({
+      partyType: "CUSTOMER",
+      partyId: Number(updated.id),
+      creditLimit: credit_limit !== undefined ? credit_limit : undefined,
+      dueStartDate: due_start_date !== undefined ? (due_start_date || null) : undefined,
+      dueEndDate: due_end_date !== undefined ? (due_end_date || null) : undefined,
+      installments: Array.isArray(due_installments) ? due_installments : undefined,
+    });
+
+    const freshMetaMap = await fetchPartyDueMetaMap("CUSTOMER", [Number(updated.id)]);
+    const freshMeta = freshMetaMap.get(Number(updated.id));
+    const finalDue = parseFloat(updated.previous_due_amount || "0") || 0;
+    const finalLimit = freshMeta?.creditLimit ?? Number(updated.credit_limit || BRAND.DEFAULT_DUE_LIMIT);
+    const finalSchedule = buildPartyDueSummary(finalDue, freshMeta);
+
     try {
       const authUser = await getAuthUser(req);
       await recordActivity({
@@ -391,9 +436,14 @@ export async function PUT(
         ...updated,
         id: Number(updated.id),
         user_id: Number(updated.user_id),
-        previous_due_amount: parseFloat(updated.previous_due_amount || "0"),
+        previous_due_amount: finalDue,
         customer_status: updated.customer_status || "ACTIVE",
-        credit_limit: Number(updated.credit_limit || BRAND.DEFAULT_DUE_LIMIT),
+        credit_limit: finalLimit,
+        due_start_date: freshMeta?.dueStartDate || null,
+        due_end_date: freshMeta?.dueEndDate || null,
+        due_installments: freshMeta?.installments || [],
+        due_schedule: finalSchedule,
+        is_due_overdue: finalSchedule.isOverdue,
       },
     });
 

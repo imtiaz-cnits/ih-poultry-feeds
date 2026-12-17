@@ -16,8 +16,8 @@ import {
 } from "lucide-react";
 import { exportReportToPdf } from "@/lib/pdf-export";
 import { formatBdCurrency } from "@/lib/utils";
-import { CustomDatePicker } from "@/components/ui/date-picker";
-import { Pagination , PageSkeleton } from "@/components/ui";
+import { CustomDateRangePicker, Pagination , PageSkeleton } from "@/components/ui";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface LedgerItem {
   id: string;
@@ -210,13 +210,22 @@ export default function DailyLedgerPage() {
           </div>
         </div>
 
-        <button
-          onClick={() => window.print()}
-          className="h-[38px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer self-start sm:self-auto border border-[#cbd5e1] dark:border-[#334155]"
-        >
-          <Printer className="w-4 h-4" />
-          <span>ক্যাশবুক প্রিন্ট করুন</span>
-        </button>
+        <div className="flex items-center gap-2 self-start sm:self-auto">
+          <SharePrintButton
+            title={`দৈনিক জমা-খরচ খাতা (${startDate} — ${endDate})`}
+            text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nদৈনিক জমা-খরচ খাতা (${startDate} হতে ${endDate})\nমোট জমা: ${formatBdCurrency(summary?.total_inflow || 0)}\nমোট খরচ: ${formatBdCurrency(summary?.total_outflow || 0)}\nসমাপনী ব্যালেন্স: ${formatBdCurrency(summary?.net_balance || 0)}`}
+            label="শেয়ার"
+            variant="outline"
+            size="md"
+          />
+          <button
+            onClick={() => window.print()}
+            className="h-[38px] px-3.5 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer border border-[#cbd5e1] dark:border-[#334155]"
+          >
+            <Printer className="w-4 h-4" />
+            <span>ক্যাশবুক প্রিন্ট করুন</span>
+          </button>
+        </div>
       </div>
 
       {/* 2. Four Ledger Financial KPI Cards */}
@@ -286,23 +295,15 @@ export default function DailyLedgerPage() {
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
-          <div className="flex items-center gap-1.5">
-            <div className="w-[135px]">
-              <CustomDatePicker
-                value={startDate}
-                onChange={(d) => setStartDate(d)}
-                placeholder="From Date"
-              />
-            </div>
-            <span className="text-xs text-slate-400">to</span>
-            <div className="w-[135px]">
-              <CustomDatePicker
-                value={endDate}
-                onChange={(d) => setEndDate(d)}
-                placeholder="To Date"
-              />
-            </div>
-          </div>
+          <CustomDateRangePicker
+            startDate={startDate}
+            endDate={endDate}
+            onChange={(start, end) => {
+              setStartDate(start);
+              setEndDate(end);
+            }}
+            placeholder="তারিখ রেঞ্জ বাছুন"
+          />
 
           <div className="flex items-center gap-1">
             <button

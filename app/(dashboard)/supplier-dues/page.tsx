@@ -14,10 +14,14 @@ import {
   DollarSign,
   ArrowRight,
   Receipt,
+  AlertTriangle,
+  CalendarRange,
+  Clock,
 } from "lucide-react";
 import { formatBdCurrency } from "@/lib/utils";
 import { CustomSelect, CustomDatePicker, Pagination, TableSkeleton , PageSkeleton } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
+import { BRAND } from "@/lib/brand";
 
 interface Supplier {
   id: number;
@@ -27,6 +31,14 @@ interface Supplier {
   mobile: string;
   address: string;
   purchase_payable_amount: number;
+  credit_limit?: number;
+  due_schedule?: {
+    hasSchedule: boolean;
+    isOverdue: boolean;
+    windowLabel: string;
+    overdueDays: number;
+  };
+  is_due_overdue?: boolean;
   supplier_status?: string;
   note?: string | null;
 }
@@ -37,7 +49,7 @@ export default function SupplierDuesPage() {
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "CLOSED">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "CLOSED" | "OVER_LIMIT" | "OVERDUE">("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -129,6 +141,10 @@ export default function SupplierDuesPage() {
   const closedSuppliers = suppliers.filter((s) => s.supplier_status === "CLOSED");
   const activeSuppliersCount = suppliers.filter((s) => (s.supplier_status || "ACTIVE") !== "CLOSED").length;
   const closedDueTotal = closedSuppliers.reduce((sum, s) => sum + s.purchase_payable_amount, 0);
+  const overLimitSuppliers = suppliers.filter(
+    (s) => s.purchase_payable_amount >= Number(s.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT)
+  );
+  const overdueSuppliers = suppliers.filter((s) => Boolean(s.is_due_overdue));
 
   const filteredSuppliers = suppliers.filter((s) => {
     const matchesSearch =
@@ -138,6 +154,8 @@ export default function SupplierDuesPage() {
     if (!matchesSearch) return false;
     if (statusFilter === "ACTIVE") return (s.supplier_status || "ACTIVE") !== "CLOSED";
     if (statusFilter === "CLOSED") return s.supplier_status === "CLOSED";
+    if (statusFilter === "OVER_LIMIT") return s.purchase_payable_amount >= Number(s.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT);
+    if (statusFilter === "OVERDUE") return Boolean(s.is_due_overdue);
     return true;
   });
 
@@ -186,17 +204,21 @@ export default function SupplierDuesPage() {
           { id: "ALL", label: `সকল (${suppliers.length})` },
           { id: "ACTIVE", label: `সক্রিয় সাপ্লায়ার (${activeSuppliersCount})` },
           { id: "CLOSED", label: `আগের ক্লোজড সাপ্লায়ার (${closedSuppliers.length}) • ${formatBdCurrency(closedDueTotal)}` },
+          { id: "OVER_LIMIT", label: `লিমিট ক্রস (${overLimitSuppliers.length})` },
+          { id: "OVERDUE", label: `মেয়াদ উত্তীর্ণ (${overdueSuppliers.length})` },
         ].map((tab) => (
           <button
             key={tab.id}
             type="button"
             onClick={() => {
-              setStatusFilter(tab.id as "ALL" | "ACTIVE" | "CLOSED");
+              setStatusFilter(tab.id as any);
               setCurrentPage(1);
             }}
             className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all ${
               statusFilter === tab.id
-                ? tab.id === "CLOSED"
+                ? tab.id === "OVER_LIMIT" || tab.id === "OVERDUE"
+                  ? "bg-rose-600 text-white shadow-xs"
+                  : tab.id === "CLOSED"
                   ? "bg-amber-600 text-white shadow-xs"
                   : "bg-[#1e3a5f] text-white shadow-xs"
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700"
@@ -238,6 +260,7 @@ export default function SupplierDuesPage() {
                 <th className="p-[10px]">কোম্পানি</th>
                 <th className="p-[10px]">মোবাইল</th>
                 <th className="p-[10px]">ঠিকানা</th>
+                <th className="p-[10px]">দেনা লিমিট ও সময়সীমা</th>
                 <th className="text-right p-[10px]">বকেয়া দেনা</th>
                 <th className="text-center w-28 p-[10px]">অ্যাকশন</th>
               </tr>
@@ -245,14 +268,14 @@ export default function SupplierDuesPage() {
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-slate-400 p-[10px]">
+                  <td colSpan={8} className="text-center text-slate-400 p-[10px]">
                     <Loader2 className="w-6 h-6 animate-spin mx-auto mb-2 text-[#1e3a5f]" />
                     <span>Loading due records...</span>
                   </td>
                 </tr>
               ) : filteredSuppliers.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="text-center text-slate-400 font-bold p-[10px]">
+                  <td colSpan={8} className="text-center text-slate-400 font-bold p-[10px]">
                     <CheckCircle className="w-8 h-8 text-sky-500 mx-auto mb-2 opacity-80" />
                     <span>All supplier dues are currently cleared!</span>
                   </td>
@@ -279,6 +302,18 @@ export default function SupplierDuesPage() {
                             ক্লোজড (আগের বকেয়া)
                           </span>
                         )}
+                        {s.purchase_payable_amount >= Number(s.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT) && (
+                          <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9.5px] font-black inline-flex items-center gap-0.5">
+                            <AlertTriangle className="w-2.5 h-2.5" />
+                            লিমিট ক্রস!
+                          </span>
+                        )}
+                        {s.is_due_overdue && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-600 text-white text-[9.5px] font-black inline-flex items-center gap-0.5">
+                            <Clock className="w-2.5 h-2.5" />
+                            মেয়াদ উত্তীর্ণ
+                          </span>
+                        )}
                       </div>
                       <div className="text-[10px] text-slate-400 font-mono mt-0.5 flex items-center gap-1.5">
                         <Link
@@ -300,6 +335,21 @@ export default function SupplierDuesPage() {
                     </td>
                     <td className="text-slate-600 dark:text-slate-300 p-[10px]">
                       {s.address || "N/A"}
+                    </td>
+                    <td className="p-[10px]">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-mono font-bold text-[#1e3a5f] dark:text-sky-300 text-[11px]">
+                          {formatBdCurrency(Number(s.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT))}
+                        </span>
+                        {s.due_schedule?.hasSchedule ? (
+                          <span className={`text-[10px] font-bold inline-flex items-center gap-1 ${s.is_due_overdue ? "text-rose-600" : "text-amber-700 dark:text-amber-400"}`}>
+                            <CalendarRange className="w-3 h-3 shrink-0" />
+                            <span>{s.due_schedule.windowLabel}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">—</span>
+                        )}
+                      </div>
                     </td>
                     <td className="text-right p-[10px]">
                       <span className="font-black text-rose-600 dark:text-rose-400 text-xs">

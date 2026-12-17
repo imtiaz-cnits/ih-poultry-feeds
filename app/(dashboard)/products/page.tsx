@@ -32,6 +32,7 @@ import {
 } from "@/lib/tiles-calculator";
 import { CustomSelect, Pagination, DeleteConfirmModal , PageSkeleton } from "@/components/ui";
 import { useToast } from "@/components/ui/toast";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface ProductItem {
   id: number;
@@ -591,6 +592,14 @@ export default function ProductsPage() {
 
         {/* Action Controls & Export Buttons (Rule 5.2) */}
         <div className="flex items-center gap-2 self-start md:self-auto">
+          <SharePrintButton
+            title="পণ্য ও স্টক তালিকা — মেসার্স ইমাম হাসমী"
+            text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds) — পণ্য ও স্টক তালিকা`}
+            label="শেয়ার"
+            variant="outline"
+            size="md"
+          />
+
           {/* Print Button */}
           <button
             onClick={() => window.print()}

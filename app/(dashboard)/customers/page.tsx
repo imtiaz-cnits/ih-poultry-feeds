@@ -17,11 +17,15 @@ import {
   CheckCircle,
   AlertTriangle,
   Archive,
+  CalendarRange,
+  Clock,
 } from "lucide-react";
 import { formatBdCurrency } from "@/lib/utils";
 import { useToast } from "@/components/ui/toast";
 import { Pagination, DeleteConfirmModal, CustomSelect, CustomDatePicker, TableSkeleton, CardSkeleton , PageSkeleton } from "@/components/ui";
 import { BRAND } from "@/lib/brand";
+import { DueScheduleEditor, EditableDueInstallment } from "@/components/due-schedule-editor";
+import type { DueInstallmentItem } from "@/lib/unit-calculator";
 
 interface Customer {
   id: number;
@@ -34,7 +38,18 @@ interface Customer {
   previous_due_amount: number;
   customer_status?: "ACTIVE" | "CLOSED" | string;
   credit_limit?: number;
+  remaining_credit_limit?: number;
   is_over_limit?: boolean;
+  due_start_date?: string | null;
+  due_end_date?: string | null;
+  due_installments?: DueInstallmentItem[];
+  due_schedule?: {
+    hasSchedule: boolean;
+    isOverdue: boolean;
+    windowLabel: string;
+    overdueDays: number;
+  };
+  is_due_overdue?: boolean;
   note?: string | null;
 }
 
@@ -44,7 +59,7 @@ export default function CustomersPage() {
   const [loading, setLoading] = useState(true);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "CLOSED" | "OVER_LIMIT">("ALL");
+  const [statusFilter, setStatusFilter] = useState<"ALL" | "ACTIVE" | "CLOSED" | "OVER_LIMIT" | "OVERDUE">("ALL");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
@@ -63,8 +78,11 @@ export default function CustomersPage() {
     previous_due_amount: "0",
     customer_status: "ACTIVE" as "ACTIVE" | "CLOSED",
     credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+    due_start_date: "",
+    due_end_date: "",
     note: "",
   });
+  const [formInstallments, setFormInstallments] = useState<EditableDueInstallment[]>([]);
 
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -108,6 +126,7 @@ export default function CustomersPage() {
 
   const handleOpenEdit = (c: Customer) => {
     setSelectedCustomer(c);
+    setErrorMsg(null);
     setFormData({
       customer_name: c.customer_name,
       mobile: c.mobile,
@@ -116,9 +135,22 @@ export default function CustomersPage() {
       nid: c.nid || "",
       previous_due_amount: String(c.previous_due_amount),
       customer_status: (c.customer_status || "ACTIVE") === "CLOSED" ? "CLOSED" : "ACTIVE",
-      credit_limit: String(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT),
+      credit_limit: String(c.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT),
+      due_start_date: c.due_start_date ? String(c.due_start_date).slice(0, 10) : "",
+      due_end_date: c.due_end_date ? String(c.due_end_date).slice(0, 10) : "",
       note: c.note || "",
     });
+    setFormInstallments(
+      (c.due_installments || []).map((inst) => ({
+        id: inst.id,
+        amount: String(inst.amount),
+        paid_amount: inst.paid_amount,
+        start_date: inst.start_date || inst.end_date || "",
+        end_date: inst.end_date || "",
+        status: inst.status,
+        note: inst.note || "",
+      }))
+    );
     setIsModalOpen(true);
   };
 
@@ -202,7 +234,17 @@ export default function CustomersPage() {
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          due_installments: formInstallments.map((inst) => ({
+            amount: parseFloat(inst.amount || "0") || 0,
+            paid_amount: inst.paid_amount || 0,
+            start_date: inst.start_date || null,
+            end_date: inst.end_date,
+            status: inst.status,
+            note: inst.note || "",
+          })),
+        }),
       });
 
       const data = await res.json();
@@ -218,8 +260,12 @@ export default function CustomersPage() {
           previous_due_amount: "0",
           customer_status: "ACTIVE",
           credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+          due_start_date: "",
+          due_end_date: "",
           note: "",
         });
+        setFormInstallments([]);
+        if (typeof window !== "undefined") window.dispatchEvent(new Event("ih-notifications-refresh"));
         toast.success(
           selectedCustomer
             ? "Customer updated successfully!"
@@ -273,14 +319,18 @@ export default function CustomersPage() {
   const closedCustomers = customers.filter((c) => c.customer_status === "CLOSED");
   const closedDueTotal = closedCustomers.reduce((s, c) => s + c.previous_due_amount, 0);
   const overLimitCustomers = customers.filter(
-    (c) => c.previous_due_amount >= Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT) && c.previous_due_amount > 0
+    (c) => c.previous_due_amount >= Number(c.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT) && c.previous_due_amount > 0
   );
+  const overdueCustomers = customers.filter((c) => Boolean(c.is_due_overdue));
 
   const filteredByStatus = customers.filter((c) => {
     if (statusFilter === "ACTIVE") return (c.customer_status || "ACTIVE") !== "CLOSED";
     if (statusFilter === "CLOSED") return c.customer_status === "CLOSED";
     if (statusFilter === "OVER_LIMIT") {
-      return c.previous_due_amount >= Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT) && c.previous_due_amount > 0;
+      return c.previous_due_amount >= Number(c.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT) && c.previous_due_amount > 0;
+    }
+    if (statusFilter === "OVERDUE") {
+      return Boolean(c.is_due_overdue);
     }
     return true;
   });
@@ -327,6 +377,7 @@ export default function CustomersPage() {
             type="button"
             onClick={() => {
               setSelectedCustomer(null);
+              setErrorMsg(null);
               setFormData({
                 customer_name: "",
                 mobile: "",
@@ -336,8 +387,11 @@ export default function CustomersPage() {
                 previous_due_amount: "0",
                 customer_status: "CLOSED",
                 credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+                due_start_date: "",
+                due_end_date: "",
                 note: "আগের ক্লোজড কাস্টমারের বকেয়া",
               });
+              setFormInstallments([]);
               setIsModalOpen(true);
             }}
             className="h-[38px] px-3 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer shrink-0"
@@ -350,6 +404,7 @@ export default function CustomersPage() {
             type="button"
             onClick={() => {
               setSelectedCustomer(null);
+              setErrorMsg(null);
               setFormData({
                 customer_name: "",
                 mobile: "",
@@ -359,8 +414,11 @@ export default function CustomersPage() {
                 previous_due_amount: "0",
                 customer_status: "ACTIVE",
                 credit_limit: String(BRAND.DEFAULT_DUE_LIMIT),
+                due_start_date: "",
+                due_end_date: "",
                 note: "",
               });
+              setFormInstallments([]);
               setIsModalOpen(true);
             }}
             className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto shrink-0"
@@ -378,7 +436,8 @@ export default function CustomersPage() {
             { id: "ALL", label: `সকল (${customers.length})` },
             { id: "ACTIVE", label: `সক্রিয় কাস্টমার (${activeCustomersCount})` },
             { id: "CLOSED", label: `আগের ক্লোজড কাস্টমার (${closedCustomers.length}) • ${formatBdCurrency(closedDueTotal)}` },
-            { id: "OVER_LIMIT", label: `১৫ লক্ষ+ লিমিট ক্রস (${overLimitCustomers.length})` },
+            { id: "OVER_LIMIT", label: `লিমিট ক্রস (${overLimitCustomers.length})` },
+            { id: "OVERDUE", label: `বিলের মেয়াদ উত্তীর্ণ (${overdueCustomers.length})` },
           ].map((tab) => (
             <button
               key={tab.id}
@@ -389,7 +448,7 @@ export default function CustomersPage() {
               }}
               className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition-all ${
                 statusFilter === tab.id
-                  ? tab.id === "OVER_LIMIT"
+                  ? tab.id === "OVER_LIMIT" || tab.id === "OVERDUE"
                     ? "bg-rose-600 text-white shadow-xs"
                     : tab.id === "CLOSED"
                     ? "bg-amber-600 text-white shadow-xs"
@@ -433,16 +492,17 @@ export default function CustomersPage() {
                 <th className="p-[10px]">কাস্টমার ও আইডি</th>
                 <th className="p-[10px]">মোবাইল নম্বর</th>
                 <th className="p-[10px]">ঠিকানা</th>
+                <th className="p-[10px]">বকেয়া লিমিট ও সময়সীমা</th>
                 <th className="text-right p-[10px]">মোট বকেয়া</th>
                 <th className="text-center w-36 p-[10px]">অ্যাকশন</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {loading ? (
-                <tr><td colSpan={6} className="p-0"><TableSkeleton rows={6} columns={6} /></td></tr>
-              ) : customers.length === 0 ? (
+                <tr><td colSpan={7} className="p-0"><TableSkeleton rows={6} columns={7} /></td></tr>
+              ) : displayedCustomers.length === 0 ? (
                 <tr>
-                  <td colSpan={6} className="text-center text-slate-400 font-bold p-[10px]">
+                  <td colSpan={7} className="text-center text-slate-400 font-bold p-[10px]">
                     কোনো কাস্টমার পাওয়া যায়নি।
                   </td>
                 </tr>
@@ -468,10 +528,16 @@ export default function CustomersPage() {
                             ক্লোজড (আগের বকেয়া)
                           </span>
                         )}
-                        {c.previous_due_amount >= Number(c.credit_limit || BRAND.DEFAULT_DUE_LIMIT) && c.previous_due_amount > 0 && (
+                        {c.previous_due_amount >= Number(c.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT) && c.previous_due_amount > 0 && (
                           <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[9.5px] font-black inline-flex items-center gap-0.5">
                             <AlertTriangle className="w-2.5 h-2.5" />
                             লিমিট ক্রস!
+                          </span>
+                        )}
+                        {c.is_due_overdue && (
+                          <span className="px-1.5 py-0.5 rounded bg-amber-600 text-white text-[9.5px] font-black inline-flex items-center gap-0.5">
+                            <Clock className="w-2.5 h-2.5" />
+                            মেয়াদ উত্তীর্ণ
                           </span>
                         )}
                       </div>
@@ -490,6 +556,27 @@ export default function CustomersPage() {
                     </td>
                     <td className="text-slate-600 dark:text-slate-300 p-[10px]">
                       {c.address_details || "N/A"}
+                    </td>
+                    <td className="p-[10px]">
+                      <div className="flex flex-col gap-0.5">
+                        <span className="font-mono font-bold text-[#1e3a5f] dark:text-sky-300 text-[11px]">
+                          লিমিট: {formatBdCurrency(Number(c.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT))}
+                        </span>
+                        {c.due_schedule?.hasSchedule ? (
+                          <span
+                            className={`text-[10px] font-bold inline-flex items-center gap-1 ${
+                              c.is_due_overdue
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-amber-700 dark:text-amber-400"
+                            }`}
+                          >
+                            <CalendarRange className="w-3 h-3 shrink-0" />
+                            <span>{c.due_schedule.windowLabel}</span>
+                          </span>
+                        ) : (
+                          <span className="text-[10px] text-slate-400">সময়সীমা সেট নেই</span>
+                        )}
+                      </div>
                     </td>
                     <td className="text-right p-[10px]">
                       <span
@@ -601,6 +688,23 @@ export default function CustomersPage() {
                     {formatBdCurrency(c.previous_due_amount)}
                   </span>
                 </div>
+                <div className="col-span-2 pt-1 border-t border-slate-200/60 dark:border-slate-800 flex flex-wrap items-center justify-between gap-1 text-[10.5px]">
+                  <span className="font-mono font-bold text-[#1e3a5f] dark:text-sky-300">
+                    লিমিট: {formatBdCurrency(Number(c.credit_limit ?? BRAND.DEFAULT_DUE_LIMIT))}
+                  </span>
+                  {c.due_schedule?.hasSchedule && (
+                    <span
+                      className={`px-1.5 py-0.5 rounded font-bold ${
+                        c.is_due_overdue
+                          ? "bg-rose-600 text-white"
+                          : "bg-amber-100 text-amber-900 dark:bg-amber-900/30 dark:text-amber-300"
+                      }`}
+                    >
+                      {c.due_schedule.windowLabel}
+                      {c.is_due_overdue ? " (মেয়াদ উত্তীর্ণ!)" : ""}
+                    </span>
+                  )}
+                </div>
                 {c.address_details && (
                   <div className="col-span-2 pt-1 border-t border-slate-200/60 dark:border-slate-800">
                     <span className="text-[10px] text-slate-400 block">Address:</span>
@@ -647,7 +751,7 @@ export default function CustomersPage() {
         <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] overflow-hidden">
           <Pagination
             currentPage={currentPage}
-            totalItems={customers.length}
+            totalItems={filteredByStatus.length}
             pageSize={pageSize}
             onPageChange={setCurrentPage}
             onPageSizeChange={(newSize) => {
@@ -680,9 +784,9 @@ export default function CustomersPage() {
             </div>
 
             <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
-            <div className="p-5 space-y-3.5 flex-1 min-h-0 overflow-y-auto">
+            <div className="p-5 space-y-3.5 flex-1 min-h-0 overflow-y-auto overflow-x-hidden">
               {errorMsg && (
-                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 text-red-600 text-xs rounded-xl font-medium">
+                <div className="p-3 bg-red-50 dark:bg-red-950/40 border border-red-200 text-red-600 text-xs rounded-xl font-medium break-words">
                   {errorMsg}
                 </div>
               )}
@@ -758,7 +862,7 @@ export default function CustomersPage() {
 
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-700 dark:text-slate-300">
-                    বকেয়া লিমিট (৳) — ডিফল্ট ১৫ লক্ষ
+                    বকেয়া লিমিট (৳ — কাস্টমারভেদে পরিবর্তনযোগ্য)
                   </label>
                   <input
                     type="number"
@@ -767,6 +871,21 @@ export default function CustomersPage() {
                     value={formData.credit_limit}
                     onChange={(e) => setFormData({ ...formData, credit_limit: e.target.value })}
                     className="w-full h-[42px] px-3 text-xs bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] rounded-xl text-slate-900 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-mono font-bold"
+                  />
+                </div>
+
+                {/* Due Payment Date Range & Step-by-Step Installments */}
+                <div className="sm:col-span-2 min-w-0">
+                  <DueScheduleEditor
+                    totalDue={parseFloat(formData.previous_due_amount || "0") || 0}
+                    startDate={formData.due_start_date}
+                    endDate={formData.due_end_date}
+                    onDateRangeChange={(start, end) =>
+                      setFormData({ ...formData, due_start_date: start, due_end_date: end })
+                    }
+                    installments={formInstallments}
+                    onInstallmentsChange={setFormInstallments}
+                    partyLabel="বকেয়া"
                   />
                 </div>
 

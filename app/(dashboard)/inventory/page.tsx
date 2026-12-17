@@ -24,6 +24,7 @@ import {
 import { formatBdCurrency } from "@/lib/utils";
 import { CustomSelect } from "@/components/ui/custom-select";
 import { Pagination, TableSkeleton , PageSkeleton } from "@/components/ui";
+import { SharePrintButton } from "@/components/share-print-button";
 
 interface UnitBreakdown {
   type: "EGG" | "FEED" | "FISH";
@@ -318,6 +319,14 @@ export default function InventoryPage() {
               </button>
             </>
           )}
+
+          <SharePrintButton
+            title="স্টক ও ইনভেন্টরি শিট — মেসার্স ইমাম হাসমী"
+            text={`মেসার্স ইমাম হাসমী (IH Poultry Feeds)\nস্টক ও ইনভেন্টরি সারাংশ\nমোট পণ্য: ${summary?.total_products || 0} আইটেম\nমোট মজুত মূল্য: ${formatBdCurrency(summary?.total_cost_valuation || 0)}`}
+            label="শেয়ার"
+            variant="outline"
+            size="md"
+          />
 
           {/* Print Stock Sheet Button */}
           <button

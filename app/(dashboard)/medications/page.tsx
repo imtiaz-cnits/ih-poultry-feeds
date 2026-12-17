@@ -127,30 +127,48 @@ export default function MedicationsPage() {
     product_code: string;
     quantity: number;
     unit: string;
+    raw_unit?: string;
     cost_price: number;
     sell_price: number;
     stock_value: number;
     category: string;
   }>>([]);
-  const [activeTab, setActiveTab] = useState<"ALL" | "POULTRY" | "TODAY" | "STOCK">("ALL");
+  const [activeTab, setActiveTab] = useState<"ALL" | "TODAY" | "POULTRY">("ALL");
+  const [todayFilterMode, setTodayFilterMode] = useState<"ALL_SCHEDULES" | "ONLY_TODAY">("ALL_SCHEDULES");
   const [searchTerm, setSearchTerm] = useState("");
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchTerm, activeTab]);
+  }, [searchTerm, activeTab, todayFilterMode]);
 
-  // Modal State
+  // Schedule Modal State (ONLY on আজকের প্রয়োগ tab — strictly own poultry sheds!)
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingItem, setEditingItem] = useState<MedicationItem | null>(null);
   const [itemToDelete, setItemToDelete] = useState<{
     id: number;
     medicine_name: string;
     isApplication?: boolean;
+    isStockProduct?: boolean;
   } | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+
+  // Medicine Stock Modal State (ONLY on সকল ওষুধ tab — syncs directly to /sales-portal!)
+  const [isStockModalOpen, setIsStockModalOpen] = useState(false);
+  const [stockModalMode, setStockModalMode] = useState<"NEW" | "RESTOCK" | "EDIT">("NEW");
+  const [editingStockId, setEditingStockId] = useState<number | null>(null);
+  const [savingStock, setSavingStock] = useState(false);
+  const [stockForm, setStockForm] = useState({
+    existing_product_id: "",
+    product_name: "",
+    unit: "বোতল",
+    quantity: "1",
+    cost_price: "",
+    sell_price: "",
+    note: "",
+  });
 
   // Apply Medication Modal State
   const [applyingItem, setApplyingItem] = useState<MedicationItem | null>(null);
@@ -291,7 +309,23 @@ export default function MedicationsPage() {
     [applications]
   );
 
-  // Active list per tab
+  const filteredMedicineStock = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
+    if (!term) return medicineStock;
+    return medicineStock.filter(
+      (m) =>
+        m.product_name.toLowerCase().includes(term) ||
+        (m.product_code || "").toLowerCase().includes(term) ||
+        (m.unit || "").toLowerCase().includes(term)
+    );
+  }, [medicineStock, searchTerm]);
+
+  const displayedMedicineStock = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filteredMedicineStock.slice(start, start + pageSize);
+  }, [filteredMedicineStock, currentPage, pageSize]);
+
+  // Active schedule/history list for TODAY & POULTRY tabs
   const filteredRows = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
     const matchesSearch = (row: {
@@ -309,14 +343,19 @@ export default function MedicationsPage() {
       );
     };
 
-    if (activeTab === "ALL") {
-      return items.filter(matchesSearch);
-    }
     if (activeTab === "TODAY") {
-      return todaySchedules.filter(matchesSearch);
+      const source =
+        todayFilterMode === "ONLY_TODAY"
+          ? todaySchedules
+          : [...items].sort((a, b) => {
+              const aDue = isScheduleDueToday(a, todayStr, isAppliedToday(a)) ? 1 : 0;
+              const bDue = isScheduleDueToday(b, todayStr, isAppliedToday(b)) ? 1 : 0;
+              return bDue - aDue;
+            });
+      return source.filter(matchesSearch);
     }
     return poultryApplications.filter(matchesSearch);
-  }, [activeTab, items, todaySchedules, poultryApplications, searchTerm]);
+  }, [activeTab, todayFilterMode, items, todaySchedules, poultryApplications, searchTerm, todayStr, appliedTodayScheduleIds]);
 
   const displayedRows = useMemo(() => {
     const start = (currentPage - 1) * pageSize;
@@ -324,13 +363,131 @@ export default function MedicationsPage() {
   }, [filteredRows, currentPage, pageSize]);
 
   // KPIs
-  const totalCount = items.length;
+  const totalMedicineItems = medicineStock.length;
+  const totalMedicineStockValue = useMemo(
+    () => medicineStock.reduce((s, m) => s + Number(m.stock_value || 0), 0),
+    [medicineStock]
+  );
   const dueTodayCount = todaySchedules.length;
   const poultryCount = poultryApplications.length;
   const activeShedCount = shedOptions.length;
 
   const isAppliedHistoryTab = activeTab === "POULTRY";
-  const showCategoryColumn = activeTab === "ALL" || activeTab === "TODAY";
+  const showCategoryColumn = activeTab === "TODAY";
+
+  const openAddStockModal = (mode: "NEW" | "RESTOCK" = "NEW", presetProductId?: number) => {
+    setStockModalMode(mode);
+    setEditingStockId(null);
+    if (mode === "RESTOCK" && presetProductId) {
+      const found = medicineStock.find((m) => m.id === presetProductId);
+      setStockForm({
+        existing_product_id: String(presetProductId),
+        product_name: found?.product_name || "",
+        unit: found?.unit || "বোতল",
+        quantity: "1",
+        cost_price: found ? String(found.cost_price) : "",
+        sell_price: found ? String(found.sell_price) : "",
+        note: "",
+      });
+    } else {
+      setStockForm({
+        existing_product_id: medicineStock[0] ? String(medicineStock[0].id) : "",
+        product_name: "",
+        unit: "বোতল",
+        quantity: "1",
+        cost_price: "",
+        sell_price: "",
+        note: "",
+      });
+    }
+    setIsStockModalOpen(true);
+  };
+
+  const openEditStockModal = (m: (typeof medicineStock)[number]) => {
+    setStockModalMode("EDIT");
+    setEditingStockId(m.id);
+    setStockForm({
+      existing_product_id: String(m.id),
+      product_name: m.product_name,
+      unit: m.unit || "বোতল",
+      quantity: String(m.quantity),
+      cost_price: String(m.cost_price),
+      sell_price: String(m.sell_price),
+      note: "",
+    });
+    setIsStockModalOpen(true);
+  };
+
+  const handleSaveMedicineStock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      setSavingStock(true);
+      if (stockModalMode === "EDIT" && editingStockId) {
+        const res = await fetch("/api/medications", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "UPDATE_MEDICINE_STOCK",
+            id: editingStockId,
+            product_name: stockForm.product_name.trim(),
+            unit: stockForm.unit,
+            quantity: parseFloat(stockForm.quantity || "0") || 0,
+            cost_price: parseFloat(stockForm.cost_price || "0") || 0,
+            sell_price: parseFloat(stockForm.sell_price || "0") || 0,
+          }),
+        });
+        const json = await res.json();
+        if (res.ok && json.status === "success") {
+          toast.success(json.message || "ওষুধ স্টক আপডেট হয়েছে!", "সফল");
+          setIsStockModalOpen(false);
+          loadData();
+        } else {
+          toast.error(json.message || "আপডেট ব্যর্থ হয়েছে", "ত্রুটি");
+        }
+        return;
+      }
+
+      const payload: any = {
+        action: "ADD_MEDICINE_STOCK",
+        unit: stockForm.unit,
+        quantity: parseFloat(stockForm.quantity || "0") || 0,
+        cost_price: parseFloat(stockForm.cost_price || "0") || 0,
+        sell_price: parseFloat(stockForm.sell_price || "0") || 0,
+        note: stockForm.note.trim(),
+      };
+      if (stockModalMode === "RESTOCK") {
+        if (!stockForm.existing_product_id) {
+          toast.error("বিদ্যমান ওষুধ নির্বাচন করুন", "সতর্কতা");
+          return;
+        }
+        payload.existing_product_id = Number(stockForm.existing_product_id);
+      } else {
+        if (!stockForm.product_name.trim()) {
+          toast.error("ওষুধের নাম লিখুন", "সতর্কতা");
+          return;
+        }
+        payload.product_name = stockForm.product_name.trim();
+      }
+
+      const res = await fetch("/api/medications", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (res.ok && json.status === "success") {
+        toast.success(json.message || "ওষুধ স্টকে যুক্ত হয়েছে!", "সফল");
+        setIsStockModalOpen(false);
+        loadData();
+      } else {
+        toast.error(json.message || "সংরক্ষণ ব্যর্থ হয়েছে", "ত্রুটি");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "সার্ভার ত্রুটি", "ত্রুটি");
+    } finally {
+      setSavingStock(false);
+    }
+  };
 
   // Handle Form Submit
   const handleSubmit = async (e: React.FormEvent) => {
@@ -419,14 +576,18 @@ export default function MedicationsPage() {
     if (!itemToDelete) return;
     try {
       setIsDeleting(true);
-      const query = itemToDelete.isApplication
+      const query = itemToDelete.isStockProduct
+        ? `stock_product_id=${itemToDelete.id}`
+        : itemToDelete.isApplication
         ? `application_id=${itemToDelete.id}`
         : `id=${itemToDelete.id}`;
       const res = await fetch(`/api/medications?${query}`, { method: "DELETE" });
       const json = await res.json();
       if (json.status === "success") {
         toast.success(
-          itemToDelete.isApplication
+          itemToDelete.isStockProduct
+            ? "ওষুধ স্টক থেকে মুছে ফেলা হয়েছে"
+            : itemToDelete.isApplication
             ? "প্রয়োগ রেকর্ড মুছে ফেলা হয়েছে"
             : "শিডিউল মুছে ফেলা হয়েছে",
           "সফল"
@@ -524,69 +685,84 @@ export default function MedicationsPage() {
           </div>
         </div>
 
-        <button
-          onClick={() => {
-            setEditingItem(null);
-            setFormData({
-              medicine_name: "",
-              target_type: "POULTRY",
-              target_name: shedOptions[0]?.value || "",
-              disease: "নিয়মিত রোগ প্রতিরোধ ও ভিটামিন",
-              dosage: "১ মিলি প্রতি ২ লিটার পানিতে",
-              frequency: "DAILY",
-              time_of_day: "MORNING",
-              last_applied_date: "",
-              next_due_date: todayStr,
-              note: "",
-            });
-            setIsModalOpen(true);
-          }}
-          className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>নতুন ওষুধ / ভ্যাকসিন শিডিউল</span>
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {activeTab === "ALL" && (
+            <button
+              type="button"
+              onClick={() => openAddStockModal("NEW")}
+              className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-amber-300" />
+              <span>নতুন ওষুধ / স্টক যোগ</span>
+            </button>
+          )}
+          {activeTab === "TODAY" && (
+            <button
+              type="button"
+              onClick={() => {
+                setEditingItem(null);
+                setFormData({
+                  medicine_name: "",
+                  target_type: "POULTRY",
+                  target_name: shedOptions[0]?.value || "",
+                  disease: "নিয়মিত রোগ প্রতিরোধ ও ভিটামিন",
+                  dosage: "১ মিলি প্রতি ২ লিটার পানিতে",
+                  frequency: "DAILY",
+                  time_of_day: "MORNING",
+                  last_applied_date: "",
+                  next_due_date: todayStr,
+                  note: "",
+                });
+                setIsModalOpen(true);
+              }}
+              className="h-[38px] px-3.5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white text-xs font-bold flex items-center gap-1.5 transition-colors shadow-xs cursor-pointer"
+            >
+              <Plus className="w-4 h-4 text-amber-300" />
+              <span>নতুন ওষুধ / ভ্যাকসিন শিডিউল</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* 2. Four KPI Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
-        {/* Total Schedules */}
+        {/* Total Medicine Stock Items */}
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
-            <span>মোট শিডিউল</span>
-            <Activity className="w-4 h-4 text-[#1e3a5f]" />
+            <span>মোট ওষুধ আইটেম</span>
+            <Package className="w-4 h-4 text-[#1e3a5f]" />
           </div>
           <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-1">
-            {totalCount} টি
+            {totalMedicineItems} টি
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">খামারের সক্রিয় স্বাস্থ্য কর্মসূচি</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">সকল ওষুধ ও ভ্যাকসিন লাইভ স্টক</div>
         </div>
 
-        {/* Due Today */}
+        {/* Total Medicine Stock Value */}
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
-            <span>আজকের প্রয়োগ কর্মসূচি</span>
-            <Clock className="w-4 h-4 text-amber-600" />
+            <span>মোট ওষুধ স্টক মূল্য</span>
+            <Activity className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1">
-            {dueTodayCount} টি ওষুধ
+          <div className="text-xl font-black text-amber-600 dark:text-amber-400 mt-1 font-mono">
+            {formatBdCurrency(totalMedicineStockValue)}
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">আজকে নিজস্ব লেয়ার শেডে প্রয়োগ করতে হবে</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">বিক্রয় পোর্টালের সাথে সমন্বিত</div>
         </div>
 
-        {/* Poultry Applied Medicines */}
+        {/* Due Today (Own Poultry) */}
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
-            <span>মুরগির ওষুধ ও ভ্যাকসিন</span>
-            <Egg className="w-4 h-4 text-orange-600" />
+            <span>আজকের প্রয়োগ কর্মসূচি</span>
+            <Clock className="w-4 h-4 text-orange-600" />
           </div>
           <div className="text-xl font-black text-orange-600 dark:text-orange-400 mt-1">
-            {poultryCount} টি
+            {dueTodayCount} / {items.length} টি
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">প্রয়োগকৃত পোল্ট্রি ওষুধ ও ভ্যাকসিন</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">নিজস্ব মুরগির শেডের ওষুধ শিডিউল</div>
         </div>
 
-        {/* Active Poultry Sheds */}
+        {/* Active Poultry Sheds & Applied History */}
         <div className="bg-white dark:bg-[#0f172a] p-3.5 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs">
           <div className="flex items-center justify-between text-slate-500 dark:text-slate-400 text-xs font-bold">
             <span>নিজস্ব লেয়ার শেড</span>
@@ -595,14 +771,15 @@ export default function MedicationsPage() {
           <div className="text-xl font-black text-[#1e3a5f] dark:text-sky-400 mt-1">
             {activeShedCount} টি শেড
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">সক্রিয় লেয়ার ও বাচ্চা শেড</div>
+          <div className="text-[11px] text-slate-400 mt-0.5">মোট প্রয়োগকৃত: {poultryCount} টি</div>
         </div>
       </div>
 
-      {/* 3. Filter Tabs & Search */}
+      {/* 3. Filter Tabs & Search (ONLY 3 Tabs: সকল ওষুধ = Stock, আজকের প্রয়োগ = Own Poultry Schedule, প্রয়োগকৃত ইতিহাস) */}
       <div className="bg-white dark:bg-[#0f172a] p-3 rounded-2xl border border-[#cbd5e1] dark:border-[#334155] flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-xs">
         <div className="flex items-center gap-1.5 flex-wrap">
           <button
+            type="button"
             onClick={() => setActiveTab("ALL")}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "ALL"
@@ -610,9 +787,10 @@ export default function MedicationsPage() {
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
             }`}
           >
-            সকল ওষুধ ({totalCount})
+            সকল ওষুধ ({totalMedicineItems})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("TODAY")}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "TODAY"
@@ -620,9 +798,10 @@ export default function MedicationsPage() {
                 : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
             }`}
           >
-            আজকের প্রয়োগ ({dueTodayCount})
+            আজকের প্রয়োগ ({items.length})
           </button>
           <button
+            type="button"
             onClick={() => setActiveTab("POULTRY")}
             className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               activeTab === "POULTRY"
@@ -632,22 +811,16 @@ export default function MedicationsPage() {
           >
             প্রয়োগকৃত ইতিহাস ({poultryCount})
           </button>
-          <button
-            onClick={() => setActiveTab("STOCK")}
-            className={`px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
-              activeTab === "STOCK"
-                ? "bg-amber-600 text-white shadow-xs"
-                : "bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200"
-            }`}
-          >
-            ওষুধের লাইভ স্টক ({medicineStock.length})
-          </button>
         </div>
 
         <div className="relative w-full sm:w-64">
           <input
             type="text"
-            placeholder="ওষুধ বা শেডের নাম দিয়ে খুঁজুন..."
+            placeholder={
+              activeTab === "ALL"
+                ? "ওষুধের নাম বা কোড খুঁজুন..."
+                : "ওষুধ বা শেডের নাম দিয়ে খুঁজুন..."
+            }
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             className="w-full h-[38px] pl-9 pr-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] text-xs text-slate-900 dark:text-slate-100 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-[#1e3a5f] font-medium"
@@ -656,79 +829,244 @@ export default function MedicationsPage() {
         </div>
       </div>
 
-      {/* 4. Desktop Medications Table / Medicine Stock Table */}
-      {activeTab === "STOCK" ? (
+      {/* 4. TAB 1: সকল ওষুধ (Live Medicine Stock Table — synced with Sales Portal!) */}
+      {activeTab === "ALL" ? (
         <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
           <div className="p-3.5 border-b border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70 dark:bg-slate-900/50">
             <div className="flex items-center gap-2 text-xs font-extrabold text-[#1e3a5f] dark:text-sky-300">
               <Package className="w-4 h-4 text-amber-600" />
-              <span>ওষুধ ও ভ্যাকসিনের লাইভ মজুত তালিকা (ক্রয় ও বিক্রয়ের সাথে স্বয়ংক্রিয় সমন্বিত)</span>
+              <span>সকল ওষুধ ও ভ্যাকসিনের লাইভ স্টক (এখানে যোগ করলে বিক্রয় পোর্টালেও দেখাবে)</span>
             </div>
-            <div className="flex items-center gap-2">
-              <Link
-                href="/products"
-                className="px-3 py-1.5 rounded-xl border border-[#1e3a5f] text-[#1e3a5f] dark:text-sky-300 text-xs font-bold flex items-center gap-1"
+            <div className="flex items-center gap-2 flex-wrap">
+              <button
+                type="button"
+                onClick={() => openAddStockModal("RESTOCK")}
+                disabled={medicineStock.length === 0}
+                className="px-3 py-1.5 rounded-xl border border-[#1e3a5f] text-[#1e3a5f] dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-slate-800 text-xs font-bold flex items-center gap-1 cursor-pointer disabled:opacity-40"
               >
-                <Package className="w-3.5 h-3.5" /> পণ্য ও স্টক তালিকা
-              </Link>
+                <Plus className="w-3.5 h-3.5" /> স্টক বৃদ্ধি
+              </button>
               <Link
                 href="/purchases"
                 className="px-3 py-1.5 rounded-xl bg-[#1e3a5f] text-white text-xs font-bold flex items-center gap-1"
               >
-                <ShoppingBag className="w-3.5 h-3.5" /> ওষুধ ক্রয়
+                <ShoppingBag className="w-3.5 h-3.5" /> ওষুধ ক্রয়
               </Link>
               <Link
                 href="/sales-portal?tab=MEDICINE"
                 className="px-3 py-1.5 rounded-xl bg-amber-600 text-white text-xs font-bold flex items-center gap-1"
               >
-                <ShoppingCart className="w-3.5 h-3.5" /> ওষুধ বিক্রয়
+                <ShoppingCart className="w-3.5 h-3.5" /> পোর্টালে বিক্রয়
               </Link>
             </div>
           </div>
-          <div className="overflow-x-auto">
+
+          {/* Desktop Stock Table */}
+          <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-left text-xs border-collapse">
               <thead>
                 <tr className="table-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white font-bold">
-                  <th className="p-3 text-center w-12">#</th>
-                  <th className="p-3">ওষুধের নাম</th>
+                  <th className="p-3 text-center w-12">ক্র: নং</th>
+                  <th className="p-3">ওষুধ / ভ্যাকসিনের নাম</th>
                   <th className="p-3 text-center">বর্তমান স্টক</th>
-                  <th className="p-3 text-right">ক্রয় দর</th>
-                  <th className="p-3 text-right">বিক্রয় দর</th>
-                  <th className="p-3 text-right">মোট স্টক মূল্য</th>
+                  <th className="p-3 text-right">ক্রয় দর (৳)</th>
+                  <th className="p-3 text-right">বিক্রয় দর (৳)</th>
+                  <th className="p-3 text-right">মোট স্টক মূল্য (৳)</th>
+                  <th className="p-3 text-center w-36">অ্যাকশন</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {medicineStock.length === 0 ? (
+                {displayedMedicineStock.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="p-8 text-center text-slate-400 font-bold">
-                      কোনো ওষুধ পণ্য ডাটাবেজে নেই। &quot;পণ্য ও স্টক তালিকা&quot; বা &quot;ক্রয়&quot; থেকে যুক্ত করুন।
+                    <td colSpan={7} className="p-8 text-center text-slate-400 font-bold">
+                      কোনো ওষুধ স্টক পাওয়া যায়নি। উপরের &ldquo;+ নতুন ওষুধ / স্টক যোগ&rdquo; বাটনে ক্লিক করে যোগ করুন।
                     </td>
                   </tr>
                 ) : (
-                  medicineStock.map((m, i) => (
+                  displayedMedicineStock.map((m, i) => (
                     <tr key={m.id} className="hover:bg-slate-50 dark:hover:bg-slate-800/40">
-                      <td className="p-3 text-center font-bold text-slate-400">{i + 1}</td>
+                      <td className="p-3 text-center font-bold text-slate-400">
+                        {(currentPage - 1) * pageSize + i + 1}
+                      </td>
                       <td className="p-3">
-                        <div className="font-bold text-slate-900 dark:text-white">{m.product_name}</div>
-                        <div className="text-[10px] font-mono text-slate-400">{m.product_code}</div>
+                        <div className="font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                          <HeartPulse className="w-3.5 h-3.5 text-[#1e3a5f] shrink-0" />
+                          <span>{m.product_name}</span>
+                        </div>
+                        <div className="text-[10px] font-mono text-slate-400 mt-0.5">
+                          {m.product_code || `MED-${m.id}`} • {m.category}
+                        </div>
                       </td>
                       <td className="p-3 text-center">
-                        <span className="px-2.5 py-0.5 rounded-full bg-sky-50 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-300 font-extrabold">
+                        <span
+                          className={`px-2.5 py-0.5 rounded-full font-extrabold ${
+                            m.quantity > 0
+                              ? "bg-sky-50 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-300 border border-sky-200 dark:border-sky-800"
+                              : "bg-rose-50 text-rose-700 border border-rose-200"
+                          }`}
+                        >
                           {m.quantity} {m.unit}
                         </span>
                       </td>
                       <td className="p-3 text-right font-mono">{formatBdCurrency(m.cost_price)}</td>
-                      <td className="p-3 text-right font-mono font-bold text-[#1e3a5f] dark:text-sky-400">{formatBdCurrency(m.sell_price)}</td>
-                      <td className="p-3 text-right font-mono font-black">{formatBdCurrency(m.stock_value)}</td>
+                      <td className="p-3 text-right font-mono font-bold text-[#1e3a5f] dark:text-sky-400">
+                        {formatBdCurrency(m.sell_price)}
+                      </td>
+                      <td className="p-3 text-right font-mono font-black">
+                        {formatBdCurrency(m.stock_value)}
+                      </td>
+                      <td className="p-3 text-center">
+                        <div className="flex items-center justify-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={() => openAddStockModal("RESTOCK", m.id)}
+                            className="h-7 px-2 rounded-lg bg-[#1e3a5f] hover:bg-[#132642] text-white text-[10.5px] font-bold flex items-center gap-0.5 cursor-pointer"
+                            title="এই ওষুধে আরও স্টক যোগ করুন"
+                          >
+                            <Plus className="w-3 h-3 text-amber-300" /> স্টক
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEditStockModal(m)}
+                            className="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center cursor-pointer"
+                            title="ওষুধ সম্পাদনা করুন"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setItemToDelete({
+                                id: m.id,
+                                medicine_name: m.product_name,
+                                isStockProduct: true,
+                              })
+                            }
+                            className="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center cursor-pointer"
+                            title="ওষুধ মুছে ফেলুন"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
                     </tr>
                   ))
                 )}
               </tbody>
             </table>
           </div>
+
+          {/* Mobile Compact Stock Cards */}
+          <div className="md:hidden space-y-2.5 p-3">
+            {displayedMedicineStock.length === 0 ? (
+              <div className="p-8 text-center text-slate-400 font-bold text-xs">
+                কোনো ওষুধ স্টক পাওয়া যায়নি।
+              </div>
+            ) : (
+              displayedMedicineStock.map((m) => (
+                <div
+                  key={`m-med-${m.id}`}
+                  className="p-3 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/40 space-y-2 text-xs"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="font-bold text-slate-900 dark:text-white">{m.product_name}</div>
+                      <div className="text-[10px] font-mono text-slate-400">{m.product_code || `MED-${m.id}`}</div>
+                    </div>
+                    <span className="px-2 py-0.5 rounded-full bg-sky-50 text-[#1e3a5f] border border-sky-200 font-black shrink-0">
+                      {m.quantity} {m.unit}
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-[11px]">
+                    <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70">
+                      <span className="text-[9.5px] text-slate-400 block">ক্রয় দর</span>
+                      <strong className="font-mono">{formatBdCurrency(m.cost_price)}</strong>
+                    </div>
+                    <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70">
+                      <span className="text-[9.5px] text-slate-400 block">বিক্রয় দর</span>
+                      <strong className="font-mono text-[#1e3a5f]">{formatBdCurrency(m.sell_price)}</strong>
+                    </div>
+                    <div className="p-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/70">
+                      <span className="text-[9.5px] text-slate-400 block">স্টক মূল্য</span>
+                      <strong className="font-mono">{formatBdCurrency(m.stock_value)}</strong>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-end gap-1.5 pt-1 border-t border-slate-200/70">
+                    <button
+                      type="button"
+                      onClick={() => openAddStockModal("RESTOCK", m.id)}
+                      className="h-7 px-2.5 rounded-lg bg-[#1e3a5f] text-white text-[11px] font-bold flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3 text-amber-300" /> স্টক যোগ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => openEditStockModal(m)}
+                      className="w-7 h-7 rounded-lg bg-sky-50 text-[#1e3a5f] flex items-center justify-center cursor-pointer"
+                    >
+                      <Edit2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setItemToDelete({ id: m.id, medicine_name: m.product_name, isStockProduct: true })
+                      }
+                      className="w-7 h-7 rounded-lg bg-rose-50 text-rose-600 flex items-center justify-center cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <Pagination
+            currentPage={currentPage}
+            totalItems={filteredMedicineStock.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            onPageSizeChange={(newSize) => {
+              setPageSize(newSize);
+              setCurrentPage(1);
+            }}
+            pageSizeOptions={[20, 50, 100, 200]}
+          />
         </div>
       ) : (
       <div className="bg-white dark:bg-[#0f172a] rounded-2xl border border-[#cbd5e1] dark:border-[#334155] shadow-xs overflow-hidden">
+        {activeTab === "TODAY" && (
+          <div className="px-3.5 py-2.5 border-b border-slate-100 dark:border-slate-800 bg-amber-50/40 dark:bg-amber-950/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2 font-bold text-[#1e3a5f] dark:text-amber-300">
+              <Egg className="w-4 h-4 text-amber-600" />
+              <span>নিজস্ব লেয়ার ও বাচ্চা শেডের ওষুধ / ভ্যাকসিন প্রয়োগ শিডিউল</span>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setTodayFilterMode("ALL_SCHEDULES")}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                  todayFilterMode === "ALL_SCHEDULES"
+                    ? "bg-[#1e3a5f] text-white"
+                    : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                }`}
+              >
+                সব শিডিউল ({items.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setTodayFilterMode("ONLY_TODAY")}
+                className={`px-2.5 py-1 rounded-lg text-[11px] font-bold cursor-pointer ${
+                  todayFilterMode === "ONLY_TODAY"
+                    ? "bg-amber-600 text-white"
+                    : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700"
+                }`}
+              >
+                শুধু আজকের ({dueTodayCount})
+              </button>
+            </div>
+          </div>
+        )}
         {/* Desktop View: Full Table */}
         <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs border-collapse">
@@ -853,30 +1191,30 @@ export default function MedicationsPage() {
                       </td>
                       <td className="text-center p-[10px]">
                         <div className="flex items-center justify-center gap-1.5">
-                          {activeTab === "ALL" && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenEdit(row)}
-                              className="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center transition-colors cursor-pointer"
-                              title="শিডিউল সম্পাদনা করুন"
-                            >
-                              <Edit2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
                           {activeTab === "TODAY" && (
-                            <button
-                              type="button"
-                              onClick={() => handleOpenApplyModal(row)}
-                              className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs whitespace-nowrap ${
-                                appliedToday
-                                  ? "bg-sky-50 hover:bg-sky-100 text-[#1e3a5f] border border-sky-300 dark:bg-sky-950/50 dark:text-sky-300 dark:border-[#1e3a5f]"
-                                  : "bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white"
-                              }`}
-                              title="ওষুধ প্রয়োগ করুন"
-                            >
-                              <Syringe className="w-3 h-3" />
-                              <span>প্রয়োগ</span>
-                            </button>
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenApplyModal(row)}
+                                className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs whitespace-nowrap ${
+                                  appliedToday
+                                    ? "bg-sky-50 hover:bg-sky-100 text-[#1e3a5f] border border-sky-300 dark:bg-sky-950/50 dark:text-sky-300 dark:border-[#1e3a5f]"
+                                    : "bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] hover:from-[#0c1b30] hover:to-[#132642] text-white"
+                                }`}
+                                title="ওষুধ প্রয়োগ করুন"
+                              >
+                                <Syringe className="w-3 h-3" />
+                                <span>প্রয়োগ</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleOpenEdit(row)}
+                                className="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center transition-colors cursor-pointer"
+                                title="শিডিউল সম্পাদনা করুন"
+                              >
+                                <Edit2 className="w-3.5 h-3.5" />
+                              </button>
+                            </>
                           )}
                           <button
                             type="button"
@@ -888,7 +1226,7 @@ export default function MedicationsPage() {
                               })
                             }
                             className="w-7 h-7 rounded-lg bg-rose-50 hover:bg-rose-100 dark:bg-rose-950/40 text-rose-600 flex items-center justify-center transition-colors cursor-pointer"
-                            title={isAppliedHistoryTab ? "প্রয়োগ রেকর্ড মুছে ফেলুন" : "শিডিউল মুছে ফেলুন"}
+                            title={isAppliedHistoryTab ? "প্রয়োগ রেকর্ড মুছে ফেলুন" : "শিডিউল মুছে ফেলুন"}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -941,29 +1279,29 @@ export default function MedicationsPage() {
                       )}
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
-                      {activeTab === "ALL" && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenEdit(row)}
-                          className="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center transition-colors cursor-pointer"
-                          title="শিডিউল সম্পাদনা করুন"
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </button>
-                      )}
                       {activeTab === "TODAY" && (
-                        <button
-                          type="button"
-                          onClick={() => handleOpenApplyModal(row)}
-                          className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs ${
-                            appliedToday
-                              ? "bg-sky-50 text-[#1e3a5f] border border-sky-300"
-                              : "bg-[#1e3a5f] text-white"
-                          }`}
-                        >
-                          <Syringe className="w-3 h-3" />
-                          <span>প্রয়োগ</span>
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenApplyModal(row)}
+                            className={`h-7 px-2.5 rounded-lg text-[11px] font-bold flex items-center justify-center gap-1 transition-colors cursor-pointer shadow-xs ${
+                              appliedToday
+                                ? "bg-sky-50 text-[#1e3a5f] border border-sky-300"
+                                : "bg-[#1e3a5f] text-white"
+                            }`}
+                          >
+                            <Syringe className="w-3 h-3" />
+                            <span>প্রয়োগ</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleOpenEdit(row)}
+                            className="w-7 h-7 rounded-lg bg-sky-50 hover:bg-sky-100 dark:bg-sky-950/40 text-[#1e3a5f] dark:text-sky-400 flex items-center justify-center transition-colors cursor-pointer"
+                            title="শিডিউল সম্পাদনা করুন"
+                          >
+                            <Edit2 className="w-3.5 h-3.5" />
+                          </button>
+                        </>
                       )}
                       <button
                         type="button"
@@ -1401,19 +1739,245 @@ export default function MedicationsPage() {
         </div>
       )}
 
+      {/* 7. MODAL: ADD / RESTOCK / EDIT MEDICINE STOCK (Syncs directly to /sales-portal!) */}
+      {isStockModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/70 backdrop-blur-xs p-4">
+          <div className="w-full max-w-lg bg-white dark:bg-[#0f172a] rounded-[16px] shadow-2xl overflow-hidden border border-[#cbd5e1] dark:border-[#334155] max-h-[92vh] flex flex-col">
+            <div className="modal-header-brand bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] px-5 py-3.5 flex items-center justify-between text-white shrink-0">
+              <div className="flex items-center gap-2">
+                <Package className="w-5 h-5 text-amber-300" />
+                <div>
+                  <h3 className="text-sm font-bold m-0 text-white">
+                    {stockModalMode === "EDIT"
+                      ? "ওষুধ স্টক সম্পাদনা করুন"
+                      : "নতুন ওষুধ / স্টক যোগ করুন"}
+                  </h3>
+                  <p className="text-[10.5px] text-sky-100 m-0">
+                    সংরক্ষণ করলে সকল ওষুধ তালিকায় ও বিক্রয় পোর্টালে স্বয়ংক্রিয়ভাবে যুক্ত হবে
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsStockModalOpen(false)}
+                className="w-[28px] h-[28px] rounded-full bg-[#dc2626] hover:bg-red-700 text-white flex items-center justify-center cursor-pointer"
+              >
+                <X className="w-4 h-4 text-white" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveMedicineStock} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+              <div className="p-5 space-y-3.5 overflow-y-auto overflow-x-hidden flex-1 text-xs">
+                {stockModalMode !== "EDIT" && (
+                  <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-slate-100 dark:bg-slate-800">
+                    <button
+                      type="button"
+                      onClick={() => setStockModalMode("NEW")}
+                      className={`py-2 rounded-lg font-bold text-xs cursor-pointer transition-all ${
+                        stockModalMode === "NEW"
+                          ? "bg-[#1e3a5f] text-white shadow-xs"
+                          : "text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      + নতুন ওষুধ যোগ
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setStockModalMode("RESTOCK");
+                        if (!stockForm.existing_product_id && medicineStock[0]) {
+                          setStockForm((p) => ({
+                            ...p,
+                            existing_product_id: String(medicineStock[0].id),
+                            cost_price: String(medicineStock[0].cost_price),
+                            sell_price: String(medicineStock[0].sell_price),
+                          }));
+                        }
+                      }}
+                      disabled={medicineStock.length === 0}
+                      className={`py-2 rounded-lg font-bold text-xs cursor-pointer transition-all disabled:opacity-40 ${
+                        stockModalMode === "RESTOCK"
+                          ? "bg-[#1e3a5f] text-white shadow-xs"
+                          : "text-slate-600 dark:text-slate-300"
+                      }`}
+                    >
+                      বিদ্যমান ওষুধে স্টক যোগ
+                    </button>
+                  </div>
+                )}
+
+                {stockModalMode === "RESTOCK" ? (
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                      ওষুধ নির্বাচন করুন <span className="text-red-500">*</span>
+                    </label>
+                    <CustomSelect
+                      value={stockForm.existing_product_id}
+                      onChange={(val) => {
+                        const found = medicineStock.find((m) => String(m.id) === String(val));
+                        setStockForm((p) => ({
+                          ...p,
+                          existing_product_id: String(val),
+                          cost_price: found ? String(found.cost_price) : p.cost_price,
+                          sell_price: found ? String(found.sell_price) : p.sell_price,
+                        }));
+                      }}
+                      options={medicineStock.map((m) => ({
+                        value: String(m.id),
+                        label: m.product_name,
+                        subLabel: `বর্তমান স্টক: ${m.quantity} ${m.unit}`,
+                      }))}
+                      placeholder="ওষুধ বাছুন..."
+                      searchThreshold={5}
+                    />
+                  </div>
+                ) : (
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                      ওষুধ / ভ্যাকসিনের নাম <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={stockForm.product_name}
+                      onChange={(e) => setStockForm((p) => ({ ...p, product_name: e.target.value }))}
+                      placeholder="যেমন: ভিটামিন এডি৩ই (100ml), নেক্রোসিন-ভেট, রানিখেত ভ্যাকসিন"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] font-bold"
+                    />
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                      {stockModalMode === "EDIT" ? "বর্তমান স্টক পরিমাণ *" : "যোগের পরিমাণ *"}
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min={stockModalMode === "EDIT" ? "0" : "0.01"}
+                      step="any"
+                      value={stockForm.quantity}
+                      onChange={(e) => setStockForm((p) => ({ ...p, quantity: e.target.value }))}
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] font-mono font-bold"
+                    />
+                  </div>
+
+                  {stockModalMode !== "RESTOCK" && (
+                    <div className="space-y-1">
+                      <label className="font-bold text-slate-700 dark:text-slate-300 block">একক</label>
+                      <CustomSelect
+                        value={stockForm.unit}
+                        onChange={(v) => setStockForm((p) => ({ ...p, unit: String(v) }))}
+                        options={[
+                          { value: "বোতল", label: "বোতল (Bottle)" },
+                          { value: "প্যাক", label: "প্যাক / স্যাশেট (Pack)" },
+                          { value: "ভায়াল", label: "ভায়াল (Vial)" },
+                          { value: "পিস", label: "পিস (Piece)" },
+                          { value: "গ্রাম", label: "গ্রাম (gm)" },
+                          { value: "মিলি", label: "মিলি (ml)" },
+                        ]}
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                      ক্রয় দর (৳)
+                    </label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="any"
+                      value={stockForm.cost_price}
+                      onChange={(e) => setStockForm((p) => ({ ...p, cost_price: e.target.value }))}
+                      placeholder="0.00"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] font-mono font-bold"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                      বিক্রয় দর (৳) <span className="text-red-500">*</span>
+                    </label>
+                    <input
+                      type="number"
+                      required
+                      min="0"
+                      step="any"
+                      value={stockForm.sell_price}
+                      onChange={(e) => setStockForm((p) => ({ ...p, sell_price: e.target.value }))}
+                      placeholder="0.00"
+                      className="w-full h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155] font-mono font-bold text-[#1e3a5f] dark:text-sky-300"
+                    />
+                  </div>
+                </div>
+
+                {stockModalMode !== "EDIT" && (
+                  <div className="space-y-1">
+                    <label className="font-bold text-slate-700 dark:text-slate-300 block">
+                      নোট / ব্যাচ বিবরণ (ঐচ্ছিক)
+                    </label>
+                    <input
+                      type="text"
+                      value={stockForm.note}
+                      onChange={(e) => setStockForm((p) => ({ ...p, note: e.target.value }))}
+                      placeholder="যেমন: কোম্পানি নাম / মেয়াদ"
+                      className="w-full h-[40px] px-3 rounded-xl bg-slate-50 dark:bg-[#1e293b] border border-[#cbd5e1] dark:border-[#334155]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="shrink-0 bg-slate-50 dark:bg-[#1e293b] px-5 py-3 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setIsStockModalOpen(false)}
+                  disabled={savingStock}
+                  className="h-[38px] px-4 rounded-xl bg-[#dc2626] hover:bg-red-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  বাতিল
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingStock}
+                  className="h-[38px] px-5 rounded-xl bg-gradient-to-r from-[#132642] via-[#1e3a5f] to-[#274c77] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shadow-sm"
+                >
+                  {savingStock && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                  <span>
+                    {stockModalMode === "EDIT"
+                      ? "আপডেট করুন"
+                      : stockModalMode === "RESTOCK"
+                      ? "স্টক যোগ করুন"
+                      : "সংরক্ষণ করুন"}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       {/* Delete Confirmation Modal */}
       <DeleteConfirmModal
         isOpen={Boolean(itemToDelete)}
         onClose={() => setItemToDelete(null)}
         onConfirm={confirmDeleteItem}
         title={
-          itemToDelete?.isApplication
-            ? "ওষুধ প্রয়োগ রেকর্ড মুছে ফেলুন"
+          itemToDelete?.isStockProduct
+            ? "ওষুধ স্টক মুছে ফেলুন"
+            : itemToDelete?.isApplication
+            ? "ওষুধ প্রয়োগ রেকর্ড মুছে ফেলুন"
             : "ওষুধ / ভ্যাকসিন শিডিউল মুছে ফেলুন"
         }
         description={`আপনি কি নিশ্চিতভাবে "${itemToDelete?.medicine_name || "এই"}" ${
-          itemToDelete?.isApplication ? "এর প্রয়োগ রেকর্ড" : "এর শিডিউল"
-        } মুছে ফেলতে চান? এটি তালিকা থেকে মুছে যাবে।`}
+          itemToDelete?.isStockProduct
+            ? "স্টক তালিকা থেকে"
+            : itemToDelete?.isApplication
+            ? "এর প্রয়োগ রেকর্ড"
+            : "এর শিডিউল"
+        } মুছে ফেলতে চান?`}
         isLoading={isDeleting}
       />
     </div>
