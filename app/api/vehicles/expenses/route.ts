@@ -60,6 +60,7 @@ export async function POST(req: NextRequest) {
             date: expDate,
             note: `গাড়ির খরচ (${vehicle.vehicle_no} • ${expense_category})${note ? ` — ${note}` : ""}`,
             userId: authResult.user.id,
+            allowOverdraft: true,
           },
           tx
         );

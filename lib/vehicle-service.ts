@@ -580,9 +580,12 @@ export async function createVehicleTripInTx(
     // Record direct trip cash expenses (loading + driver allowance + fuel + toll) as OUTFLOW
     const directOutflow = loadingCost + driverAllow + fuelCost + tollCost;
     if (directOutflow > 0 && finAcc) {
+      const tripExpenseAcc = params.orderId
+        ? (await getAccountByPaymentMethod("Cash", tx)) || finAcc
+        : finAcc;
       await recordFinancialTransaction(
         {
-          accountId: finAcc.id,
+          accountId: tripExpenseAcc.id,
           businessUnitId: transportBu.id,
           transactionType: "OUTFLOW",
           amount: directOutflow,
@@ -592,6 +595,7 @@ export async function createVehicleTripInTx(
           date: tDate,
           note: `ট্রিপ খরচ (${vehicle.vehicle_no} • লোডিং: ৳${loadingCost}, ড্রাইভার: ৳${driverAllow}, তেল: ৳${fuelCost}, টোল: ৳${tollCost})`,
           userId: params.userId,
+          allowOverdraft: true,
         },
         tx
       );

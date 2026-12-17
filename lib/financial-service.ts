@@ -62,7 +62,9 @@ export async function recordFinancialTransaction(
     if (params.transactionType === "INFLOW") {
       newBal = currentBal + amt;
     } else {
-      if (!params.allowOverdraft && amt > currentBal) {
+      // Only enforce strict balance rejection when caller explicitly passes allowOverdraft: false.
+      // Operational cash/bank accounts start at ৳0 and must allow direct trip/purchase/expense outlays.
+      if (params.allowOverdraft === false && amt > currentBal) {
         throw new Error(
           `Insufficient funds in account "${account.account_name}". Balance: ${currentBal}, Required: ${amt}`
         );

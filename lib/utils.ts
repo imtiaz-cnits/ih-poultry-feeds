@@ -24,7 +24,8 @@ export function formatBdCurrency(amount: any): string {
     return '৳ 0.00';
   }
 
-  const parts = num.toFixed(2).split('.');
+  const isNegative = num < 0;
+  const parts = Math.abs(num).toFixed(2).split('.');
   const integerPart = parts[0];
   const decimalPart = parts[1];
 
@@ -39,7 +40,7 @@ export function formatBdCurrency(amount: any): string {
   const formattedInteger =
     otherNumbers.replace(/\B(?=(\d{2})+(?!\d))/g, ',') + lastThree;
 
-  return `৳ ${formattedInteger}.${decimalPart}`;
+  return `৳ ${isNegative ? '-' : ''}${formattedInteger}.${decimalPart}`;
 }
 
 /**
